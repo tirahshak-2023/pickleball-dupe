@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pickleball — Center Court</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --ball: #d9f23a;
+    --near: #e2432a;
+    --far: #14a39a;
+    --ink: #0b1118;
+    --glass: rgba(10, 16, 24, 0.78);
+    --line: rgba(255, 255, 255, 0.09);
+    --muted: #93a4b5;
+    --font: "SF Pro Display", "Inter", "Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0a0f14; font-family: var(--font); color: #fff; }
+  body { -webkit-font-smoothing: antialiased; user-select: none; -webkit-user-select: none; }
+  #stage { position: fixed; inset: 0; }
+  #stage canvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
+  .menu-open #stage canvas { cursor: default; }
+  button { font-family: inherit; }
+  kbd {
+    display: inline-block; min-width: 20px; padding: 0 6px; margin-right: 5px; border-radius: 4px;
+    background: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255, 255, 255, 0.2); border-bottom-width: 2px;
+    font: 700 11px/17px ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: #fff; text-align: center;
+  }
+
+  /* ------------------------------------------------------------ HUD */
+  #hud { position: fixed; inset: 0; pointer-events: none; transition: opacity 0.45s; z-index: 2; }
+  .menu-open #hud { opacity: 0; }
+
+  #scorebug { position: absolute; top: 22px; left: 22px; width: 300px; filter: drop-shadow(0 8px 22px rgba(0, 0, 0, 0.35)); }
+  .sb-top {
+    display: flex; justify-content: space-between; align-items: center; height: 24px; padding: 0 12px;
+    background: #070b10; border-radius: 7px 7px 0 0; font-size: 10px; font-weight: 800; letter-spacing: 0.16em; color: var(--muted);
+  }
+  .sb-top .ev { color: var(--ball); }
+  .sb-row {
+    display: grid; grid-template-columns: 6px 20px 1fr 30px 54px; align-items: center; height: 42px;
+    background: rgba(17, 25, 35, 0.94); border-top: 1px solid var(--line);
+  }
+  .sb-row:last-child { border-radius: 0 0 7px 7px; overflow: hidden; }
+  .sb-row .bar { height: 100%; background: var(--team); }
+  .sb-row .srv { width: 9px; height: 9px; margin-left: 7px; border-radius: 50%; background: var(--ball); box-shadow: 0 0 10px var(--ball); opacity: 0; transition: opacity 0.3s; }
+  .sb-row.serving .srv { opacity: 1; }
+  .sb-row .name { font-size: 17px; font-weight: 800; letter-spacing: 0.07em; }
+  .sb-row .name small { margin-left: 8px; font-size: 10px; letter-spacing: 0.16em; color: var(--muted); }
+  .sb-row .sb-games { justify-self: center; font-size: 14px; font-weight: 800; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .sb-row .sb-pts {
+    display: flex; align-items: center; justify-content: center; height: 100%;
+    font-size: 25px; font-weight: 900; font-variant-numeric: tabular-nums; background: rgba(255, 255, 255, 0.07); transition: background 0.3s, color 0.3s;
+  }
+  .sb-row.serving .sb-pts { background: var(--ball); color: var(--ink); }
+  .sb-row.bump .sb-pts { animation: bump 0.7s ease-out; }
+  @keyframes bump { 0% { transform: scale(1.5); filter: brightness(1.8); } 100% { transform: scale(1); } }
+
+  #btn-mute {
+    position: fixed; top: 22px; right: 22px; width: 40px; height: 40px; border-radius: 50%; z-index: 9;
+    border: 1px solid var(--line); background: rgba(10, 16, 24, 0.6); color: #fff; cursor: pointer; display: grid; place-items: center;
+  }
+  #btn-mute:hover { background: rgba(10, 16, 24, 0.85); }
+  #btn-mute .x { display: none; }
+  #btn-mute.off .x { display: inline; }
+  #btn-mute.off .w { display: none; }
+
+  #callout { position: absolute; top: 12vh; left: 50%; transform: translateX(-50%); text-align: center; opacity: 0; white-space: nowrap; }
+  #callout.show { animation: callIn 2.8s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+  #callout-big {
+    font-size: 60px; font-weight: 900; font-style: italic; letter-spacing: 0.02em; line-height: 1;
+    text-shadow: 0 6px 30px rgba(0, 0, 0, 0.5), 0 2px 0 rgba(0, 0, 0, 0.25);
+  }
+  #callout-sub {
+    display: inline-block; margin-top: 10px; padding: 7px 18px; border-radius: 3px; background: var(--accent, #fff); color: var(--ink);
+    font-size: 14px; font-weight: 900; letter-spacing: 0.14em; text-transform: uppercase;
+  }
+  #callout-sub:empty { display: none; }
+  @keyframes callIn {
+    0% { opacity: 0; transform: translate(-50%, -14px) scale(1.08); }
+    8% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+    85% { opacity: 1; transform: translate(-50%, 0); }
+    100% { opacity: 0; transform: translate(-50%, -8px); }
+  }
+
+  #servecall { position: absolute; top: 142px; left: 22px; width: 300px; transform: translateY(-6px); opacity: 0; transition: opacity 0.35s, transform 0.35s; }
+  #servecall.show { opacity: 1; transform: none; }
+  #servecall-score {
+    display: inline-block; padding: 7px 16px 8px; border-left: 4px solid var(--ball); background: rgba(10, 16, 24, 0.86);
+    font-size: 30px; font-weight: 900; letter-spacing: 0.04em; font-variant-numeric: tabular-nums; line-height: 1;
+  }
+  #servecall-score small { display: block; margin-bottom: 5px; font-size: 10px; letter-spacing: 0.22em; color: var(--ball); }
+  #servecall-hint { margin-top: 6px; padding: 8px 12px; border-radius: 6px; background: rgba(10, 16, 24, 0.66); font-size: 12.5px; line-height: 1.55; color: #d6e0ea; }
+  #servecall-hint:empty { display: none; }
+  #servecall-hint b { color: var(--ball); }
+
+  #feed { position: absolute; right: 24px; top: 34%; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
+  .fb {
+    display: flex; align-items: center; gap: 12px; padding: 9px 16px; background: rgba(10, 16, 24, 0.8);
+    border-left: 4px solid var(--accent); border-radius: 2px; font-weight: 800; animation: fbIn 0.25s ease-out; transition: opacity 0.45s, transform 0.45s;
+  }
+  .fb .t { font-size: 15px; letter-spacing: 0.1em; }
+  .fb .q { font-size: 12px; letter-spacing: 0.14em; color: var(--accent); }
+  .fb .mph { font-size: 21px; font-variant-numeric: tabular-nums; }
+  .fb .mph small { margin-left: 3px; font-size: 10px; color: var(--muted); letter-spacing: 0.1em; }
+  .fb.out { opacity: 0; transform: translateX(24px); }
+  @keyframes fbIn { from { opacity: 0; transform: translateX(30px); } }
+
+  #indicators { position: absolute; top: 54%; left: 50%; transform: translateX(-50%); display: flex; gap: 10px; }
+  #indicators span {
+    opacity: 0; transform: translateY(8px); transition: opacity 0.18s, transform 0.18s;
+    padding: 6px 14px; border-radius: 4px; font-size: 12.5px; font-weight: 900; letter-spacing: 0.16em; white-space: nowrap;
+  }
+  #ind-bounce { background: var(--ball); color: var(--ink); }
+  #ind-kitchen { background: #ff5f40; color: #fff; }
+  #indicators span.on { opacity: 1; transform: none; }
+
+  #flash { position: absolute; top: 25%; left: 50%; transform: translateX(-50%); font-size: 22px; font-weight: 900; letter-spacing: 0.22em; opacity: 0; text-shadow: 0 3px 16px rgba(0, 0, 0, 0.6); white-space: nowrap; }
+  #flash.show { animation: flash 1.3s ease-out; }
+  @keyframes flash { 0% { opacity: 0; transform: translate(-50%, 6px); } 12% { opacity: 1; transform: translate(-50%, 0); } 75% { opacity: 1; } 100% { opacity: 0; } }
+
+  #hint {
+    position: absolute; right: 22px; bottom: 18px; padding: 8px 16px; border-radius: 8px;
+    background: rgba(10, 16, 24, 0.72); font-size: 13px; letter-spacing: 0.04em; color: #d6e0ea; opacity: 0; transition: opacity 0.3s; white-space: nowrap;
+  }
+  #hint.show { opacity: 1; transition-delay: 0.8s; }
+  #hint b { color: var(--ball); }
+
+  #helpbar {
+    position: absolute; bottom: 18px; left: 22px; display: flex; gap: 14px; align-items: center;
+    padding: 7px 14px; border-radius: 8px; background: rgba(10, 16, 24, 0.6); font-size: 12px; color: #c9d4df; white-space: nowrap;
+  }
+  #helpbar.intro { animation: helpFade 40s forwards; }
+  .paused #helpbar { animation: none; opacity: 1; }
+  @keyframes helpFade { 0%, 88% { opacity: 1; } 100% { opacity: 0; } }
+  #helpbar span { display: inline-flex; align-items: center; }
+
+  #power {
+    position: absolute; left: 50%; bottom: 26px; transform: translate(-50%, 8px); width: 260px;
+    opacity: 0; transition: opacity 0.2s, transform 0.2s; text-align: center; pointer-events: none;
+    --p: 0%; --pc: #7dffa0;
+  }
+  #power.show { opacity: 1; transform: translate(-50%, 0); }
+  #power .pw-label { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 900; letter-spacing: 0.2em; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.7); }
+  #power.idle .pw-label { color: #c9d4df; font-weight: 700; letter-spacing: 0.14em; font-size: 12px; }
+  #power .pw-track {
+    position: relative; height: 10px; border-radius: 6px; overflow: hidden;
+    background: rgba(10, 16, 24, 0.7); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+  }
+  #power .pw-fill { position: absolute; inset: 0 auto 0 0; width: var(--p); background: var(--pc); border-radius: 6px; }
+  #power.locked .pw-fill { box-shadow: 0 0 12px var(--pc); }
+  #power.cue .pw-label { color: #7dffa0; font-size: 20px; text-shadow: 0 0 18px rgba(125, 255, 160, 0.8); }
+  #power.cue .pw-track { box-shadow: inset 0 0 0 2px #7dffa0, 0 0 14px rgba(125, 255, 160, 0.6); }
+  #power .pw-scale { display: flex; justify-content: space-between; margin-top: 4px; font-size: 10px; letter-spacing: 0.16em; color: rgba(214, 224, 234, 0.7); }
+
+  .letterbox div { position: fixed; left: 0; right: 0; height: 0; background: #000; transition: height 0.45s ease; z-index: 3; }
+  .letterbox .lt { top: 0; }
+  .letterbox .lb { bottom: 0; }
+  .replaying .letterbox div { height: 9vh; }
+  .replaying #hud > *:not(#scorebug):not(#replay-tag) { opacity: 0 !important; }
+  .replaying #scorebug { top: calc(9vh + 18px); }
+  #replay-tag {
+    position: absolute; top: calc(9vh + 20px); right: 28px; display: flex; align-items: center; gap: 10px; opacity: 0; transition: opacity 0.3s;
+    font-size: 20px; font-weight: 900; font-style: italic; letter-spacing: 0.2em; z-index: 4;
+  }
+  #replay-tag i { width: 11px; height: 11px; border-radius: 50%; background: #ff3b30; animation: blink 1s infinite; }
+  #replay-tag small { font-size: 11px; font-style: normal; letter-spacing: 0.1em; color: var(--muted); }
+  .replaying #replay-tag { opacity: 1; }
+  @keyframes blink { 50% { opacity: 0.2; } }
+
+  /* broadcast wipe in and out of replays: the band covers the screen at its midpoint */
+  #wipe { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 6; }
+  #wipe i {
+    position: absolute; top: -12%; bottom: -12%; left: 0; width: 150vw; transform: translateX(-165vw) skewX(-16deg);
+    display: grid; place-items: center; background: linear-gradient(90deg, var(--ball) 0 2.2%, #0b1118 2.2% 97.8%, var(--ball) 97.8%);
+  }
+  #wipe i::after { content: "OAK HOLLOW OPEN"; transform: skewX(16deg); font-size: 34px; font-weight: 900; font-style: italic; letter-spacing: 0.3em; color: var(--ball); }
+  #wipe.go i { animation: wipe 0.62s cubic-bezier(0.55, 0.05, 0.45, 0.95) forwards; }
+  @keyframes wipe { from { transform: translateX(-165vw) skewX(-16deg); } to { transform: translateX(115vw) skewX(-16deg); } }
+
+  /* TV caption under the close-up */
+  #lower {
+    position: absolute; left: 22px; bottom: 64px; display: flex; align-items: stretch; height: 46px;
+    opacity: 0; transform: translateX(-18px); transition: opacity 0.35s, transform 0.35s; filter: drop-shadow(0 8px 22px rgba(0, 0, 0, 0.35));
+  }
+  #lower.show { opacity: 1; transform: none; }
+  #lower .nm { display: flex; align-items: center; padding: 0 18px; background: var(--team); font-size: 24px; font-weight: 900; font-style: italic; letter-spacing: 0.06em; }
+  #lower .st { display: flex; align-items: center; gap: 8px; padding: 0 18px; background: rgba(10, 16, 24, 0.9); font-size: 13px; font-weight: 800; letter-spacing: 0.16em; color: #d6e0ea; }
+  #lower .st b { color: var(--ball); font-size: 21px; letter-spacing: 0.02em; }
+
+  /* ------------------------------------------------------------ panels */
+  #menu {
+    position: fixed; inset: 0; z-index: 7; display: flex; align-items: center; padding-left: 6vw; opacity: 0; pointer-events: none; transition: opacity 0.5s;
+    background: linear-gradient(90deg, rgba(5, 9, 14, 0.9) 0%, rgba(5, 9, 14, 0.62) 36%, rgba(5, 9, 14, 0) 64%);
+  }
+  .menu-open #menu { opacity: 1; pointer-events: auto; }
+  .menu-card { width: 430px; max-height: 100vh; overflow-y: auto; padding: 10px 0; scrollbar-width: none; }
+  .menu-card::-webkit-scrollbar { display: none; }
+  .ctl-row { display: grid; grid-template-columns: 104px 1fr; align-items: center; gap: 10px; margin-top: 8px; font-size: 13px; color: #dbe4ec; }
+  .ctl-row .seg button { height: 34px; font-size: 12px; }
+  .brand { font-size: 12px; font-weight: 800; letter-spacing: 0.42em; color: var(--ball); }
+  .menu-card h1 { margin: 12px 0 8px; font-size: 70px; line-height: 0.92; font-weight: 900; font-style: italic; letter-spacing: -0.015em; }
+  .menu-card h1 span { display: block; font-size: 30px; font-style: normal; font-weight: 700; letter-spacing: 0.08em; color: #cfd9e3; margin-top: 6px; }
+  .tagline { color: #a9b8c6; font-size: 14.5px; line-height: 1.5; margin: 0 0 8px; }
+  .h { display: block; margin: 22px 0 9px; font-size: 11px; font-weight: 800; letter-spacing: 0.24em; color: var(--muted); }
+  .seg { display: flex; gap: 6px; }
+  .seg button {
+    flex: 1; height: 42px; border-radius: 6px; border: 1px solid rgba(255, 255, 255, 0.16); background: rgba(255, 255, 255, 0.05);
+    color: #fff; font-size: 14px; font-weight: 800; letter-spacing: 0.06em; cursor: pointer; transition: background 0.15s, border-color 0.15s, color 0.15s;
+  }
+  .seg button:hover { background: rgba(255, 255, 255, 0.12); }
+  .seg button.active { background: var(--ball); border-color: var(--ball); color: var(--ink); }
+  .desc { min-height: 38px; margin-top: 9px; font-size: 13px; line-height: 1.45; color: #a9b8c6; }
+  .toggle { display: flex; align-items: center; gap: 12px; margin: 10px 0; font-size: 14px; color: #dbe4ec; cursor: pointer; }
+  .toggle input { appearance: none; -webkit-appearance: none; width: 38px; height: 22px; border-radius: 11px; background: rgba(255, 255, 255, 0.18); position: relative; cursor: pointer; transition: background 0.2s; margin: 0; }
+  .toggle input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform 0.2s; }
+  .toggle input:checked { background: var(--ball); }
+  .toggle input:checked::after { transform: translateX(16px); background: var(--ink); }
+  .toggle small { color: var(--muted); }
+  .btn-play {
+    width: 100%; height: 58px; margin-top: 26px; border: 0; border-radius: 7px; background: var(--ball); color: var(--ink); cursor: pointer;
+    font-size: 18px; font-weight: 900; letter-spacing: 0.2em; box-shadow: 0 14px 34px rgba(217, 242, 58, 0.22); transition: transform 0.12s, box-shadow 0.12s;
+  }
+  .btn-play:hover { transform: translateY(-1px); box-shadow: 0 18px 40px rgba(217, 242, 58, 0.3); }
+  .play-options { margin-top: 22px; }
+  .play-options .btn-play { width: auto; height: 54px; margin: 0; font-size: 14px; letter-spacing: 0.08em; }
+  .play-options #btn-online { background: rgba(255, 255, 255, 0.08); color: #fff; border: 1px solid rgba(255, 255, 255, 0.22); box-shadow: none; }
+  .menu-foot { margin-top: 14px; font-size: 12px; color: var(--muted); }
+
+  .controls {
+    position: fixed; right: 3.5vw; bottom: 5vh; width: 340px; padding: 18px 20px; border-radius: 10px; z-index: 7;
+    background: rgba(8, 12, 18, 0.74); border: 1px solid var(--line); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    opacity: 0; pointer-events: none; transition: opacity 0.5s;
+  }
+  .menu-open .controls { opacity: 1; }
+  .controls h3 { margin: 0 0 10px; font-size: 11px; letter-spacing: 0.24em; color: var(--muted); }
+  .controls dl { display: grid; grid-template-columns: auto 1fr; gap: 7px 14px; margin: 0; font-size: 13px; }
+  .controls dt { white-space: nowrap; }
+  .controls dd { margin: 0; color: #cbd6e0; }
+  .controls p { margin: 12px 0 0; font-size: 12px; line-height: 1.5; color: var(--muted); }
+
+  .modal {
+    position: fixed; inset: 0; z-index: 8; display: grid; place-items: center; background: rgba(4, 7, 11, 0.55);
+    opacity: 0; pointer-events: none; transition: opacity 0.3s; backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+  }
+  #net-status { z-index: 9; }
+  .paused #pause, #over.show, #net-status.show { opacity: 1; pointer-events: auto; }
+  .modal .card { min-width: 380px; padding: 30px 34px; border-radius: 12px; background: rgba(12, 18, 26, 0.92); border: 1px solid var(--line); text-align: center; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5); }
+  .modal h2 { margin: 0; font-size: 44px; font-weight: 900; font-style: italic; letter-spacing: 0.04em; }
+  .modal .sub { margin: 6px 0 18px; color: var(--muted); font-size: 14px; }
+  .modal .row { display: flex; gap: 10px; justify-content: center; margin-top: 22px; }
+  .modal button {
+    height: 44px; padding: 0 22px; border-radius: 6px; border: 1px solid rgba(255, 255, 255, 0.18); background: rgba(255, 255, 255, 0.06);
+    color: #fff; font-weight: 800; font-size: 14px; letter-spacing: 0.1em; cursor: pointer;
+  }
+  .modal button:hover { background: rgba(255, 255, 255, 0.14); }
+  .modal button.primary { background: var(--ball); color: var(--ink); border-color: var(--ball); }
+  .modal button:disabled { opacity: 0.65; cursor: wait; }
+  #online-banner {
+    position: fixed; z-index: 6; top: 16px; left: 50%; transform: translateX(-50%); padding: 8px 14px;
+    border: 1px solid var(--line); border-radius: 5px; background: rgba(8, 12, 18, 0.82);
+    color: var(--ball); font-size: 11px; font-weight: 800; letter-spacing: 0.16em;
+    opacity: 0; pointer-events: none; transition: opacity 0.2s;
+  }
+  #online-banner.show { opacity: 1; }
+  #over-games { display: flex; gap: 8px; justify-content: center; margin-bottom: 16px; }
+  #over-games span { padding: 6px 12px; border-radius: 5px; background: rgba(255, 255, 255, 0.07); font-size: 13px; color: var(--muted); }
+  #over-games span b { margin-left: 4px; color: #fff; font-size: 16px; }
+  #over-games span.w b { color: #7dffa0; }
+  #over-stats { width: 100%; border-collapse: collapse; font-size: 14px; }
+  #over-stats th { padding: 6px 10px; font-size: 12px; letter-spacing: 0.16em; }
+  #over-stats th.you { color: var(--near); }
+  #over-stats th.cpu { color: var(--far); }
+  #over-stats td { padding: 7px 10px; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+  #over-stats td:first-child { text-align: left; color: var(--muted); }
+  #over-stats td:not(:first-child) { font-weight: 800; width: 90px; }
+  #over-stats tr.span td:last-child { text-align: center; }
+
+  #loading { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: #070b10; transition: opacity 0.7s; }
+  #loading.done { opacity: 0; pointer-events: none; }
+  #loading .t { font-size: 13px; font-weight: 800; letter-spacing: 0.4em; color: var(--ball); }
+  #loading .err { max-width: 420px; text-align: center; line-height: 1.6; color: #ff8a65; }
+
+  @media (max-width: 1100px) {
+    .controls { display: none; }
+    #helpbar { font-size: 11px; gap: 10px; }
+  }
+</style>
+</head>
+<body class="menu-open">
+<div id="stage"></div>
+
+<div id="hud">
+  <div id="scorebug">
+    <div class="sb-top"><span class="ev">OAK HOLLOW OPEN</span><span id="sb-info">GAME TO 11</span></div>
+    <div class="sb-row" id="sb-near" style="--team: var(--near)">
+      <i class="bar"></i><i class="srv"></i><span class="name"><span id="sb-near-name">YOU</span></span><span class="sb-games"></span><span class="sb-pts">0</span>
+    </div>
+    <div class="sb-row" id="sb-far" style="--team: var(--far)">
+      <i class="bar"></i><i class="srv"></i><span class="name"><span id="sb-far-name">CPU</span></span><span class="sb-games"></span><span class="sb-pts">0</span>
+    </div>
+  </div>
+  <div id="callout"><div id="callout-big"></div><div id="callout-sub"></div></div>
+  <div id="servecall"><div id="servecall-score"></div><div id="servecall-hint"></div></div>
+  <div id="feed"></div>
+  <div id="flash"></div>
+  <div id="indicators"><span id="ind-bounce">LET IT BOUNCE</span><span id="ind-kitchen">IN THE KITCHEN</span></div>
+  <div id="hint"></div>
+  <div id="replay-tag"><i></i>REPLAY <small>click or Enter to skip</small></div>
+  <div id="lower"><span class="nm"></span><span class="st"></span></div>
+  <div id="helpbar">
+    <span id="help-move">Your player moves on their own</span>
+    <span id="help-aim"><kbd>mouse</kbd> aim</span>
+    <span id="help-shot"><kbd>left</kbd> drive <kbd>right</kbd> slice <kbd>middle</kbd> lob</span>
+    <span id="help-hold"><kbd>hold</kbd> more power</span>
+    <span><kbd>C</kbd>camera</span>
+    <span id="help-pause"><kbd>P</kbd> pause</span>
+  </div>
+  <div id="power"><span class="pw-label"></span><div class="pw-track"><i class="pw-fill"></i></div><div class="pw-scale"><span>SOFT</span><span>HARD</span></div></div>
+</div>
+<div class="letterbox"><div class="lt"></div><div class="lb"></div></div>
+<div id="wipe"><i></i></div>
+
+<button id="btn-mute" title="Mute (M)" aria-label="Toggle sound">
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M11 5 6 9H2v6h4l5 4V5z" fill="currentColor"/>
+    <g class="w"><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></g>
+    <g class="x"><path d="m16 9 6 6"/><path d="m22 9-6 6"/></g>
+  </svg>
+</button>
+
+<div id="menu">
+  <div class="menu-card">
+    <div class="brand">OAK HOLLOW OPEN · SINGLES</div>
+    <h1>PICKLEBALL<span>CENTER COURT</span></h1>
+    <p class="tagline">Full 3D singles against a computer opponent: real court dimensions, ball physics with spin and drag, and official rules including the two-bounce rule, kitchen faults and side-out scoring.</p>
+
+    <span class="h">OPPONENT</span>
+    <div class="seg">
+      <button data-diff="easy">EASY</button>
+      <button data-diff="medium">MEDIUM</button>
+      <button data-diff="hard">HARD</button>
+      <button data-diff="pro">PRO</button>
+    </div>
+    <div class="desc" id="diff-desc"></div>
+
+    <span class="h">MATCH</span>
+    <div class="seg">
+      <button data-format="1">ONE GAME TO 11</button>
+      <button data-format="3">BEST OF 3</button>
+    </div>
+
+    <span class="h">CONTROLS</span>
+    <div class="seg">
+      <button data-preset="casual">CASUAL</button>
+      <button data-preset="standard">STANDARD</button>
+      <button data-preset="pro">PRO</button>
+    </div>
+    <div class="desc" id="ctl-desc"></div>
+    <div class="ctl-row"><span>Movement</span><div class="seg">
+      <button data-ctl="movement" data-v="auto">AUTO</button>
+      <button data-ctl="movement" data-v="hybrid">HYBRID</button>
+      <button data-ctl="movement" data-v="manual">MANUAL</button>
+    </div></div>
+    <div class="ctl-row"><span>Swing timing</span><div class="seg">
+      <button data-ctl="timing" data-v="auto">AUTO</button>
+      <button data-ctl="timing" data-v="manual">YOU TIME IT</button>
+    </div></div>
+    <div class="ctl-row"><span>Net safety</span><div class="seg">
+      <button data-ctl="safe" data-v="true">ON</button>
+      <button data-ctl="safe" data-v="false">OFF</button>
+    </div></div>
+
+    <span class="h">OPTIONS</span>
+    <label class="toggle"><input type="checkbox" id="opt-voice"> Referee voice calls</label>
+    <label class="toggle"><input type="checkbox" id="opt-assist"> Show where the ball will land <small>(assist)</small></label>
+    <label class="toggle"><input type="checkbox" id="opt-replays"> Slow-motion replays of long rallies</label>
+
+    <div class="seg play-options">
+      <button class="btn-play" id="btn-play">PLAY VS CPU</button>
+      <button class="btn-play" id="btn-online">PLAY ONLINE</button>
+    </div>
+    <div class="menu-foot">Press <kbd>Enter</kbd> to play vs CPU</div>
+  </div>
+</div>
+
+<div class="controls">
+  <h3>HOW TO PLAY</h3>
+  <dl>
+    <dt><kbd>Mouse</kbd></dt><dd>Point where the ball should land (the yellow ring)</dd>
+    <dt><kbd>Left</kbd> click</dt><dd>Topspin drive: a quick click is already a firm drive, hold for more power</dd>
+    <dt><kbd>Right</kbd> click</dt><dd>Slice (backspin): soft dinks and drops, or a block that keeps the pace of a fast ball</dd>
+    <dt><kbd>Middle</kbd> click</dt><dd>Lob over the opponent</dd>
+    <dt><kbd>Shift</kbd>+click</dt><dd>Flat shot, no spin: fast but flatter</dd>
+    <dt><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd></dt><dd>No mouse: arrows move the target. <kbd>J</kbd>/<kbd>Space</kbd> drive, <kbd>K</kbd> slice, <kbd>L</kbd> lob, <kbd>I</kbd> flat</dd>
+    <dt><kbd>R</kbd> <kbd>C</kbd> <kbd>P</kbd> <kbd>M</kbd></dt><dd>Replay, camera, pause, mute</dd>
+  </dl>
+  <p>Your player runs to the ball on their own: you choose where it goes and what shot to play. Release to hit; the longer you hold, the harder it goes. Hard shots spray more, especially off low balls. Decide early for cleaner contact, and don't swing at balls that are going out. The return and third shot must bounce, and there are no volleys from the kitchen.</p>
+</div>
+
+<div id="pause" class="modal">
+  <div class="card">
+    <h2>PAUSED</h2>
+    <div class="sub">Press P or Esc to resume</div>
+    <div class="row">
+      <button class="primary" id="btn-resume">RESUME</button>
+      <button id="btn-restart">RESTART</button>
+      <button id="btn-quit">MAIN MENU</button>
+    </div>
+  </div>
+</div>
+
+<div id="net-status" class="modal">
+  <div class="card">
+    <h2>ONLINE MATCH</h2>
+    <div class="sub" id="net-status-text">Connecting…</div>
+    <div class="row"><button id="btn-online-cancel">CANCEL</button></div>
+  </div>
+</div>
+
+<div id="online-banner"></div>
+
+<div id="over" class="modal">
+  <div class="card">
+    <h2 id="over-title">YOU WIN</h2>
+    <div class="sub" id="over-sub"></div>
+    <div id="over-games"></div>
+    <table id="over-stats"></table>
+    <div class="row">
+      <button class="primary" id="btn-rematch">REMATCH</button>
+      <button id="btn-menu">MAIN MENU</button>
+    </div>
+  </div>
+</div>
+
+<div id="loading"><div class="t">LOADING COURT…</div></div>
+
+<script src="dist/game.js"></script>
+</body>
+</html>

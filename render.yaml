@@ -1,0 +1,8 @@
+services:
+  - type: web
+    name: pickleball-3d
+    runtime: node
+    plan: free
+    autoDeployTrigger: checksPass
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: node server/index.js

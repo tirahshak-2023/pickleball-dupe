@@ -1,0 +1,259 @@
+import { COURT, BALL, clamp, lerp, gauss, isInCourt, sideSign } from './constants.js';
+import { solveShot, solvePaced } from './physics.js';
+
+// Shot recipes. mode 'clear' = flattest path clearing the net by `value` m,
+// mode 'apex' = arc peaking at `value` m. spin in rad/s (+ topspin, - slice).
+export const SHOTS = {
+  drive:     { mode: 'clear', value: 0.24, spin: 110, vmax: 21.0, label: 'Drive', elev: 0.14 },
+  smash:     { mode: 'clear', value: 0.14, spin: 50, vmax: 25.5, label: 'Overhead', elev: -0.2 },
+  dink:      { mode: 'clear', value: 0.17, spin: -25, vmax: 9, label: 'Dink', elev: 0.7, aimScale: 0.6, angleScale: 0.55 },
+  drop:      { mode: 'apex', value: 1.9, spin: -20, vmax: 14, label: 'Drop', elev: 0.55, aimScale: 0.85, angleScale: 0.6 },
+  reset:     { mode: 'clear', value: 0.17, spin: -30, vmax: 11, label: 'Reset', elev: 0.45, aimScale: 0.8, angleScale: 0.6 },
+  lob:       { mode: 'apex', value: 5.0, spin: 55, vmax: 18, label: 'Lob', elev: 1.0, aimScale: 1.2, angleScale: 0.5 },
+  return:    { mode: 'clear', value: 0.5, spin: 60, vmax: 16, label: 'Return', elev: 0.3, aimScale: 0.85 },
+  serve:     { mode: 'clear', value: 0.32, spin: 75, vmax: 19, label: 'Power serve', elev: 0.28, aimScale: 0.6 },
+  softServe: { mode: 'clear', value: 0.75, spin: -40, vmax: 13, label: 'Soft serve', elev: 0.4, aimScale: 0.55 },
+  lobServe:  { mode: 'apex', value: 3.6, spin: 30, vmax: 14, label: 'Lob serve', elev: 0.8, aimScale: 0.6, angleScale: 0.5 },
+};
+
+export const rightX = (side) => sideSign(side);  // the player's forehand side in world x
+export const fwdZ = (side) => -sideSign(side);   // toward the net in world z
+
+// Where the body should stand so the ball meets the paddle comfortably.
+export function idealBodyPos(kind, hand, C, side, out) {
+  const r = rightX(side), f = fwdZ(side);
+  let lat, back;
+  if (kind === 'oh') { lat = 0.28; back = 0.12; }
+  else if (kind === 'volley') { lat = hand > 0 ? 0.52 : -0.46; back = 0.42; }
+  else if (kind === 'serve') { lat = 0.3; back = 0.45; }
+  else { lat = hand > 0 ? 0.62 : -0.56; back = C.y < 0.5 ? 0.5 : 0.36; }
+  out.x = C.x - r * lat;
+  out.z = C.z - f * back;
+  return out;
+}
+
+// Where the athlete actually stands. Volleys over the kitchen are played by
+// reaching in with feet behind the line (legal) rather than stepping in.
+export const MAX_REACH = 0.6;
+export function standPos(kind, hand, C, side, volley, out) {
+  idealBodyPos(kind, hand, C, side, out);
+  out.reach = 0;
+  if (!volley) return out;
+  const sgn = sideSign(side), minD = COURT.nvz + 0.1;
+  const d = out.z * sgn;
+  if (d < minD && minD - d <= MAX_REACH) {
+    out.reach = minD - d;
+    out.z = minD * sgn;
+  }
+  return out;
+}
+
+export function chooseStroke(C, bounced, pos, side) {
+  if (C.y > 1.8) return { kind: 'oh', hand: 1 };
+  const lat = (C.x - pos.x) * rightX(side);
+  return { kind: bounced ? 'ground' : 'volley', hand: lat > -0.2 ? 1 : -1 };
+}
+
+export function chooseBackhandGrip({ hand, kind, style, reach = 0, lateralReach = 0 }) {
+  if (hand > 0 || kind === 'volley' || kind === 'oh') return 'single';
+  if (reach > 0.25 || lateralReach > 1.15 || style === 'slice' || style === 'lob') return 'single';
+  if (kind === 'dink') return style !== 'slice' && lateralReach < 0.85 ? 'double' : 'single';
+  return kind === 'ground' ? 'double' : 'single';
+}
+
+export function travelTime(d, vmax, acc) {
+  const dAcc = (vmax * vmax) / acc;
+  return d < dAcc ? 2 * Math.sqrt(d / acc) : d / vmax + vmax / acc;
+}
+
+/**
+ * Picks the moment the athlete will strike the ball along a predicted path.
+ * Honours the two-bounce rule and avoids volleying from inside the kitchen.
+ */
+export function planContact(ath, path, now, opts = {}) {
+  const sgn = sideSign(ath.side);
+  const needBounce = !!opts.needBounce;
+  const reactLeft = Math.max(0, (opts.reactUntil ?? now) - now);
+  const fb = path.firstBounce;
+  const fbMine = fb && fb.z * sgn > 0;
+  const fbOut = fbMine && !isInCourt(fb.x, fb.z);
+  const depthNow = ath.pos.z * sgn;
+  const volleyFirst = !needBounce && (depthNow < 4.3 || fbOut || opts.preferVolley);
+  let apex1 = 0;
+  for (let i = 0; i < path.n; i++) {
+    if (path.b(i) === 1 && path.z(i) * sgn > 0) apex1 = Math.max(apex1, path.y(i));
+    else if (path.b(i) > 1) break;
+  }
+  const groundMin = Math.max(0.28, Math.min(0.72, apex1 - 0.06));
+  const cands = {};
+  let bestMiss = Infinity, missPlan = null;
+  const tmp = { x: 0, z: 0, reach: 0 };
+  for (let i = 0; i < path.n; i++) {
+    const z = path.z(i);
+    if (z * sgn < 0.25) continue;
+    const b = path.b(i);
+    if (b >= 2) break;
+    const y = path.y(i);
+    if (y < 0.1 || y > 2.45) continue;
+    if (b === 0 && needBounce) continue;
+    const t = path.t(i);
+    const C = { x: path.x(i), y, z };
+    const stroke = chooseStroke(C, b > 0, ath.pos, ath.side);
+    standPos(stroke.kind, stroke.hand, C, ath.side, b === 0, tmp);
+    const bodyDepth = tmp.z * sgn;
+    if (bodyDepth < 0.3) continue;
+    const kitchen = b === 0 && bodyDepth < COURT.nvz + 0.05;
+    const dist = Math.hypot(tmp.x - ath.pos.x, tmp.z - ath.pos.z);
+    const need = travelTime(dist, ath.maxSpeed, ath.accel) + reactLeft;
+    const slack = t - need;
+    const plan = { t: now + t, dt: t, C, b, stroke, ideal: { x: tmp.x, z: tmp.z }, slack, kitchen };
+    if (slack >= 0) {
+      if (kitchen) { if (!cands.kitchen) cands.kitchen = plan; continue; }
+      const comfy = b === 0 ? (y > 0.45 && y < 1.75) || stroke.kind === 'oh' : y >= groundMin && y < 1.5;
+      const key = b === 0 ? 'volley' : 'ground';
+      if (comfy && !cands[key]) cands[key] = plan;
+      if (!cands[key + 'Any']) cands[key + 'Any'] = plan;
+    } else {
+      // when nothing is reachable, prefer a legal stretch over volleying from the kitchen
+      const miss = -slack + (kitchen ? 0.35 : 0);
+      if (miss < bestMiss) {
+        bestMiss = miss;
+        missPlan = plan;
+      }
+    }
+  }
+  const order = volleyFirst
+    ? ['volley', 'ground', 'volleyAny', 'groundAny', 'kitchen']
+    : ['ground', 'volley', 'groundAny', 'volleyAny', 'kitchen'];
+  for (const k of order) if (cands[k]) return { ...cands[k], feasible: true };
+  if (missPlan) return { ...missPlan, feasible: false };
+  return null;
+}
+
+// 0..1 execution quality from timing, footwork and how hard the incoming ball is.
+export function shotQuality({ lead, posErr, inSpeed, contactY, spec }) {
+  const qt = clamp((lead - 0.06) / 0.34, 0.3, 1);
+  const qp = clamp(1 - Math.max(0, posErr - 0.15) / 0.85, 0.35, 1);
+  const qs = clamp(1 - Math.max(0, inSpeed - 11) / 30, 0.55, 1);
+  let q = qt * qp * qs;
+  if ((spec === 'drive' || spec === 'smash') && contactY < 0.45) q *= 0.85;
+  return clamp(q, 0.1, 1);
+}
+
+export function qualityLabel(q) {
+  if (q > 0.88) return { text: 'PERFECT', color: '#7dffa0' };
+  if (q > 0.7) return { text: 'GOOD', color: '#c8f56a' };
+  if (q > 0.5) return { text: 'OK', color: '#ffd166' };
+  return { text: 'LATE', color: '#ff8a65' };
+}
+
+const DEG = Math.PI / 180;
+
+// Turns intent into an actual launch, with human-like scatter.
+export function executeShot(C, target, specName, q, prof, power = 1, random = Math.random) {
+  const base = SHOTS[specName];
+  const spec = { ...base, vmax: base.vmax * power };
+  const k = 1 + 1.6 * (1 - q);
+  const aim = prof.aim * k * (base.aimScale || 1);
+  const tgt = { x: target.x + gauss(random) * aim, z: target.z + gauss(random) * aim * 1.15 };
+  const sol = solveShot(C, tgt, spec) || solveShot(C, { x: 0, z: -Math.sign(C.z || 1) * 4 }, spec);
+  const v = sol.v;
+  const ang = prof.angle * k * (base.angleScale || 1) * DEG;
+  const sp = Math.hypot(v.x, v.y, v.z) * (1 + gauss(random) * prof.pace * k);
+  const th = Math.atan2(v.y, Math.hypot(v.x, v.z)) + gauss(random) * ang;
+  const ph = Math.atan2(v.x, v.z) + gauss(random) * ang * 0.5;
+  const sk = 1 + gauss(random) * 0.15;
+  return {
+    v: { x: Math.sin(ph) * Math.cos(th) * sp, y: Math.sin(th) * sp, z: Math.cos(ph) * Math.cos(th) * sp },
+    w: { x: sol.w.x * sk, y: sol.w.y + gauss(random) * 8, z: sol.w.z * sk },
+    sol,
+    target: tgt,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Human shots: the player picks a landing spot and a pace (0 = softest safe
+// arc, 1 = flattest and fastest); the physics picks the trajectory.
+
+export function pacedSpec(kind, pace, style = 'drive') {
+  if (kind === 'serve') return { spin: lerp(-10, 55, pace), vmax: 19, minClear: 0.2 };
+  if (kind === 'smash') return { spin: 45, vmax: 25.5, minClear: 0.08 };
+  const spin = (lo, hi) => (style === 'flat' ? 0 : style === 'slice' ? lerp(-45, -22, pace) : lerp(lo, hi, pace));
+  if (kind === 'volley') return { spin: spin(10, 50), vmax: 19, minClear: 0.1 };
+  return { spin: spin(40, 115), vmax: 22, minClear: 0.12 };
+}
+
+export function humanQuality({ prep, posErr, inSpeed, contactY, pace }) {
+  const qt = clamp((prep - 0.06) / 0.34, 0.35, 1);
+  const qp = clamp(1 - Math.max(0, posErr - 0.15) / 0.85, 0.35, 1);
+  const qs = clamp(1 - Math.max(0, inSpeed - 11) / 30, 0.55, 1);
+  let q = qt * qp * qs;
+  // hitting hard off a ball below the net is a gamble
+  if (pace > 0.55 && contactY < 0.55) q *= lerp(1, 0.78, (pace - 0.55) / 0.45);
+  return clamp(q, 0.1, 1);
+}
+
+export function executePaced(C, target, pace, q, prof, kind, style = 'drive', safe = true, random = Math.random) {
+  const spec = pacedSpec(kind, pace, style);
+  // without the safety margin, a hard shot can skim the net or sail long
+  if (!safe) spec.minClear = 0.02;
+  const risk = safe ? 1 : 1.4;
+  const k = (1 + 1.6 * (1 - q)) * risk;
+  const aim = prof.aim * k * lerp(0.6, 1.15, pace);
+  const tgt = { x: target.x + gauss(random) * aim, z: target.z + gauss(random) * aim * 1.15 };
+  const sol = (style === 'lob' && kind !== 'serve'
+    ? solveShot(C, tgt, { ...SHOTS.lob, value: lerp(3.4, 5.6, pace), minClear: safe ? 0.22 : 0.05 })
+    : solvePaced(C, tgt, pace, spec)) || solveShot(C, tgt, SHOTS.reset);
+  const ang = prof.angle * k * lerp(0.5, 1.1, pace) * DEG;
+  const sp = sol.speed * (1 + gauss(random) * prof.pace * k * lerp(0.7, 1.1, pace));
+  const th = sol.theta + gauss(random) * ang;
+  const ph = Math.atan2(sol.v.x, sol.v.z) + gauss(random) * ang * 0.5;
+  const sk = 1 + gauss(random) * 0.15;
+  return {
+    v: { x: Math.sin(ph) * Math.cos(th) * sp, y: Math.sin(th) * sp, z: Math.cos(ph) * Math.cos(th) * sp },
+    w: { x: sol.w.x * sk, y: sol.w.y + gauss(random) * 8, z: sol.w.z * sk },
+    sol,
+    target: tgt,
+  };
+}
+
+// What the shot looked like, for the HUD.
+export function pacedLabel({ kind, sol, target, myDepth, volley }) {
+  const depth = Math.abs(target.z);
+  if (kind === 'serve') return sol.apex > 3.0 ? 'Lob serve' : sol.speed > 17 ? 'Power serve' : 'Serve';
+  if (kind === 'smash') return 'Overhead';
+  if (sol.apex > 3.2 && depth > 3.5) return 'Lob';
+  if (depth < COURT.nvz + 0.2 && sol.speed < 11) return myDepth < 3.4 ? 'Dink' : 'Drop';
+  if (volley) return sol.speed > 11 ? 'Volley' : 'Block';
+  return sol.speed > 12 ? 'Drive' : 'Reset';
+}
+
+const LABEL_SPEC = {
+  Dink: 'dink', Drop: 'drop', Lob: 'lob', Overhead: 'smash', Drive: 'drive', Volley: 'drive',
+  Block: 'reset', Reset: 'reset', Serve: 'serve', 'Power serve': 'serve', 'Lob serve': 'lobServe',
+};
+export const labelSpec = (label) => LABEL_SPEC[label] || 'drive';
+
+// Rough name of the shot being charged (before the real trajectory is known).
+export function previewLabel({ serve, pace, target, contactY, myDepth, volley }) {
+  const depth = Math.abs(target.z);
+  if (serve) return pace < 0.2 ? 'Lob serve' : pace > 0.7 ? 'Power serve' : 'Serve';
+  if (contactY > 1.6 && pace > 0.45) return 'Overhead';
+  if (depth < COURT.nvz + 0.2) return myDepth < 3.4 ? 'Dink' : 'Drop';
+  if (pace < 0.25 && depth > 3.5) return 'Lob';
+  if (pace > 0.55) return volley ? 'Volley' : 'Drive';
+  return volley ? 'Block' : 'Reset';
+}
+
+// Paddle-face direction used for animation before the real launch is known.
+export function estimateLaunchDir(C, target, specName, out) {
+  const dx = target.x - C.x, dz = target.z - C.z;
+  const d = Math.hypot(dx, dz) || 1;
+  const el = (SHOTS[specName] || SHOTS.drive).elev;
+  out.x = (dx / d) * Math.cos(el);
+  out.y = Math.sin(el);
+  out.z = (dz / d) * Math.cos(el);
+  return out;
+}
+
+export const BALL_R = BALL.r;
