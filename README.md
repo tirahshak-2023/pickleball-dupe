@@ -28,8 +28,9 @@ chat, or production hosting configuration.
 The included `render.yaml` deploys the game page and matchmaking server together
 as one free Node web service. Render provides HTTPS and WebSockets, so the game
 uses a secure `wss://` connection automatically. GitHub Actions runs the game
-tests and production build on pushes and pull requests; Render deploys commits
-to the linked branch only after its CI checks pass.
+tests and production build on pushes and pull requests when GitHub Actions is
+available. Render also runs the tests and production build before deploying each
+commit; a failed build does not replace the live version.
 
 1. Push this project to a GitHub repository. Keep `package-lock.json` committed;
    `.gitignore` excludes generated files and installed dependencies.

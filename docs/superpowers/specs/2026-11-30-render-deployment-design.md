@@ -28,10 +28,13 @@ free host and a secure shareable URL.
 
 ## Design
 
-Add a Render Blueprint for a free Node web service. Its build installs locked
-dependencies and builds `dist/game.js`; its start command runs `server/index.js`.
-The server already listens on Render's `PORT` and `0.0.0.0`, serves the frontend,
-and handles `/match`. The browser already selects `wss:` on HTTPS origins.
+Add a Render Blueprint for a free Node web service. Each commit triggers a
+deployment build that installs locked dependencies, runs the test suite, and
+builds `dist/game.js`; a failed build does not replace the live version. The
+start command runs `server/index.js`. GitHub Actions also checks pushes and pull
+requests when its account billing permits. The server already listens on
+Render's `PORT` and `0.0.0.0`, serves the frontend, and handles `/match`. The
+browser already selects `wss:` on HTTPS origins.
 
 Make the npm lockfile and registry configuration use public npm package
 locations so Render can install dependencies without access to the current
