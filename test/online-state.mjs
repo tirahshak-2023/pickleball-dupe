@@ -60,4 +60,26 @@ assert.equal(online.bot, null);
 assert.equal(online.nearBot, null);
 assert.equal(online.clampAim({ x: 1, z: 4 }, 'far').z, 4);
 
+const replayHints = [];
+const transitionHud = new Proxy({}, {
+  get: (_, property) => property === 'replayHint' ? (show) => replayHints.push(show) : () => {},
+});
+const onlinePoint = new Game({ hud: transitionHud });
+onlinePoint.newMatch({ bestOf: 1, seed: 778, online: true });
+onlinePoint.recorder = {};
+onlinePoint.state = 'rally';
+onlinePoint.ref.live = true;
+onlinePoint.rallyShots = 1;
+onlinePoint.endRally('far', 'OUT', 'error');
+assert.equal(onlinePoint.between.phase, 'routine');
+assert.equal(onlinePoint.between.routine.left, 0);
+assert.equal(replayHints.at(-1), false);
+let transitionTime = 0;
+while (onlinePoint.state === 'dead' && transitionTime < 1) {
+  onlinePoint.update(1 / 60);
+  transitionTime += 1 / 60;
+}
+assert.equal(onlinePoint.state, 'preServe');
+assert.ok(transitionTime <= 0.55, `online point transition took ${transitionTime.toFixed(2)}s`);
+
 console.log('Deterministic simulation, online-side setup, and contextual backhands passed.');

@@ -18,6 +18,8 @@ in both to test matchmaking. **PLAY VS CPU** remains available from the menu.
 Online play pairs the first two players in the queue, provides a 30-second
 practice warm-up, then plays one game to 11, win by 2. Either player can
 request a mutual rematch.
+Online play returns directly to the next serve after a point; it does not pause
+for a replay or the offline between-point walk.
 
 To let another person join, run the server on a host both players can reach
 and share that host's address. The game has no accounts, ranked matchmaking,

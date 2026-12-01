@@ -818,10 +818,11 @@ export class Game {
     else sub = winner === 'near' ? 'Side out — your serve' : 'Side out — CPU to serve';
     this.hud.call(reason, sub, winner === 'near' ? '#7dffa0' : '#ff7a6b');
     this.hud.score(this);
-    this.hud.replayHint(!!this.recorder);
+    this.hud.replayHint(!this.online && !!this.recorder);
     this.landing = null;
     this.audio.rallyEnd(reason, kind, winner, this.rallyShots);
     this.resetCharge();
+    if (this.online && !this.between.ceremony) this.jumpToRoutine();
   }
 
   updateIndicators() {
@@ -950,7 +951,13 @@ export class Game {
     const B = this.between, m = this.match, srv = this.athleteOf(m.server);
     const human = this.isPlayerControlled(m.server);
     B.phase = 'routine';
-    B.routine = { step: 'settle', t0: this.time, start: this.time, left: human ? 2 : 1 + ((this.rng() * 2.4) | 0) };
+    const quickOnlinePoint = this.online && !B.first;
+    B.routine = {
+      step: 'settle',
+      t0: this.time,
+      start: this.time,
+      left: quickOnlinePoint ? 0 : human ? 2 : 1 + ((this.rng() * 2.4) | 0),
+    };
     if (!B.gaveBall) this.giveBall();
     srv.moveTarget = null;
     srv.gait = null;
