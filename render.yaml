@@ -6,3 +6,11 @@ services:
     autoDeployTrigger: commit
     buildCommand: npm ci --include=dev && npm test && npm run build
     startCommand: node server/index.js
+  - type: web
+    name: pickleball-3d-singapore
+    runtime: node
+    region: singapore
+    plan: free
+    autoDeployTrigger: commit
+    buildCommand: npm ci --include=dev && npm test && npm run build
+    startCommand: node server/index.js
