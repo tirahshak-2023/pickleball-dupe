@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Game } from '../src/game.js';
+import { ONLINE_SIMULATION_VERSION } from '../src/constants.js';
 import { onlineState, onlineStateHash } from '../src/online-state.js';
 import { OPEN, WebSocketHub } from './websocket.js';
 
@@ -90,6 +91,7 @@ function createRoom(first, second, rooms, tokens, hashEveryTick, includeState) {
       roomId: room.id,
       token: player.token,
       side: player.side,
+      simulationVersion: ONLINE_SIMULATION_VERSION,
       seed,
       phase: room.phase,
       warmupSeconds: 30,
@@ -172,6 +174,7 @@ function tickRoom(room, rooms, tokens, hashEveryTick) {
       type: 'match-start',
       seed,
       tick: room.tick,
+      simulationVersion: ONLINE_SIMULATION_VERSION,
     });
   } else if (room.phase === 'match' && room.game.state === 'over') {
     room.phase = 'ended';
@@ -214,6 +217,7 @@ function onHash(player, message, rooms, tokens) {
   const expected = room.expectedHashes.get(message.tick);
   if (!expected || typeof message.hash !== 'string') return;
   if (expected !== message.hash) {
+    console.error(`Online simulation mismatch in room ${room.id} at tick ${message.tick}: expected ${expected}, received ${message.hash} from ${player.side}.`);
     setRoomEnded(room, rooms, 'sync-error', tokens);
     return;
   }
@@ -245,7 +249,12 @@ function rematch(player, accepted, rooms, tokens) {
   };
   room.history = [];
   room.previousScore = JSON.stringify(room.game.match.score);
-  for (const member of Object.values(room.players)) send(member.ws, { type: 'rematch-start', seed, tick: room.tick });
+  for (const member of Object.values(room.players)) send(member.ws, {
+    type: 'rematch-start',
+    seed,
+    tick: room.tick,
+    simulationVersion: ONLINE_SIMULATION_VERSION,
+  });
 }
 
 function otherSide(side) {
@@ -284,6 +293,17 @@ export function createGameServer({ serveStatic = true, hashEveryTick = false, in
     }
     wss.handleUpgrade(request, socket, head, (ws) => wss.emit('connection', ws, request));
   });
+
+  function requireSimulationVersion(ws, message) {
+    if (message.simulationVersion === ONLINE_SIMULATION_VERSION) return true;
+    send(ws, {
+      type: 'error',
+      code: 'simulation-version-mismatch',
+      message: 'Game updated. Refresh this page before joining online.',
+    });
+    ws.close(1008, 'Simulation version mismatch');
+    return false;
+  }
 
   function updateQueue() {
     queue.forEach((player, index) => send(player.ws, {
@@ -337,6 +357,7 @@ export function createGameServer({ serveStatic = true, hashEveryTick = false, in
     send(ws, {
       type: 'resumed',
       side: player.side,
+      simulationVersion: ONLINE_SIMULATION_VERSION,
       phase: room.phase,
       tick: room.tick,
       seed: room.game.seed,
@@ -361,8 +382,16 @@ export function createGameServer({ serveStatic = true, hashEveryTick = false, in
       return;
     }
     const player = clients.get(ws);
-    if (data.type === 'join' && !player) { join(ws); return; }
-    if (data.type === 'resume' && !player) { resume(ws, data); return; }
+    if (data.type === 'join' && !player) {
+      if (!requireSimulationVersion(ws, data)) return;
+      join(ws);
+      return;
+    }
+    if (data.type === 'resume' && !player) {
+      if (!requireSimulationVersion(ws, data)) return;
+      resume(ws, data);
+      return;
+    }
     if (!player) {
       send(ws, { type: 'error', message: 'Join the queue first.' });
       ws.close(1008, 'Not joined');

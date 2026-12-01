@@ -1,4 +1,5 @@
 import { performance } from 'node:perf_hooks';
+import { ONLINE_SIMULATION_VERSION } from '../src/constants.js';
 
 const SAMPLE_COUNT = 30;
 const OPEN_TIMEOUT_MS = 120_000;
@@ -87,7 +88,7 @@ async function measure(input) {
   try {
     await Promise.all(peers.map((peer) =>
       withTimeout(peer.open, OPEN_TIMEOUT_MS, `Timed out connecting to ${endpoint.origin}`)));
-    peers.forEach((peer) => peer.send({ type: 'join' }));
+    peers.forEach((peer) => peer.send({ type: 'join', simulationVersion: ONLINE_SIMULATION_VERSION }));
     const matched = await Promise.all(peers.map((peer) => peer.waitFor((message) => message.type === 'matched', OPEN_TIMEOUT_MS)));
     const side = matched[0].side;
     const peer = peers[0];

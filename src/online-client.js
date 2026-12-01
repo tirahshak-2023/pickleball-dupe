@@ -1,4 +1,5 @@
 import { onlineStateHash } from './online-state.js';
+import { ONLINE_SIMULATION_VERSION } from './constants.js';
 
 const WS_OPEN = 1;
 
@@ -37,8 +38,13 @@ export class OnlineClient {
     socket.addEventListener('open', () => {
       if (socket !== this.socket) return;
       this.retryDelay = 250;
-      if (this.token) socket.send(JSON.stringify({ type: 'resume', token: this.token, afterTick: this.lastTick }));
-      else socket.send(JSON.stringify({ type: 'join' }));
+      if (this.token) socket.send(JSON.stringify({
+        type: 'resume',
+        token: this.token,
+        afterTick: this.lastTick,
+        simulationVersion: ONLINE_SIMULATION_VERSION,
+      }));
+      else socket.send(JSON.stringify({ type: 'join', simulationVersion: ONLINE_SIMULATION_VERSION }));
     });
     socket.addEventListener('message', (event) => {
       if (socket !== this.socket) return;
@@ -77,6 +83,7 @@ export class OnlineClient {
           : 'Searching for an opponent…');
         break;
       case 'matched':
+        if (!this.acceptSimulationVersion(message)) break;
         this.token = message.token;
         this.side = message.side;
         this.retryStartedAt = 0;
@@ -95,6 +102,7 @@ export class OnlineClient {
         break;
       case 'match-start':
       case 'rematch-start':
+        if (!this.acceptSimulationVersion(message)) break;
         this.retryStartedAt = 0;
         this.startGame(message.seed, this.side, false);
         this.lastTick = message.tick;
@@ -102,6 +110,7 @@ export class OnlineClient {
         this.onStatus('Match started. First to 11, win by 2.');
         break;
       case 'resumed':
+        if (!this.acceptSimulationVersion(message)) break;
         this.side = message.side;
         this.retryStartedAt = 0;
         if (this.game.seed !== message.seed || this.game.practice !== message.practice) {
@@ -149,6 +158,13 @@ export class OnlineClient {
     this.game.controls = { movement: 'manual', timing: 'manual', safe: false };
     this.game.newMatch({ bestOf: 1, seed, online: true, localSide, practice });
     this.game.onlineTick = this.lastTick;
+  }
+
+  acceptSimulationVersion(message) {
+    if (message.simulationVersion === ONLINE_SIMULATION_VERSION) return true;
+    this.send({ type: 'leave' });
+    this.end('Game versions do not match. Refresh this page before playing online.');
+    return false;
   }
 
   sendCurrentState() {

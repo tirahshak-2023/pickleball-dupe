@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { Game } from '../src/game.js';
+import { ONLINE_SIMULATION_VERSION } from '../src/constants.js';
 import { onlineState, onlineStateHash } from '../src/online-state.js';
 import { createGameServer } from '../server/index.js';
 
@@ -109,14 +110,24 @@ const app = createGameServer({ serveStatic: false, hashEveryTick: true, includeS
 const address = await app.listen(0);
 const url = `ws://127.0.0.1:${address.port}/match`;
 const errors = [];
-let first, second, resumed;
+let first, second, resumed, stale, outdated;
 
 try {
   first = client(url);
   second = client(url);
-  await Promise.all([first.open, second.open]);
-  first.send({ type: 'join' });
-  second.send({ type: 'join' });
+  stale = client(url);
+  outdated = client(url);
+  await Promise.all([first.open, second.open, stale.open, outdated.open]);
+  stale.send({ type: 'join' });
+  outdated.send({ type: 'join', simulationVersion: ONLINE_SIMULATION_VERSION - 1 });
+  const staleVersion = await stale.waitFor((message) => message.type === 'error');
+  const outdatedVersion = await outdated.waitFor((message) => message.type === 'error');
+  assert.equal(staleVersion.code, 'simulation-version-mismatch');
+  assert.equal(outdatedVersion.code, 'simulation-version-mismatch');
+  assert.match(staleVersion.message, /refresh this page/i);
+  assert.match(outdatedVersion.message, /refresh this page/i);
+  first.send({ type: 'join', simulationVersion: ONLINE_SIMULATION_VERSION });
+  second.send({ type: 'join', simulationVersion: ONLINE_SIMULATION_VERSION });
   const [firstMatch, secondMatch] = await Promise.all([
     first.waitFor((message) => message.type === 'matched'),
     second.waitFor((message) => message.type === 'matched'),
@@ -124,6 +135,7 @@ try {
   assert.notEqual(firstMatch.side, secondMatch.side);
   assert.equal(firstMatch.seed, secondMatch.seed);
   assert.equal(firstMatch.phase, 'warmup');
+  assert.equal(firstMatch.simulationVersion, ONLINE_SIMULATION_VERSION);
 
   first.send({
     type: 'state', side: firstMatch.side,
@@ -156,9 +168,10 @@ try {
   await firstClosed;
   resumed = client(url);
   await resumed.open;
-  resumed.send({ type: 'resume', token, afterTick: lastTick });
+  resumed.send({ type: 'resume', token, afterTick: lastTick, simulationVersion: ONLINE_SIMULATION_VERSION });
   const resumeState = await resumed.waitFor((message) => message.type === 'resumed');
   assert.equal(resumeState.side, firstMatch.side);
+  assert.equal(resumeState.simulationVersion, ONLINE_SIMULATION_VERSION);
   assert.ok(resumeState.frames.every((frame) => frame.tick > lastTick));
   assert.equal(resumeState.phase, 'warmup');
 
@@ -166,7 +179,7 @@ try {
   const ended = await second.waitFor((message) => message.type === 'room-ended');
   assert.equal(ended.reason, 'sync-error');
 } finally {
-  for (const peer of [first, second, resumed]) {
+  for (const peer of [first, second, resumed, stale, outdated]) {
     if (peer?.socket.readyState === WebSocket.OPEN) peer.socket.close();
   }
   await app.close();
