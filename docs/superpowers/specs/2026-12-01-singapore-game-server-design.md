@@ -1,5 +1,8 @@
 # Singapore Game Server Design
 
+> Superseded: the Singapore service is being retired in favor of a single
+> Oregon service, per the user's request to keep only one instance running.
+
 ## Intent
 
 Reduce the control delay for the game's mostly India-based online players by

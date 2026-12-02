@@ -21,7 +21,7 @@ const styleTag = (style, label) => {
 };
 const NOOP = new Proxy({}, { get: () => () => {} });
 const mkStats = () => ({ rallies: 0, winners: 0, aces: 0, errors: 0, faults: 0, shots: 0, fastest: 0 });
-const NAME = { near: 'You', far: 'CPU' };
+const NAME = { near: 'You', far: 'Rivals' };
 const _v = new THREE.Vector3();
 const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -57,7 +57,10 @@ export class Game {
     this.path = new Path();
     this.ev = {};
     this.online = false;
+    this.onlineDoubles = false;
     this.localSide = 'near';
+    this.stackSides = { near: 'right', far: 'right' };
+    this.stackingEnabled = false;
     this.aims = { near: { x: 0, z: -5.2 }, far: { x: 0, z: 5.2 } };
     this.charges = { near: this.newCharge(), far: this.newCharge() };
     this.paused = false;
@@ -83,34 +86,89 @@ export class Game {
     this.pending = null;
     this.clock = 0;
 
+    const nearPartnerKit = { ...KITS.near, name: 'PARTNER', number: '8', accent: '#d9f23a' };
+    const farPartnerKit = { ...KITS.far, name: 'RIVAL', number: '4', accent: '#d9f23a' };
     this.near = new Athlete({ side: 'near', kit: KITS.near, isHuman: !autoplay, maxSpeed: 4.9, accel: 21 });
+    this.nearPartner = new Athlete({ side: 'near', teamIndex: 1, kit: nearPartnerKit, maxSpeed: 4.9, accel: 21 });
     this.far = new Athlete({ side: 'far', kit: KITS.far, maxSpeed: 4.2, accel: 17 });
+    this.farPartner = new Athlete({ side: 'far', teamIndex: 1, kit: farPartnerKit, maxSpeed: 4.2, accel: 17 });
+    this.teams = { near: [this.near, this.nearPartner], far: [this.far, this.farPartner] };
+    this.doubles = false;
+    this.brains = new Map();
     if (world) {
-      world.add(this.near.group);
-      world.add(this.far.group);
-      this.recorder = new Recorder([...this.near.partList, ...this.far.partList, ...world.replayObjects()]);
+      for (const athlete of this.allAthletes()) world.add(athlete.group);
+      this.nearPartner.group.visible = false;
+      this.farPartner.group.visible = false;
+      this.recorder = new Recorder([...this.allAthletes().flatMap((a) => a.partList), ...world.replayObjects()]);
     }
   }
 
-  athleteOf(side) { return side === 'near' ? this.near : this.far; }
-  brainOf(ath) { return ath === this.far ? this.bot : this.nearBot; }
+  allAthletes() { return [...this.teams.near, ...this.teams.far]; }
+  athletesFor(side) { return this.doubles ? this.teams[side] : this.teams[side].slice(0, 1); }
+  activeAthletes() { return [...this.athletesFor('near'), ...this.athletesFor('far')]; }
+  athleteOf(side, teamIndex = 0) { return this.teams[side][teamIndex]; }
+  serverAthlete() { return this.athleteOf(this.match.server, this.match.serverPlayer); }
+  receiverAthlete() {
+    const rightPlayer = this.match.rightPlayerIndex[this.match.receiver];
+    const serverUsesRightCourt = this.match.serverPlayer === this.match.rightPlayerIndex[this.match.server];
+    const index = this.doubles && !this.stackingEnabled && !serverUsesRightCourt
+      ? 1 - rightPlayer
+      : this.doubles ? rightPlayer : 0;
+    return this.athleteOf(this.match.receiver, index);
+  }
+  receiverPartnerAthlete() {
+    if (!this.doubles) return null;
+    return this.athleteOf(this.match.receiver, 1 - this.receiverAthlete().teamIndex);
+  }
+  opponentFor(athlete) {
+    const opponents = this.athletesFor(otherSide(athlete.side));
+    return opponents.reduce((closest, candidate) => {
+      const currentDistance = Math.hypot(candidate.pos.x - this.ball.px, candidate.pos.z - this.ball.pz);
+      const closestDistance = Math.hypot(closest.pos.x - this.ball.px, closest.pos.z - this.ball.pz);
+      return currentDistance < closestDistance ? candidate : closest;
+    }, opponents[0]);
+  }
+  chaserFor(side, now) {
+    if (this.ref.hits === 1 && side === this.match.receiver) return this.receiverAthlete();
+    const key = `${side}:${now}:${this.ref.lastHitT}`;
+    if (this._chaserCache?.key === key) return this._chaserCache.athlete;
+    const path = predictPath(this.ball, this.path);
+    let best = null, bestScore = Infinity;
+    for (const athlete of this.athletesFor(side)) {
+      const plan = planContact(athlete, path, now, { needBounce: this.ref.needBounce, reactUntil: now });
+      const distance = plan
+        ? Math.hypot(plan.ideal.x - athlete.pos.x, plan.ideal.z - athlete.pos.z)
+        : path.firstBounce
+          ? Math.hypot(path.firstBounce.x - athlete.pos.x, path.firstBounce.z - athlete.pos.z)
+          : 100;
+      const score = plan ? plan.t - now + distance / Math.max(athlete.maxSpeed, 0.1) * 0.15 : 100 + distance;
+      if (score < bestScore) { best = athlete; bestScore = score; }
+    }
+    this._chaserCache = { key, athlete: best };
+    return best;
+  }
+  brainOf(ath) { return this.brains.get(ath); }
   get aim() { return this.aims[this.localSide]; }
   set aim(value) { this.aims[this.localSide] = value; }
   get charge() { return this.charges[this.localSide]; }
   get moveInput() { return this.moveInputs[this.localSide]; }
   get humanControlled() { return this.online || !this.autoplay; }
   isPlayerControlled(side) { return this.online || (!this.autoplay && side === 'near'); }
+  isAthletePlayerControlled(ath) {
+    return this.online
+      ? !this.onlineDoubles || ath.teamIndex === 0
+      : !this.autoplay && ath.side === 'near' && ath.teamIndex === 0;
+  }
+  isServingPlayerControlled() { return this.isAthletePlayerControlled(this.serverAthlete()); }
   // Broadcast presentation (camera cuts, replays) when someone is watching a real match.
   get tv() { return !!this.world && !this.autoplay && !this.online; }
 
   newCharge() { return { holding: false, start: 0, power: 0, locked: null, pressT: -9, style: 'drive' }; }
 
-  newMatch({ difficulty = 'medium', bestOf = 1, seed = (Math.random() * 0x100000000) >>> 0, online = false, localSide = 'near', practice = false } = {}) {
+  newMatch({ difficulty = 'medium', bestOf = 1, seed = (Math.random() * 0x100000000) >>> 0, online = false, localSide = 'near', practice = false, doubles = false, stackSides = { near: 'right', far: 'right' }, stackingEnabled = online && doubles, startingRightPlayer = 0 } = {}) {
     if (online) {
       this.time = 0;
       this.clock = 0;
-      this.near.resetForMatch();
-      this.far.resetForMatch();
       this.ref = new Referee();
       this.rallyShots = 0;
       this.lastHitEndT = undefined;
@@ -119,6 +177,16 @@ export class Game {
       this._ideal = {};
     }
     this.online = online;
+    this.doubles = !!doubles;
+    this.onlineDoubles = online && this.doubles;
+    this.stackingEnabled = !!stackingEnabled && this.doubles;
+    this.stackSides = {
+      near: stackSides.near === 'left' ? 'left' : 'right',
+      far: stackSides.far === 'left' ? 'left' : 'right',
+    };
+    for (const athlete of this.allAthletes()) athlete.resetForMatch();
+    this.nearPartner.group.visible = this.doubles;
+    this.farPartner.group.visible = this.doubles;
     this.localSide = localSide;
     this.world?.setViewSide(localSide);
     this.practice = practice;
@@ -126,11 +194,24 @@ export class Game {
     this.rng = seededRandom(this.seed);
     const d = DIFFICULTY[difficulty];
     this.diff = d;
-    Object.assign(this.far, { maxSpeed: d.speed, accel: d.accel, power: d.power });
+    for (const athlete of this.athletesFor('far')) Object.assign(athlete, { maxSpeed: d.speed, accel: d.accel, power: d.power });
     if (online) Object.assign(this.near, { maxSpeed: d.speed, accel: d.accel, power: d.power });
-    this.bot = online ? null : new BotBrain(this.far, this, d, this.rng);
-    this.nearBot = online ? null : this.autoplay ? new BotBrain(this.near, this, DIFFICULTY.hard, this.rng) : new Pilot(this.near, this, this.rng);
-    this.match = new Match({ bestOf, firstServer: this.rng() < 0.5 ? 'near' : 'far' });
+    if (this.doubles) Object.assign(this.nearPartner, { maxSpeed: d.speed, accel: d.accel, power: d.power });
+    this.brains = new Map();
+    for (const athlete of this.allAthletes()) {
+      if (!this.athletesFor(athlete.side).includes(athlete) ||
+        (online && (!this.onlineDoubles || athlete.teamIndex === 0))) continue;
+      const brain = !this.autoplay && athlete === this.near
+        ? new Pilot(athlete, this, this.rng)
+        : new BotBrain(athlete, this, athlete.side === 'near' ? DIFFICULTY.hard : d, this.rng);
+      this.brains.set(athlete, brain);
+    }
+    this.bot = online ? null : this.brainOf(this.far);
+    this.nearBot = online ? null : this.brainOf(this.near);
+    this.match = new Match({
+      bestOf, firstServer: this.rng() < 0.5 ? 'near' : 'far', doubles: this.doubles,
+      startingRightPlayer: online ? 0 : startingRightPlayer,
+    });
     this.stats = { near: mkStats(), far: mkStats(), longest: 0, rallies: 0 };
     this.paused = false;
     this.pending = null;
@@ -152,29 +233,70 @@ export class Game {
     this.between = { phase: 'walk', first: true, closeup: 2, ceremony: false };
     this.placeForPoint();
     this.hud.matchStart(this);
-    this.hud.call('GAME 1', this.online ? 'Online toss complete' : this.match.server === 'near' ? 'You won the toss — your serve' : 'CPU won the toss and serves', '#dcf54a');
+    this.hud.call('GAME 1', this.online ? 'Online toss complete' : this.match.server === 'near' ? 'You won the toss — your serve' : 'Rivals won the toss and serve', '#dcf54a');
   }
 
   // ------------------------------------------------------------------ points
   // Where both players stand for the next point: the server behind the
   // baseline on the side their score says, the receiver diagonally opposite.
-  spots() {
-    const m = this.match, sx = m.serverX();
-    const srv = this.athleteOf(m.server), rcv = this.athleteOf(m.receiver);
-    return [[srv, sx * 1.25, srv.sgn * (COURT.halfL + 0.35)], [rcv, -sx * 1.5, rcv.sgn * (COURT.halfL + 0.45)]];
+  preferredX(athlete) {
+    const direction = this.stackSides[athlete.side] === 'right' ? 1 : -1;
+    return direction * sideSign(athlete.side) * (athlete.teamIndex === 0 ? 1.2 : -1.2);
   }
 
-  // Puts both players straight on their spots (match start, skips, after
-  // replays) and starts the server's routine.
+  assignedX(athlete) {
+    const right = this.match.rightPlayerIndex[athlete.side] === athlete.teamIndex;
+    return (right ? 1 : -1) * sideSign(athlete.side) * 1.2;
+  }
+
+  spots() {
+    const m = this.match, sx = m.serverX();
+    const srv = this.serverAthlete(), rcv = this.receiverAthlete();
+    if (!this.doubles) {
+      return [[srv, sx * 1.25, srv.sgn * (COURT.halfL + 0.35)], [rcv, -sx * 1.5, rcv.sgn * (COURT.halfL + 0.45)]];
+    }
+    const serverPartner = this.athleteOf(m.server, 1 - m.serverPlayer);
+    const receiverPartner = this.receiverPartnerAthlete();
+    const positionX = (athlete) => this.stackingEnabled ? this.preferredX(athlete) : this.assignedX(athlete);
+    const serverX = sx * 1.25;
+    const serverPartnerX = positionX(serverPartner);
+    const baselinePartnerX = this.stackingEnabled
+      && Math.sign(serverPartnerX) === Math.sign(serverX)
+      && Math.abs(serverPartnerX - serverX) < 1
+      ? Math.sign(serverX) * Math.min(Math.abs(serverX) + 1, COURT.halfW - 0.75)
+      : serverPartnerX;
+    const receiverPartnerX = this.stackingEnabled ? positionX(receiverPartner) : Math.sign(sx) * 1.2;
+    return [
+      [srv, serverX, srv.sgn * (COURT.halfL + 0.35)],
+      [serverPartner, baselinePartnerX, serverPartner.sgn * (COURT.halfL + 0.35)],
+      [rcv, -sx * 1.5, rcv.sgn * (COURT.halfL + 0.45)],
+      [receiverPartner, receiverPartnerX, receiverPartner.sgn * (COURT.nvz + 0.4)],
+    ];
+  }
+
+  walkInSpots() {
+    if (!this.stackingEnabled) return this.spots();
+    const partner = this.receiverPartnerAthlete();
+    const stagedX = Math.sign(this.preferredX(partner)) * (COURT.halfW + 0.35);
+    return this.spots().map(([athlete, x, z]) => {
+      if (athlete !== partner) return [athlete, x, z];
+      return [athlete, stagedX, z];
+    });
+  }
+
+  // Positions players for the next point and starts the server's routine.
   placeForPoint() {
     const B = this.between;
-    for (const [a, x, z] of this.spots()) {
+    const srv = this.serverAthlete();
+    const targets = this.walkInSpots();
+    for (const [a, x, z] of targets) {
       a.cancelSwing();
       Object.assign(a, { serveStance: false, readyStance: false, locked: false, gait: null, moveTarget: null, input: null });
       a.pose = a.side === this.match.receiver ? null : 'relax';
       a.placeAt(x, z);
     }
-    B.targets = this.spots();
+    srv.pose = 'relax';
+    B.targets = targets;
     B.phase = 'walk';
     B.closeup = 2;
     B.held = null;
@@ -186,16 +308,17 @@ export class Game {
   // The server has called the score: the point is on.
   armPoint() {
     const m = this.match;
-    const srv = this.athleteOf(m.server), rcv = this.athleteOf(m.receiver);
-    for (const a of [this.near, this.far]) {
+    const srv = this.serverAthlete();
+    for (const a of this.allAthletes()) {
       Object.assign(a, { gait: null, pose: null, moveTarget: null, input: null, locked: false, readyStance: false, lastVolleyT: -10, lastHitT: -10 });
       a.reaction = null;
     }
     srv.serveStance = true;
-    rcv.serveStance = false;
-    srv.locked = !this.isPlayerControlled(m.server);
+    for (const a of this.athletesFor(m.receiver)) a.serveStance = false;
+    srv.locked = !this.isAthletePlayerControlled(srv);
     this.ref.live = false;
     this.ref.lastHitter = null;
+    this.ref.lastAthlete = null;
     this.ref.hits = 0;
     this.giveBall();
     this.between = null;
@@ -204,21 +327,20 @@ export class Game {
     if (!this.charges[m.server].holding) this.resetCharge(m.server);
     this.rallyShots = 0;
     this.homeBias = { x: null, depth: null };
-    this.bot?.resetPoint(this.time);
-    this.nearBot?.resetPoint(this.time);
+    for (const brain of this.brains.values()) brain.resetPoint(this.time);
     this.world?.clearMarks();
     this.landing = null;
     this.hud.score(this);
-    this.hud.serveCall(m.callout(), this.isPlayerControlled(m.server), m.server);
+    this.hud.serveCall(m.callout(), this.isServingPlayerControlled(), m.server, m.serverNumber, m.serverPlayer);
     this.audio.callScore(m.callout(), m.server);
     // you released the serve while still bouncing the ball
     const q = this.queuedServe;
     this.queuedServe = null;
-    if (q && this.isPlayerControlled(m.server)) this.startServe(this.athleteOf(m.server), q);
+    if (q && this.isServingPlayerControlled()) this.startServe(this.serverAthlete(), q);
   }
 
   startServe(ath, shot) {
-    if (this.state !== 'preServe' || this.match.server !== ath.side) return;
+    if (this.state !== 'preServe' || this.serverAthlete() !== ath) return;
     this.state = 'serving';
     ath.locked = true;
     ath.commitServe(this.time, shot);
@@ -228,7 +350,7 @@ export class Game {
   }
 
   holdBall() {
-    const srv = this.athleteOf(this.match.server);
+    const srv = this.serverAthlete();
     srv.ballInHand(_v);
     const b = this.ball;
     b.px = _v.x; b.py = _v.y; b.pz = _v.z;
@@ -279,7 +401,7 @@ export class Game {
     }
     if (c.holding) return;
     if (this.state === 'preServe') {
-      if (this.match.server !== side || this.time - this.stateT < 0.3) return;
+      if (this.match.server !== side || !this.isServingPlayerControlled() || this.time - this.stateT < 0.3) return;
     } else if (this.state !== 'rally' && this.state !== 'serving') return;
     this.beginCharge(style, side);
     if (this.state === 'rally' && this.controls.movement === 'manual' && this.controls.timing !== 'manual') this.userCommit(false, side);
@@ -294,12 +416,12 @@ export class Game {
     if (!c.holding) return;
     c.holding = false;
     c.locked = c.power;
-    const now = this.state === 'preServe' && this.match.server === side;
+    const now = this.state === 'preServe' && this.match.server === side && this.isServingPlayerControlled();
     if (now || this.humanInRoutine(side)) {
       const pace = c.locked;
       c.locked = null;
       const shot = { type: 'user', pace, spec: pace < 0.3 ? 'softServe' : 'serve', target: this.clampAim(this.aims[side], side) };
-      if (now) this.startServe(this.athleteOf(side), shot);
+      if (now) this.startServe(this.serverAthlete(), shot);
       else this.queuedServe = { ...shot, side };
     } else if (this.state === 'rally' && this.controls.timing === 'manual') this.userCommit(true, side);
   }
@@ -324,6 +446,10 @@ export class Game {
   // You start the swing yourself (manual movement commits on the press; manual timing on the release).
   userCommit(timed, side = this.localSide) {
     const a = this.athleteOf(side), ref = this.ref, now = this.time;
+    if (this.doubles && ref.hits === 1 && side === this.match.receiver && this.receiverAthlete() !== a) {
+      this.hud.feedback('PARTNER RETURNS SERVE', '', '#9fd3ff');
+      return;
+    }
     const sw = a.swing;
     if (!ref.live || ref.lastHitter !== otherSide(side) || (sw && !sw.hit && !sw.cancelled && !sw.whiff)) return;
     const plan = timed ? (this.online ? this.computeIdeal(now, side) : this.idealContact(now, side))
@@ -382,14 +508,14 @@ export class Game {
 
   // You're about to serve: the point is armed, or you're still bouncing the ball.
   humanServing(side = this.localSide) {
-    if (!this.match || this.match.server !== side || !this.isPlayerControlled(side)) return false;
+    if (!this.match || this.match.server !== side || !this.isServingPlayerControlled()) return false;
     return this.state === 'preServe' || (this.state === 'dead' && this.between?.phase === 'routine');
   }
 
   humanInRoutine(side = this.localSide) {
     const B = this.between;
     return this.state === 'dead' && B?.phase === 'routine' && this.match.server === side &&
-      this.isPlayerControlled(side) && this.time - B.routine.start > 0.3;
+      this.isServingPlayerControlled() && this.time - B.routine.start > 0.3;
   }
 
   // Charge that will be used on the next contact, or null if you haven't swung.
@@ -490,14 +616,14 @@ export class Game {
   updateStances() {
     const live = this.ref.live, rcv = this.match.receiver;
     const routine = this.state === 'dead' && this.between?.phase === 'routine';
-    for (const a of [this.near, this.far]) {
+    for (const a of this.activeAthletes()) {
       a.readyStance = live || (a.side === rcv && (this.state === 'preServe' || (routine && !a.moveTarget && a.pose === null)));
     }
   }
 
   constrainServer() {
-    if (this.state !== 'preServe' || !this.isPlayerControlled(this.match.server)) return;
-    const side = this.match.server, a = this.athleteOf(side), sx = this.match.serverX();
+    if (this.state !== 'preServe') return;
+    const side = this.match.server, a = this.serverAthlete(), sx = this.match.serverX();
     a.pos.z = sideSign(side) * (COURT.halfL + 0.35);
     a.pos.x = sx > 0 ? clamp(a.pos.x, 0.25, COURT.halfW - 0.15) : clamp(a.pos.x, -COURT.halfW + 0.15, -0.25);
   }
@@ -517,11 +643,9 @@ export class Game {
     this.updateMovement(dt);
     this.updateStances();
     this.updateCharge();
-    this.bot?.update(dt, now);
-    this.nearBot?.update(dt, now);
+    for (const brain of this.brains.values()) brain.update(dt, now);
     this.trackSwings();
-    this.near.update(dt, now);
-    this.far.update(dt, now);
+    for (const athlete of this.activeAthletes()) athlete.update(dt, now);
     this.constrainServer();
     if (this.ballHeld) this.holdBall();
 
@@ -529,13 +653,11 @@ export class Game {
     const h = dt / n;
     for (let i = 0; i < n; i++) {
       this.time += h;
-      this.swingEvents(this.near);
-      this.swingEvents(this.far);
+      for (const athlete of this.activeAthletes()) this.swingEvents(athlete);
       if (!this.ballHeld && !this.ballScript) this.stepBall(h);
     }
     if (this.state === 'dead') this.updateBetween();
-    this.near.updatePose(dt, this.time, this.lookFor(this.near));
-    this.far.updatePose(dt, this.time, this.lookFor(this.far));
+    for (const athlete of this.activeAthletes()) athlete.updatePose(dt, this.time, this.lookFor(athlete));
     if (this.ballScript) this.updateBallScript();
     else if (this.ballHeld) this.holdBall();
     this.checkMomentum();
@@ -547,7 +669,7 @@ export class Game {
   // After the match the players stay where they are, breathing.
   idle(dt) {
     this.time += dt;
-    for (const a of [this.near, this.far]) {
+    for (const a of this.activeAthletes()) {
       a.update(dt, this.time);
       a.updatePose(dt, this.time, this.lookFor(a));
     }
@@ -567,7 +689,7 @@ export class Game {
 
   // Shoe scuffs when an athlete brakes or cuts hard.
   footSounds() {
-    for (const a of [this.near, this.far]) {
+    for (const a of this.activeAthletes()) {
       const sp = Math.hypot(a.vel.x, a.vel.z);
       const prev = a._prevSpeed ?? sp;
       a._prevSpeed = sp;
@@ -589,10 +711,10 @@ export class Game {
 
   // Keep committed swings locked onto the ball's latest predicted position.
   trackSwings() {
-    for (const a of [this.near, this.far]) {
+    for (const a of this.activeAthletes()) {
       const sw = a.swing;
       if (!sw || sw.hit || sw.whiff || sw.cancelled) continue;
-      const human = this.isPlayerControlled(a.side);
+      const human = this.isAthletePlayerControlled(a);
       if (sw.kind === 'serve') {
         if (human) { sw.aim = this.clampAim(this.aims[a.side], a.side); sw.spec = this.humanAnimSpec(sw, sw.shot.pace, a.side); }
         continue;
@@ -637,6 +759,11 @@ export class Game {
   performHit(a) {
     const sw = a.swing, b = this.ball, ref = this.ref;
     const isServe = sw.kind === 'serve';
+    if (this.doubles && !isServe && ref.hits === 1 && a.side === this.match.receiver && a !== this.receiverAthlete()) {
+      sw.hit = true;
+      this.endRally(a.side, 'WRONG RECEIVER', 'fault');
+      return;
+    }
     const C = { x: b.px, y: b.py, z: b.pz };
     const volley = !isServe && ref.bounces === 0;
     let posErr = 0;
@@ -653,7 +780,7 @@ export class Game {
         return;
       }
     }
-    const human = this.isPlayerControlled(a.side) && sw.shot.type === 'user';
+    const human = this.isAthletePlayerControlled(a) && sw.shot.type === 'user';
     let pace = null, reflex = false, style = 'drive';
     if (human) {
       if (isServe) pace = sw.shot.pace;
@@ -681,7 +808,7 @@ export class Game {
       label = style === 'lob' && !isServe ? 'Lob' : pacedLabel({ kind, sol: shot.sol, target, myDepth: a.depth, volley });
       if (!isServe) label = styleTag(style, label);
       specName = labelSpec(label.replace(/^(Slice|Flat|Topspin) /, ''));
-      if (a.side === 'near') this.nearBot?.noteShot?.(specName, target.x);
+      if (a === this.near) this.nearBot?.noteShot?.(specName, target.x);
       // a press made during the serve motion carries over to the return
       if (isServe && this.charges[a.side].holding) this.charges[a.side].pressT = this.time + 1e-6;
     } else {
@@ -702,8 +829,14 @@ export class Game {
       this.state = 'rally';
       a.locked = false;
       a.serveStance = false;
+      if (this.stackingEnabled && this.isAthletePlayerControlled(a)) {
+        const x = this.preferredX(a);
+        if (Math.sign(x) !== Math.sign(a.pos.x)) {
+          this.walkTo(a, x, a.sgn * (COURT.halfL + 0.35));
+        }
+      }
     }
-    ref.onHit(a.side, this.time);
+    ref.onHit(a.side, this.time, a.teamIndex);
     this.predictLanding();
     this.rallyShots++;
     const speed = Math.hypot(v.x, v.y, v.z);
@@ -715,9 +848,10 @@ export class Game {
       const ql = qualityLabel(q);
       this.hud.feedback(label.toUpperCase(), ql.text, ql.color, speed);
     }
-    const opp = this.athleteOf(otherSide(a.side));
-    const ob = this.brainOf(opp);
-    if (ob) ob.onOpponentHit(this.time); else opp.splitStep(this.time);
+    for (const opp of this.athletesFor(otherSide(a.side))) {
+      const brain = this.brainOf(opp);
+      if (brain) brain.onOpponentHit(this.time); else opp.splitStep(this.time);
+    }
     if (fault) this.endRally(a.side, fault, 'fault');
   }
 
@@ -750,8 +884,8 @@ export class Game {
   checkBodyHit() {
     const b = this.ball;
     if (b.py > 1.8 || b.py < 0.12) return;
-    for (const a of [this.near, this.far]) {
-      if (b.pz * a.sgn < 0.1 || this.ref.lastHitter === a.side) continue;
+    for (const a of this.activeAthletes()) {
+      if (b.pz * a.sgn < 0.1 || (this.ref.lastHitter === a.side && this.ref.lastAthlete === a.teamIndex)) continue;
       const sw = a.swing;
       if (sw && !sw.hit && !sw.whiff && !sw.cancelled && this.time > sw.contactT - 0.12) continue;
       const cx = a.pos.x + a.lunge.x, cz = a.pos.z + a.lunge.z;
@@ -768,7 +902,7 @@ export class Game {
 
   checkMomentum() {
     if (!this.ref.live) return;
-    for (const a of [this.near, this.far]) {
+    for (const a of this.activeAthletes()) {
       if (this.time - a.lastVolleyT < 0.7 && a.depth < COURT.nvz - 0.05) {
         this.endRally(a.side, 'KITCHEN — MOMENTUM', 'fault');
         return;
@@ -797,13 +931,13 @@ export class Game {
       if (reason === 'ACE') s[winner].aces++;
     } else if (kind === 'fault') s[loser].faults++;
     else s[loser].errors++;
-    for (const a of [this.near, this.far]) {
+    for (const a of this.activeAthletes()) {
       a.cancelSwing();
       a.readyStance = false;
       a.moveTarget = null;
     }
     // a fist pump for a winner or a hard-won rally, a shake of the head after an error
-    const W = this.athleteOf(winner), L = this.athleteOf(loser);
+    const W = this.athletesFor(winner)[0], L = this.athletesFor(loser)[0];
     if (res.matchWon) W.react('celebrate', this.time + 0.2);
     else if (kind === 'winner' || this.rallyShots >= REPLAY_SHOTS || res.gameWon) W.react('pump', this.time + 0.3);
     if (kind !== 'winner') L.react('shake', this.time + 0.4);
@@ -812,10 +946,10 @@ export class Game {
       ceremony: !!res.matchWon, closeup: 0, gaveBall: false,
     };
     let sub;
-    if (res.matchWon) sub = winner === 'near' ? 'Game, set and match — you win!' : 'Game, set and match — CPU';
+    if (res.matchWon) sub = winner === 'near' ? 'Game, set and match — you win!' : 'Game, set and match — rivals win';
     else if (res.gameWon) sub = `Game — ${NAME[winner]}`;
     else if (res.point) sub = `Point — ${NAME[winner]}`;
-    else sub = winner === 'near' ? 'Side out — your serve' : 'Side out — CPU to serve';
+    else sub = winner === 'near' ? 'Side out — your side to serve' : 'Side out — rivals to serve';
     this.hud.call(reason, sub, winner === 'near' ? '#7dffa0' : '#ff7a6b');
     this.hud.score(this);
     this.hud.replayHint(!this.online && !!this.recorder);
@@ -873,9 +1007,16 @@ export class Game {
       this.updateWalkers(B);
       if (B.phase === 'routine') this.updateRoutine(B);
       else if (B.ceremony) {
-        if (this.settled(this.near) && this.settled(this.far)) this.beginTap();
+        if (this.activeAthletes().every((athlete) => this.settled(athlete))) this.beginTap();
         else if (this.time - B.walkT > 10) this.finishMatch();
-      } else if (!B.held && this.settled(this.athleteOf(this.match.server)) && B.closeup === 2 && !this.pending) this.beginRoutine();
+      } else if (
+        !B.held &&
+        this.settled(this.serverAthlete()) &&
+        this.settled(this.receiverAthlete()) &&
+        (!this.doubles || this.settled(this.receiverPartnerAthlete())) &&
+        B.closeup === 2 &&
+        !this.pending
+      ) this.beginRoutine();
       else if (this.time - B.walkT > 10 && !this.pending) this.jumpToRoutine();
     } else if (B.phase === 'tap') this.updateTap(B);
   }
@@ -887,7 +1028,7 @@ export class Game {
     B.nextGame = true;
     this.match.startNextGame();
     this.hud.score(this);
-    this.hud.call(`GAME ${this.match.gameNo}`, this.online ? 'Online match' : this.match.server === 'near' ? 'Your serve' : 'CPU serves', '#dcf54a');
+    this.hud.call(`GAME ${this.match.gameNo}`, this.online ? 'Online match' : this.match.server === 'near' ? 'Your serve' : 'Rivals serve', '#dcf54a');
   }
 
   beginWalk() {
@@ -895,7 +1036,7 @@ export class Game {
     this.nextGame(B);
     B.phase = 'walk';
     B.walkT = this.time;
-    B.targets = B.ceremony ? [[this.near, -0.24, 0.42], [this.far, 0.24, -0.42]] : this.spots();
+    B.targets = B.ceremony ? this.ceremonySpots() : this.walkInSpots();
     for (const [a, x, z] of B.targets) {
       // the player in the close-up holds the moment, then turns to walk away
       if (this.tv && !B.ceremony && B.closeup < 2 && a.side === B.winner) {
@@ -903,6 +1044,14 @@ export class Game {
         a.pose = 'relax';
       } else this.walkTo(a, x, z);
     }
+  }
+
+  ceremonySpots() {
+    return this.activeAthletes().map((athlete, index, list) => {
+      const direction = index < list.length / 2 ? -1 : 1;
+      const offset = index % 2 === 0 ? -0.24 : 0.24;
+      return [athlete, offset, direction * 0.42];
+    });
   }
 
   walkTo(a, x, z) {
@@ -931,7 +1080,7 @@ export class Game {
     const B = this.between;
     this.hud.lowerThird(null);
     if (B.ceremony) {
-      B.targets = [[this.near, -0.24, 0.42], [this.far, 0.24, -0.42]];
+      B.targets = this.ceremonySpots();
       for (const [a, x, z] of B.targets) {
         a.cancelSwing();
         Object.assign(a, { gait: null, pose: 'relax', moveTarget: null });
@@ -948,8 +1097,8 @@ export class Game {
 
   // The server, back behind the baseline, bounces the ball a few times.
   beginRoutine() {
-    const B = this.between, m = this.match, srv = this.athleteOf(m.server);
-    const human = this.isPlayerControlled(m.server);
+    const B = this.between, m = this.match, srv = this.serverAthlete();
+    const human = this.isServingPlayerControlled();
     B.phase = 'routine';
     const quickOnlinePoint = this.online && !B.first;
     B.routine = {
@@ -962,13 +1111,14 @@ export class Game {
     srv.moveTarget = null;
     srv.gait = null;
     srv.pose = 'bounce';
+    B.targets = this.spots();
     if (human) this.aims[m.server] = { x: -m.serverX() * 1.4, z: -sideSign(m.server) * 4.9 };
   }
 
   updateRoutine(B) {
     const R = B.routine, m = this.match, now = this.time;
-    const srv = this.athleteOf(m.server), rcv = this.athleteOf(m.receiver);
-    if (this.isPlayerControlled(m.server) && (this.charges[m.server].holding || this.queuedServe)) R.left = 0;
+    const srv = this.serverAthlete(), rcv = this.receiverAthlete();
+    if (this.isServingPlayerControlled() && (this.charges[m.server].holding || this.queuedServe)) R.left = 0;
     if (R.step === 'settle') {
       if (now - R.t0 >= (R.t0 === R.start ? 0.45 : 0.22)) {
         if (R.left > 0) {
@@ -982,10 +1132,18 @@ export class Game {
       }
     } else if (R.step === 'bounce') {
       if (!this.ballScript) { R.step = 'settle'; R.t0 = now; }
-    } else if (this.settled(rcv) || now - R.t0 > 3) {
+    } else if (
+      (this.settled(rcv) && (!this.doubles || this.settled(this.receiverPartnerAthlete()))) ||
+      now - R.t0 > 3
+    ) {
       if (!this.settled(rcv)) {
-        const [, x, z] = B.targets.find(([a]) => a === rcv);
+        const [, x, z] = this.spots().find(([a]) => a === rcv);
         rcv.placeAt(x, z);
+      }
+      const receiverPartner = this.receiverPartnerAthlete();
+      if (receiverPartner && !this.settled(receiverPartner)) {
+        const [, x, z] = this.walkInSpots().find(([a]) => a === receiverPartner);
+        receiverPartner.placeAt(x, z);
       }
       this.armPoint();
     }
@@ -1028,7 +1186,7 @@ export class Game {
     const B = this.between;
     B.phase = 'tap';
     B.tapT = this.time;
-    for (const a of [this.near, this.far]) {
+    for (const a of this.activeAthletes()) {
       Object.assign(a, { pose: 'tap', gait: null, moveTarget: null, tapReach: 0, tapTouch: 0 });
     }
   }
@@ -1037,13 +1195,13 @@ export class Game {
     const u = this.time - B.tapT;
     const reach = smoothstep(0, 0.6, u) * (1 - smoothstep(1.35, 1.85, u));
     const touch = smoothstep(0.55, 0.72, u) * (1 - smoothstep(0.95, 1.15, u));
-    for (const a of [this.near, this.far]) { a.tapReach = reach; a.tapTouch = touch; }
+    for (const a of this.activeAthletes()) { a.tapReach = reach; a.tapTouch = touch; }
     if (!B.tapped && u >= 0.72) {
       B.tapped = true;
       this.audio.paddleTap();
       this.audio.clap(1.2);
     }
-    if (u >= 1.9 && this.near.pose === 'tap') for (const a of [this.near, this.far]) a.pose = 'relax';
+    if (u >= 1.9 && this.near.pose === 'tap') for (const a of this.activeAthletes()) a.pose = 'relax';
     if (u >= 2.4) this.finishMatch();
   }
 
@@ -1064,7 +1222,7 @@ export class Game {
     else if (B.shots >= REPLAY_SHOTS) stat = `<b>${B.shots}</b> SHOT RALLY`;
     else if (B.kind === 'winner') stat = `WINNERS <b>${s.winners}</b>`;
     else stat = `RALLIES WON <b>${s.rallies}</b>`;
-    return { side, name: side === 'near' ? 'YOU' : 'CPU', stat };
+    return { side, name: side === 'near' ? 'YOU' : 'RIVALS', stat };
   }
 
   // ------------------------------------------------------------------ replay

@@ -23,7 +23,7 @@ export const KITS = {
     hat: '#1b2130', headwear: 'cap', paddleA: '#ff5a36', paddleB: '#1a1d24', glasses: false, ponytail: false,
   },
   far: {
-    name: 'CPU', number: '3', brand: 'APEX', skin: '#8d5a3b', shirt: '#14a39a', accent: '#0d2f4c',
+    name: 'RIVAL', number: '3', brand: 'APEX', skin: '#8d5a3b', shirt: '#14a39a', accent: '#0d2f4c',
     shorts: '#f1f1f1', shoe: '#ffffff', sole: '#0d2f4c', sock: '#ffffff', hair: '#121010',
     hat: '#ffffff', headwear: 'visor', paddleA: '#2c8ff0', paddleB: '#0b1726', glasses: true, ponytail: true,
   },
@@ -592,8 +592,9 @@ const _tapHand = new V3(), _tapN = new V3(), _tapQ = new THREE.Quaternion();
 // ---------------------------------------------------------------------------
 
 export class Athlete {
-  constructor({ side, kit, isHuman = false, maxSpeed = 4.8, accel = 20, power = 1 }) {
+  constructor({ side, teamIndex = 0, kit, isHuman = false, maxSpeed = 4.8, accel = 20, power = 1 }) {
     this.side = side;
+    this.teamIndex = teamIndex;
     this.sgn = sideSign(side);
     this.kit = kit;
     this.isHuman = isHuman;
@@ -665,7 +666,7 @@ export class Athlete {
     this._offTip = new V3();
 
     this.group = new THREE.Group();
-    this.group.name = `athlete-${side}`;
+    this.group.name = `athlete-${side}-${teamIndex}`;
     this.parts = {};
     this.partList = [];
     this.build();

@@ -16,7 +16,7 @@ function swingState(swing) {
 
 function athleteState(athlete) {
   return {
-    side: athlete.side, pos: vector(athlete.pos), vel: vector(athlete.vel), yaw: quantize(athlete.yaw),
+    side: athlete.side, teamIndex: athlete.teamIndex, pos: vector(athlete.pos), vel: vector(athlete.vel), yaw: quantize(athlete.yaw),
     maxSpeed: quantize(athlete.maxSpeed), accel: quantize(athlete.accel), power: quantize(athlete.power),
     input: athlete.input, moveTarget: athlete.moveTarget, locked: athlete.locked,
     readyStance: athlete.readyStance, serveStance: athlete.serveStance, gait: athlete.gait,
@@ -28,6 +28,17 @@ function athleteState(athlete) {
   };
 }
 
+function brainState(brain) {
+  if (!brain) return null;
+  return {
+    reactAt: quantize(brain.reactAt), decided: brain.decided, letGo: brain.letGo,
+    serveAt: quantize(brain.serveAt), lastSpec: brain.lastSpec,
+    lastTargetX: quantize(brain.lastTargetX), dodge: brain.dodge,
+    chase: brain.chase, chaseAt: brain.chaseAt === undefined ? undefined : quantize(brain.chaseAt),
+    chaseT: brain.chaseT === undefined ? undefined : quantize(brain.chaseT),
+  };
+}
+
 export function onlineState(game) {
   const match = game.match;
   const between = game.between;
@@ -36,6 +47,8 @@ export function onlineState(game) {
     seed: game.seed,
     practice: game.practice,
     controls: game.controls,
+    stackSides: game.stackSides,
+    stackingEnabled: game.stackingEnabled,
     randomState: game.rng.getState(),
     time: quantize(game.time),
     clock: quantize(game.clock),
@@ -50,21 +63,24 @@ export function onlineState(game) {
     ])),
     ballScript: script && {
       ...script,
-      srv: script.srv.side,
+      srv: [script.srv.side, script.srv.teamIndex],
       t0: quantize(script.t0),
     },
     match: {
       bestOf: match.bestOf, target: match.target, winBy: match.winBy,
+      doubles: match.doubles, serverNumber: match.serverNumber, serverPlayer: match.serverPlayer,
+      rightPlayerIndex: match.rightPlayerIndex,
       games: match.games, score: match.score, server: match.server,
       firstServer: match.firstServer, gameNo: match.gameNo,
       history: match.history, winner: match.winner,
     },
     referee: {
       live: game.ref.live, hits: game.ref.hits, lastHitter: game.ref.lastHitter,
-      bounces: game.ref.bounces, server: game.ref.server, lastHitT: quantize(game.ref.lastHitT),
+      lastAthlete: game.ref.lastAthlete, bounces: game.ref.bounces, server: game.ref.server, lastHitT: quantize(game.ref.lastHitT),
       serveBoxX: game.ref.serveBoxX,
     },
-    athletes: [athleteState(game.near), athleteState(game.far)],
+    athletes: game.activeAthletes().map(athleteState),
+    brains: game.activeAthletes().map((athlete) => [athlete.side, athlete.teamIndex, brainState(game.brainOf(athlete))]),
     charges: ['near', 'far'].map((side) => ({ ...game.charges[side] })),
     aims: ['near', 'far'].map((side) => game.aims[side]),
     moves: ['near', 'far'].map((side) => game.moveInputs[side]),
@@ -75,8 +91,8 @@ export function onlineState(game) {
       kind: between.kind, reason: between.reason, res: between.res,
       shots: between.shots, ceremony: between.ceremony, closeup: between.closeup,
       gaveBall: between.gaveBall, walkT: between.walkT,
-      targets: between.targets?.map(([athlete, x, z]) => [athlete.side, x, z]),
-      held: between.held?.side, routine: between.routine,
+      targets: between.targets?.map(([athlete, x, z]) => [athlete.side, athlete.teamIndex, x, z]),
+      held: between.held ? [between.held.side, between.held.teamIndex] : null, routine: between.routine,
       tapT: between.tapT, tapped: between.tapped,
     },
   };

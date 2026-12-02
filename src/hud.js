@@ -41,12 +41,14 @@ export class Hud {
     this.online = game.online;
     this.localSide = game.localSide;
     if (this.online) {
-      this.e.nearName.textContent = this.localSide === 'near' ? 'YOU' : 'OPPONENT';
-      this.e.farName.textContent = this.localSide === 'far' ? 'YOU' : 'OPPONENT';
+      const nearName = this.localSide === 'near' ? 'YOU' : 'OPPONENT';
+      const farName = this.localSide === 'far' ? 'YOU' : 'OPPONENT';
+      this.e.nearName.innerHTML = game.doubles ? `${nearName}<small>+ PARTNER</small>` : nearName;
+      this.e.farName.innerHTML = game.doubles ? `${farName}<small>+ PARTNER</small>` : farName;
     } else {
       const d = game.diff ? game.diff.name.toUpperCase() : '';
-      this.e.nearName.textContent = 'YOU';
-      this.e.farName.innerHTML = `CPU<small>${d}</small>`;
+      this.e.nearName.innerHTML = game.doubles ? 'YOU<small>+ PARTNER</small>' : 'YOU';
+      this.e.farName.innerHTML = game.doubles ? 'RIVALS<small>DOUBLES</small>' : `RIVALS<small>${d}</small>`;
     }
     this.e.feed.innerHTML = '';
     this.e.over.classList.remove('show');
@@ -63,8 +65,8 @@ export class Hud {
   score(game) {
     const m = game.match;
     if (!m) return;
-    this.world?.drawScoreboard(m.score, m.server);
-    const fmt = m.bestOf > 1 ? `GAME ${m.gameNo} · BEST OF ${m.bestOf}` : 'GAME TO 11 · WIN BY 2';
+    this.world?.drawScoreboard(m.score, m.server, m.doubles, m.serverNumber);
+    const fmt = m.bestOf > 1 ? `GAME ${m.gameNo} · BEST OF ${m.bestOf}` : m.doubles ? 'DOUBLES · GAME TO 11 · WIN BY 2' : 'GAME TO 11 · WIN BY 2';
     this.e.info.textContent = fmt;
     for (const side of ['near', 'far']) {
       const row = this.e[side];
@@ -79,6 +81,9 @@ export class Hud {
         }
       }
       row.classList.toggle('serving', m.server === side);
+      const marker = row.querySelector('.srv');
+      marker.textContent = m.doubles && m.server === side ? String(m.serverNumber) : '';
+      marker.setAttribute('aria-label', m.server === side ? `Serving${m.doubles ? `, server ${m.serverNumber}` : ''}` : '');
       const g = row.querySelector('.sb-games');
       g.textContent = m.bestOf > 1 ? String(m.games[side]) : '';
       g.style.display = m.bestOf > 1 ? '' : 'none';
@@ -99,13 +104,13 @@ export class Hud {
     this.callTimer = 2.8;
   }
 
-  serveCall(callout, humanServing, serverSide = 'near') {
+  serveCall(callout, humanServing, serverSide = 'near', serverNumber = 1, serverPlayer = 0) {
     if (this.attract) return;
     this.replayHint(false);
     const serverLabel = this.online
-      ? serverSide === this.localSide ? 'YOUR SERVE' : 'OPPONENT SERVING'
-      : humanServing ? 'YOUR SERVE' : 'CPU SERVING';
-    this.e.serveScore.innerHTML = `<small>${serverLabel}</small>${callout}`;
+      ? serverSide !== this.localSide ? 'OPPONENT SERVING' : serverPlayer === 0 ? 'YOUR SERVE' : 'PARTNER SERVING'
+      : humanServing ? 'YOUR SERVE' : serverSide === 'near' ? 'PARTNER SERVING' : 'RIVALS SERVING';
+    this.e.serveScore.innerHTML = `<small>${serverLabel}${serverNumber > 1 ? ` · SERVER ${serverNumber}` : ''}</small>${callout}`;
     this.e.serveHint.innerHTML = humanServing && !this.online
       ? 'Point at the box, <b>hold</b> the mouse button to build power, <b>release</b> to serve. Keys: arrows + hold <b>Space</b>.'
       : this.online && serverSide === this.localSide
@@ -179,10 +184,10 @@ export class Hud {
     if (this.attract) return;
     const m = game.match, s = game.stats;
     const youWon = m.winner === (this.online ? this.localSide : 'near');
-    $('over-title').textContent = youWon ? 'YOU WIN' : this.online ? 'OPPONENT WINS' : 'CPU WINS';
+    $('over-title').textContent = youWon ? 'YOU WIN' : this.online ? 'OPPONENT WINS' : 'RIVALS WIN';
     $('over-title').style.color = youWon ? '#7dffa0' : '#ff7a6b';
-    $('over-sub').textContent = this.online ? 'Online singles · one game to 11'
-      : `${game.diff.name} opponent · ${m.bestOf > 1 ? `best of ${m.bestOf}` : 'one game to 11'}`;
+    $('over-sub').textContent = this.online ? `${game.doubles ? 'Online partner match' : 'Online singles'} · one game to 11`
+      : `${game.doubles ? 'Doubles' : game.diff.name + ' opponent'} · ${m.bestOf > 1 ? `best of ${m.bestOf}` : 'one game to 11'}`;
     $('over-games').innerHTML = m.history
       .map((g, i) => `<span class="${g.near > g.far ? 'w' : 'l'}">G${i + 1} <b>${g.near}–${g.far}</b></span>`)
       .join('');
@@ -196,7 +201,7 @@ export class Hud {
       ['Fastest shot', `${Math.round(s.near.fastest * MPH)} mph`, `${Math.round(s.far.fastest * MPH)} mph`],
     ];
     $('over-stats').innerHTML =
-      `<tr><th></th><th class="you">${this.online && this.localSide === 'far' ? 'OPPONENT' : 'YOU'}</th><th class="cpu">${this.online && this.localSide === 'far' ? 'YOU' : this.online ? 'OPPONENT' : 'CPU'}</th></tr>` +
+      `<tr><th></th><th class="you">${this.online && this.localSide === 'far' ? 'OPPONENT' : 'YOU'}</th><th class="rivals">${this.online && this.localSide === 'far' ? 'YOU' : this.online ? 'OPPONENT' : 'RIVALS'}</th></tr>` +
       rows.map(([k, a, b]) => `<tr><td>${k}</td><td>${a}</td><td>${b}</td></tr>`).join('') +
       `<tr class="span"><td>Longest rally</td><td colspan="2">${s.longest} shots</td></tr>`;
     this.e.over.classList.add('show');

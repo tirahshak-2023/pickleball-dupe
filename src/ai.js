@@ -59,9 +59,13 @@ export class BotBrain {
   update(dt, now) {
     const g = this.game, ath = this.ath, ref = g.ref;
     if (g.state === 'dead') return; // the game walks the players back between points
+    if (g.stackingEnabled && ath === g.receiverPartnerAthlete() && ref.hits === 1 && ref.lastHitter === g.match.server) {
+      ath.moveTarget = null;
+      return;
+    }
     if (g.state === 'preServe') {
       ath.moveTarget = null;
-      if (g.match.server === ath.side && now >= this.serveAt) this.serve();
+      if (g.serverAthlete() === ath && now >= this.serveAt) this.serve();
       return;
     }
     if (g.state !== 'rally' && g.state !== 'serving') {
@@ -70,6 +74,12 @@ export class BotBrain {
     }
     const incoming = ref.lastHitter && ref.lastHitter !== ath.side;
     if (incoming) {
+      if (g.doubles && g.chaserFor(ath.side, now) !== ath) {
+        this.decided = true;
+        this.letGo = true;
+        ath.moveTarget = this.homeTarget();
+        return;
+      }
       if (!this.decided && now >= this.reactAt) this.decide(now);
       if (!this.decided) ath.moveTarget = null;
       else if (this.letGo) ath.moveTarget = this.dodge;
@@ -121,18 +131,31 @@ export class BotBrain {
 
   homeTarget() {
     const g = this.game, ath = this.ath, ref = g.ref, sgn = ath.sgn;
+    if (
+      g.stackingEnabled &&
+      ath === g.receiverPartnerAthlete() &&
+      ref.hits === 2 &&
+      ref.lastHitter === ath.side
+    ) {
+      return { x: g.preferredX(ath), z: (COURT.nvz + 0.25) * sgn, urgency: 0.9 };
+    }
     let depth;
     if (g.match.server === ath.side && ref.hits < 3) depth = COURT.halfL + 0.3;
     else if (this.lastSpec === 'drive' && ath.depth > 4.5) depth = 4.3;
     else depth = COURT.nvz + 0.25;
-    const x = clamp(this.lastTargetX * 0.45, -1.7, 1.7);
+    const sideOffset = g.doubles
+      ? g.stackingEnabled
+        ? (g.stackSides[ath.side] === 'right' ? 1 : -1) * sideSign(ath.side) * (ath.teamIndex === 0 ? 0.85 : -0.85)
+        : (g.match.rightPlayerIndex[ath.side] === ath.teamIndex ? 1 : -1) * sideSign(ath.side) * 0.85
+      : 0;
+    const x = clamp(this.lastTargetX * 0.3 + sideOffset, -2.0, 2.0);
     return { x, z: depth * sgn, urgency: 0.9 };
   }
 
   chooseShot(plan) {
     const g = this.game, ath = this.ath, d = this.d;
     const C = plan.C;
-    const opp = g.athleteOf(otherSide(ath.side));
+    const opp = g.opponentFor(ath);
     const osgn = -ath.sgn;
     const oppDepth = opp.pos.z * osgn;
     const oppAtNet = oppDepth < 3.4;
@@ -243,6 +266,10 @@ export class Pilot extends BotBrain {
     const g = this.game, ath = this.ath;
     if (g.state === 'preServe') { ath.moveTarget = null; return; }
     if (g.controls.movement === 'manual') { ath.moveTarget = null; return; } // you run your player
+    if (g.doubles && g.ref.live && g.ref.lastHitter && g.ref.lastHitter !== ath.side && g.chaserFor(ath.side, now) !== ath) {
+      ath.moveTarget = this.homeTarget();
+      return;
+    }
     super.update(dt, now);
     // timing is yours: keep running to where the ball will be at its best moment, but don't swing
     const incoming = g.ref.lastHitter && g.ref.lastHitter !== ath.side;

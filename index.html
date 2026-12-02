@@ -18,6 +18,7 @@
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: #0a0f14; font-family: var(--font); color: #fff; }
   body { -webkit-font-smoothing: antialiased; user-select: none; -webkit-user-select: none; }
+  :focus-visible { outline: 3px solid var(--ball); outline-offset: 3px; }
   #stage { position: fixed; inset: 0; }
   #stage canvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
   .menu-open #stage canvas { cursor: default; }
@@ -44,7 +45,7 @@
   }
   .sb-row:last-child { border-radius: 0 0 7px 7px; overflow: hidden; }
   .sb-row .bar { height: 100%; background: var(--team); }
-  .sb-row .srv { width: 9px; height: 9px; margin-left: 7px; border-radius: 50%; background: var(--ball); box-shadow: 0 0 10px var(--ball); opacity: 0; transition: opacity 0.3s; }
+  .sb-row .srv { display: grid; place-items: center; width: 16px; height: 16px; margin-left: 4px; border-radius: 50%; background: var(--ball); box-shadow: 0 0 10px var(--ball); opacity: 0; transition: opacity 0.3s; color: var(--ink); font-size: 9px; font-style: normal; font-weight: 900; }
   .sb-row.serving .srv { opacity: 1; }
   .sb-row .name { font-size: 17px; font-weight: 800; letter-spacing: 0.07em; }
   .sb-row .name small { margin-left: 8px; font-size: 10px; letter-spacing: 0.16em; color: var(--muted); }
@@ -58,10 +59,11 @@
   @keyframes bump { 0% { transform: scale(1.5); filter: brightness(1.8); } 100% { transform: scale(1); } }
 
   #btn-mute {
-    position: fixed; top: 22px; right: 22px; width: 40px; height: 40px; border-radius: 50%; z-index: 9;
+    position: fixed; top: 18px; right: 22px; width: 40px; height: 40px; border-radius: 50%; z-index: 9;
     border: 1px solid var(--line); background: rgba(10, 16, 24, 0.6); color: #fff; cursor: pointer; display: grid; place-items: center;
   }
   #btn-mute:hover { background: rgba(10, 16, 24, 0.85); }
+  #btn-mute .mute-label { display: none; }
   #btn-mute .x { display: none; }
   #btn-mute.off .x { display: inline; }
   #btn-mute.off .w { display: none; }
@@ -191,49 +193,126 @@
 
   /* ------------------------------------------------------------ panels */
   #menu {
-    position: fixed; inset: 0; z-index: 7; display: flex; align-items: center; padding-left: 6vw; opacity: 0; pointer-events: none; transition: opacity 0.5s;
-    background: linear-gradient(90deg, rgba(5, 9, 14, 0.9) 0%, rgba(5, 9, 14, 0.62) 36%, rgba(5, 9, 14, 0) 64%);
+    position: fixed; inset: 0; z-index: 7; display: flex; align-items: stretch; justify-content: center; padding: 0;
+    opacity: 0; pointer-events: none; transition: opacity 0.35s;
+    color: #f3f0e2; font-family: "Avenir Next", Avenir, "Segoe UI", sans-serif;
+    background: linear-gradient(180deg, rgba(15, 39, 32, 0.58), rgba(9, 27, 23, 0.86));
   }
   .menu-open #menu { opacity: 1; pointer-events: auto; }
-  .menu-card { width: 430px; max-height: 100vh; overflow-y: auto; padding: 10px 0; scrollbar-width: none; }
-  .menu-card::-webkit-scrollbar { display: none; }
-  .ctl-row { display: grid; grid-template-columns: 104px 1fr; align-items: center; gap: 10px; margin-top: 8px; font-size: 13px; color: #dbe4ec; }
-  .ctl-row .seg button { height: 34px; font-size: 12px; }
-  .brand { font-size: 12px; font-weight: 800; letter-spacing: 0.42em; color: var(--ball); }
-  .menu-card h1 { margin: 12px 0 8px; font-size: 70px; line-height: 0.92; font-weight: 900; font-style: italic; letter-spacing: -0.015em; }
-  .menu-card h1 span { display: block; font-size: 30px; font-style: normal; font-weight: 700; letter-spacing: 0.08em; color: #cfd9e3; margin-top: 6px; }
-  .tagline { color: #a9b8c6; font-size: 14.5px; line-height: 1.5; margin: 0 0 8px; }
-  .h { display: block; margin: 22px 0 9px; font-size: 11px; font-weight: 800; letter-spacing: 0.24em; color: var(--muted); }
-  .seg { display: flex; gap: 6px; }
-  .seg button {
-    flex: 1; height: 42px; border-radius: 6px; border: 1px solid rgba(255, 255, 255, 0.16); background: rgba(255, 255, 255, 0.05);
-    color: #fff; font-size: 14px; font-weight: 800; letter-spacing: 0.06em; cursor: pointer; transition: background 0.15s, border-color 0.15s, color 0.15s;
+  .menu-screen[hidden] { display: none !important; }
+  .menu-home, .menu-card {
+    position: relative; isolation: isolate; width: 100%; height: 100%; min-height: 100%; overflow-y: auto;
+    padding: 74px 22px 58px; scrollbar-width: thin; scrollbar-color: rgba(220, 232, 106, 0.55) transparent;
   }
-  .seg button:hover { background: rgba(255, 255, 255, 0.12); }
-  .seg button.active { background: var(--ball); border-color: var(--ball); color: var(--ink); }
-  .desc { min-height: 38px; margin-top: 9px; font-size: 13px; line-height: 1.45; color: #a9b8c6; }
-  .toggle { display: flex; align-items: center; gap: 12px; margin: 10px 0; font-size: 14px; color: #dbe4ec; cursor: pointer; }
-  .toggle input { appearance: none; -webkit-appearance: none; width: 38px; height: 22px; border-radius: 11px; background: rgba(255, 255, 255, 0.18); position: relative; cursor: pointer; transition: background 0.2s; margin: 0; }
-  .toggle input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform 0.2s; }
-  .toggle input:checked { background: var(--ball); }
-  .toggle input:checked::after { transform: translateX(16px); background: var(--ink); }
-  .toggle small { color: var(--muted); }
-  .btn-play {
-    width: 100%; height: 58px; margin-top: 26px; border: 0; border-radius: 7px; background: var(--ball); color: var(--ink); cursor: pointer;
-    font-size: 18px; font-weight: 900; letter-spacing: 0.2em; box-shadow: 0 14px 34px rgba(217, 242, 58, 0.22); transition: transform 0.12s, box-shadow 0.12s;
+  .menu-home::before, .menu-card::before {
+    content: ""; position: absolute; inset: 0; z-index: -1;
+    background: linear-gradient(180deg, rgba(14, 32, 28, 0.16) 0%, rgba(12, 31, 26, 0.35) 42%, rgba(10, 28, 24, 0.58) 100%);
   }
-  .btn-play:hover { transform: translateY(-1px); box-shadow: 0 18px 40px rgba(217, 242, 58, 0.3); }
-  .play-options { margin-top: 22px; }
-  .play-options .btn-play { width: auto; height: 54px; margin: 0; font-size: 14px; letter-spacing: 0.08em; }
-  .play-options #btn-online { background: rgba(255, 255, 255, 0.08); color: #fff; border: 1px solid rgba(255, 255, 255, 0.22); box-shadow: none; }
-  .menu-foot { margin-top: 14px; font-size: 12px; color: var(--muted); }
+  .menu-brand {
+    position: absolute; top: 18px; left: 22px; z-index: 2;
+    color: #f0eddd; font-size: 11px; font-weight: 850; letter-spacing: 0.16em;
+  }
+  .menu-home .hero {
+    width: min(430px, 92vw); margin: clamp(34px, 10vh, 85px) auto 0; text-align: center;
+  }
+  .menu-home .eyeline { color: #e1e9d7; font-size: 10px; letter-spacing: 0.21em; }
+  .menu-home h1 {
+    margin: 8px 0 3px; color: #fff9e7; font-size: clamp(48px, 7vw, 78px);
+    line-height: 0.94; font-weight: 950; letter-spacing: -0.04em;
+    text-shadow: 0 3px 14px rgba(0, 0, 0, 0.4);
+  }
+  .menu-home .tagline { margin: 0 0 19px; color: #e1e8dc; font-size: 14px; line-height: 1.5; }
+  .menu-actions { display: grid; gap: 6px; }
+  .menu-action {
+    width: 100%; min-height: 44px; padding: 0 14px; display: flex; justify-content: space-between; align-items: center;
+    border: 1px solid rgba(244, 242, 226, 0.18); background: rgba(13, 31, 26, 0.72);
+    color: #f0efdf; text-align: left; font-size: 13px; cursor: pointer;
+  }
+  .menu-action:hover, .menu-action:focus-visible, .menu-action.selected {
+    outline: 2px solid #fff9e7; outline-offset: 2px; background: rgba(13, 31, 26, 0.96);
+  }
+  .menu-action.primary {
+    min-height: 54px; border-color: #dce86a; background: #dce86a; color: #15251f;
+    font-size: 16px; font-weight: 950; letter-spacing: 0.12em;
+  }
+  .menu-action .arrow { color: #dce86a; font-size: 14px; font-weight: 800; }
+  .menu-action.primary .arrow { color: #15251f; }
+  .menu-subhint { display: flex; justify-content: space-between; padding: 8px 3px 0; color: #d5ddcf; font-size: 10px; }
+  .menu-foot {
+    position: absolute; bottom: 14px; left: 22px; right: 22px; z-index: 2;
+    display: flex; justify-content: space-between; color: #e1e8dc; font-size: 10px;
+  }
+  .menu-card { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .menu-card .panel { width: min(530px, 94vw); padding: 20px 22px; background: rgba(13, 31, 26, 0.93); border-top: 2px solid #dce86a; box-shadow: 0 12px 35px rgba(0, 0, 0, 0.24); }
+  .menu-card .back {
+    display: block; width: min(530px, 94vw); margin: 0 auto 13px; padding: 0; border: 0; background: none;
+    color: #dce6d6; text-align: left; font: inherit; font-size: 12px; cursor: pointer;
+  }
+  .menu-card .back:hover { color: #dce86a; }
+  .menu-card h2 { margin: 0; color: #fff9e7; font-size: clamp(25px, 4vw, 34px); letter-spacing: -0.03em; }
+  .menu-card .hint { margin: 5px 0 15px; color: #cbd6c9; font-size: 12px; line-height: 1.45; }
+  .menu-choice {
+    width: 100%; min-height: 60px; display: flex; justify-content: space-between; align-items: center; gap: 14px;
+    margin: 7px 0 0; padding: 10px 12px; border: 0; border-left: 2px solid transparent;
+    background: rgba(255, 255, 255, 0.06); color: #f4f1e4; text-align: left; cursor: pointer;
+  }
+  .menu-choice:hover, .menu-choice:focus-visible, .menu-choice.selected {
+    border-left-color: #dce86a; background: rgba(220, 232, 106, 0.13); outline: 1px solid rgba(255, 255, 255, 0.4);
+  }
+  .menu-choice strong { display: block; font-size: 14px; }
+  .menu-choice small { display: block; margin-top: 4px; color: #c8d4c8; font-size: 11px; line-height: 1.35; }
+  .menu-choice .go { flex: 0 0 auto; color: #e2eb79; font-size: 10px; font-weight: 800; }
+  .menu-choice:disabled { opacity: 0.5; cursor: not-allowed; }
+  .menu-choice:disabled:hover { outline: none; border-left-color: transparent; background: rgba(255, 255, 255, 0.06); }
+  .menu-section-label { display: flex; align-items: center; gap: 10px; margin: 16px 0 6px; color: #dce86a; font-size: 10px; letter-spacing: 0.15em; }
+  .menu-section-label::after { content: ""; height: 1px; flex: 1; background: rgba(230, 235, 216, 0.25); }
+  .menu-formats { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
+  .menu-formats button {
+    min-height: 34px; padding: 5px 10px; border: 1px solid rgba(244, 242, 226, 0.3);
+    background: transparent; color: #f1efdf; font: inherit; font-size: 12px; cursor: pointer;
+  }
+  .menu-formats button.active { border-color: #dce86a; color: #e5ef80; }
+  .menu-setting-row { display: grid; grid-template-columns: 1fr minmax(180px, 1.2fr); align-items: center; gap: 12px; margin-top: 12px; color: #f1efdf; font-size: 12px; }
+  .menu-setting-row .menu-formats { justify-content: flex-end; gap: 6px; }
+  .menu-toggle { display: flex; align-items: center; gap: 10px; margin: 12px 0; color: #f1efdf; font-size: 13px; cursor: pointer; }
+  .menu-toggle input { accent-color: #dce86a; width: 18px; height: 18px; }
+  .menu-primary {
+    display: block; width: 100%; min-height: 48px; margin-top: 16px; border: 0; background: #dce86a;
+    color: #15251f; font: inherit; font-size: 14px; font-weight: 950; letter-spacing: 0.1em; cursor: pointer;
+  }
+  .menu-primary:hover { filter: brightness(1.05); }
+  .menu-message { padding: 14px; margin-top: 8px; background: rgba(255, 255, 255, 0.06); color: #d5ddcf; font-size: 13px; line-height: 1.55; }
+  .menu-card .controls { position: static; width: auto; padding: 0; border: 0; border-radius: 0; background: none; opacity: 1; pointer-events: auto; }
+  .menu-card .controls h3 { margin-top: 0; }
+  .menu-card .controls p { color: #c8d4c8; }
+  .menu-open #btn-mute { display: flex; align-items: center; justify-content: center; gap: 7px; width: auto; min-width: 82px; height: 36px; padding: 0 9px; border-radius: 0; border-color: rgba(244, 242, 226, 0.5); background: rgba(13, 31, 26, 0.35); color: #f0eddd; font-size: 11px; top: 13px; right: 18px; }
+  .menu-open #btn-mute:hover { background: rgba(13, 31, 26, 0.8); }
+  .menu-open #btn-mute .mute-label { display: inline; }
+  @media (max-width: 560px) {
+    .menu-home, .menu-card { padding-right: 16px; padding-left: 16px; }
+    .menu-brand { left: 16px; }
+    .menu-open #btn-mute { right: 14px; }
+    .menu-card .panel, .menu-card .back { width: min(530px, 96vw); }
+    .menu-card .panel { padding: 17px 15px; }
+    .menu-setting-row { grid-template-columns: 1fr; gap: 6px; }
+    .menu-setting-row .menu-formats { justify-content: flex-start; }
+  }
+  @media (max-height: 700px) {
+    .menu-home { padding-top: 60px; }
+    .menu-home .hero { margin-top: 24px; }
+    .menu-card { justify-content: flex-start; padding-top: 62px; padding-bottom: 48px; }
+    .menu-card .panel { padding-top: 15px; padding-bottom: 15px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #menu, #btn-mute { transition: none; }
+  }
 
   .controls {
     position: fixed; right: 3.5vw; bottom: 5vh; width: 340px; padding: 18px 20px; border-radius: 10px; z-index: 7;
     background: rgba(8, 12, 18, 0.74); border: 1px solid var(--line); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
     opacity: 0; pointer-events: none; transition: opacity 0.5s;
   }
-  .menu-open .controls { opacity: 1; }
+  .show-help .controls { opacity: 1; pointer-events: auto; }
   .controls h3 { margin: 0 0 10px; font-size: 11px; letter-spacing: 0.24em; color: var(--muted); }
   .controls dl { display: grid; grid-template-columns: auto 1fr; gap: 7px 14px; margin: 0; font-size: 13px; }
   .controls dt { white-space: nowrap; }
@@ -271,7 +350,7 @@
   #over-stats { width: 100%; border-collapse: collapse; font-size: 14px; }
   #over-stats th { padding: 6px 10px; font-size: 12px; letter-spacing: 0.16em; }
   #over-stats th.you { color: var(--near); }
-  #over-stats th.cpu { color: var(--far); }
+  #over-stats th.rivals { color: var(--far); }
   #over-stats td { padding: 7px 10px; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
   #over-stats td:first-child { text-align: left; color: var(--muted); }
   #over-stats td:not(:first-child) { font-weight: 800; width: 90px; }
@@ -298,7 +377,7 @@
       <i class="bar"></i><i class="srv"></i><span class="name"><span id="sb-near-name">YOU</span></span><span class="sb-games"></span><span class="sb-pts">0</span>
     </div>
     <div class="sb-row" id="sb-far" style="--team: var(--far)">
-      <i class="bar"></i><i class="srv"></i><span class="name"><span id="sb-far-name">CPU</span></span><span class="sb-games"></span><span class="sb-pts">0</span>
+      <i class="bar"></i><i class="srv"></i><span class="name"><span id="sb-far-name">RIVALS</span></span><span class="sb-games"></span><span class="sb-pts">0</span>
     </div>
   </div>
   <div id="callout"><div id="callout-big"></div><div id="callout-sub"></div></div>
@@ -328,75 +407,189 @@
     <g class="w"><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></g>
     <g class="x"><path d="m16 9 6 6"/><path d="m22 9-6 6"/></g>
   </svg>
+  <span class="mute-label">Sound on</span>
 </button>
 
 <div id="menu">
-  <div class="menu-card">
-    <div class="brand">OAK HOLLOW OPEN · SINGLES</div>
-    <h1>PICKLEBALL<span>CENTER COURT</span></h1>
-    <p class="tagline">Full 3D singles against a computer opponent: real court dimensions, ball physics with spin and drag, and official rules including the two-bounce rule, kitchen faults and side-out scoring.</p>
-
-    <span class="h">OPPONENT</span>
-    <div class="seg">
-      <button data-diff="easy">EASY</button>
-      <button data-diff="medium">MEDIUM</button>
-      <button data-diff="hard">HARD</button>
-      <button data-diff="pro">PRO</button>
+  <section id="menu-home" class="menu-home menu-screen" data-menu-page="home">
+    <div class="menu-brand">OAK HOLLOW OPEN</div>
+    <div class="hero">
+      <div class="eyeline">CENTER COURT</div>
+      <h1>PICKLEBALL</h1>
+      <p class="tagline">Your next match starts here</p>
+      <div class="menu-actions">
+        <button class="menu-action primary" id="btn-play"><span>PLAY</span><span class="arrow">↵</span></button>
+        <button class="menu-action" id="btn-menu-settings"><span>SETTINGS</span><span class="arrow">›</span></button>
+        <button class="menu-action" id="btn-menu-help"><span>HOW TO PLAY</span><span class="arrow">›</span></button>
+      </div>
+      <div class="menu-subhint"><span>↑ ↓ Choose</span><span>Enter Select</span></div>
     </div>
-    <div class="desc" id="diff-desc"></div>
+    <div class="menu-foot"><span>Static court view · no video loop</span><span>Esc Back</span></div>
+  </section>
 
-    <span class="h">MATCH</span>
-    <div class="seg">
-      <button data-format="1">ONE GAME TO 11</button>
-      <button data-format="3">BEST OF 3</button>
+  <section class="menu-card menu-screen" id="menu-setup" data-menu-page="setup" hidden>
+    <div class="menu-brand">OAK HOLLOW OPEN</div>
+    <button class="back" id="btn-setup-back">‹ Back to Play</button>
+    <div class="panel">
+      <h2>Choose your match</h2>
+      <p class="hint">Pick how you want to play. More choices come next.</p>
+      <button class="menu-choice selected" data-play-path="solo">
+        <span><strong>Play solo</strong><small>Singles or doubles with a court partner</small></span><span class="go">SELECT</span>
+      </button>
+      <button class="menu-choice" data-play-path="together">
+        <span><strong>Play together</strong><small>You and a friend share one court</small></span><span class="go">SELECT</span>
+      </button>
+      <button class="menu-choice" data-play-path="online">
+        <span><strong>Play online</strong><small>Find a match or bring your own teammate</small></span><span class="go">SELECT</span>
+      </button>
+      <div class="menu-section-label">Match length</div>
+      <div class="menu-formats" role="group" aria-label="Match length">
+        <button data-format="1">One game to 11</button>
+        <button data-format="3">Best of 3</button>
+      </div>
     </div>
+    <div class="menu-foot"><span>↑ ↓ Choose</span><span>Enter Continue</span></div>
+  </section>
 
-    <span class="h">CONTROLS</span>
-    <div class="seg">
-      <button data-preset="casual">CASUAL</button>
-      <button data-preset="standard">STANDARD</button>
-      <button data-preset="pro">PRO</button>
+  <section class="menu-card menu-screen" id="menu-solo" data-menu-page="solo" hidden>
+    <div class="menu-brand">OAK HOLLOW OPEN</div>
+    <button class="back" data-menu-back="setup">‹ Back to your match</button>
+    <div class="panel">
+      <h2>Play solo</h2>
+      <p class="hint">Choose a game against a pair of rivals or one rival.</p>
+      <button class="menu-choice" data-game-mode="singles">
+        <span><strong>Singles</strong><small>One player against one rival</small></span><span class="go">PLAY</span>
+      </button>
+      <button class="menu-choice" data-game-mode="doubles">
+        <span><strong>Solo doubles</strong><small>You and a court partner against a pair</small></span><span class="go">PLAY</span>
+      </button>
     </div>
-    <div class="desc" id="ctl-desc"></div>
-    <div class="ctl-row"><span>Movement</span><div class="seg">
-      <button data-ctl="movement" data-v="auto">AUTO</button>
-      <button data-ctl="movement" data-v="hybrid">HYBRID</button>
-      <button data-ctl="movement" data-v="manual">MANUAL</button>
-    </div></div>
-    <div class="ctl-row"><span>Swing timing</span><div class="seg">
-      <button data-ctl="timing" data-v="auto">AUTO</button>
-      <button data-ctl="timing" data-v="manual">YOU TIME IT</button>
-    </div></div>
-    <div class="ctl-row"><span>Net safety</span><div class="seg">
-      <button data-ctl="safe" data-v="true">ON</button>
-      <button data-ctl="safe" data-v="false">OFF</button>
-    </div></div>
+    <div class="menu-foot"><span>↑ ↓ Choose</span><span>Enter Play</span></div>
+  </section>
 
-    <span class="h">OPTIONS</span>
-    <label class="toggle"><input type="checkbox" id="opt-voice"> Referee voice calls</label>
-    <label class="toggle"><input type="checkbox" id="opt-assist"> Show where the ball will land <small>(assist)</small></label>
-    <label class="toggle"><input type="checkbox" id="opt-replays"> Slow-motion replays of long rallies</label>
-
-    <div class="seg play-options">
-      <button class="btn-play" id="btn-play">PLAY VS CPU</button>
-      <button class="btn-play" id="btn-online">PLAY ONLINE</button>
+  <section class="menu-card menu-screen" id="menu-doubles-start" data-menu-page="doubles-start" hidden>
+    <div class="menu-brand">OAK HOLLOW OPEN</div>
+    <button class="back" data-menu-back="solo">‹ Back to Play Solo</button>
+    <div class="panel">
+      <h2>Who starts on the right?</h2>
+      <p class="hint">The right-side player serves first if your team serves first; otherwise they receive on the right.</p>
+      <button class="menu-choice" data-starting-player="0">
+        <span><strong>You start on the right</strong><small>Partner starts on the left</small></span><span class="go">PLAY</span>
+      </button>
+      <button class="menu-choice" data-starting-player="1">
+        <span><strong>Partner starts on the right</strong><small>You start on the left</small></span><span class="go">PLAY</span>
+      </button>
     </div>
-    <div class="menu-foot">Press <kbd>Enter</kbd> to play vs CPU</div>
-  </div>
-</div>
+    <div class="menu-foot"><span>↑ ↓ Choose</span><span>Enter Play</span></div>
+  </section>
 
-<div class="controls">
-  <h3>HOW TO PLAY</h3>
-  <dl>
-    <dt><kbd>Mouse</kbd></dt><dd>Point where the ball should land (the yellow ring)</dd>
-    <dt><kbd>Left</kbd> click</dt><dd>Topspin drive: a quick click is already a firm drive, hold for more power</dd>
-    <dt><kbd>Right</kbd> click</dt><dd>Slice (backspin): soft dinks and drops, or a block that keeps the pace of a fast ball</dd>
-    <dt><kbd>Middle</kbd> click</dt><dd>Lob over the opponent</dd>
-    <dt><kbd>Shift</kbd>+click</dt><dd>Flat shot, no spin: fast but flatter</dd>
-    <dt><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd></dt><dd>No mouse: arrows move the target. <kbd>J</kbd>/<kbd>Space</kbd> drive, <kbd>K</kbd> slice, <kbd>L</kbd> lob, <kbd>I</kbd> flat</dd>
-    <dt><kbd>R</kbd> <kbd>C</kbd> <kbd>P</kbd> <kbd>M</kbd></dt><dd>Replay, camera, pause, mute</dd>
-  </dl>
-  <p>Your player runs to the ball on their own: you choose where it goes and what shot to play. Release to hit; the longer you hold, the harder it goes. Hard shots spray more, especially off low balls. Decide early for cleaner contact, and don't swing at balls that are going out. The return and third shot must bounce, and there are no volleys from the kitchen.</p>
+  <section class="menu-card menu-screen" id="menu-online" data-menu-page="online" hidden>
+    <div class="menu-brand">OAK HOLLOW OPEN</div>
+    <button class="back" data-menu-back="setup">‹ Back to your match</button>
+    <div class="panel">
+      <h2>Play online</h2>
+      <p class="hint">Find another player for an unranked match.</p>
+      <button class="menu-choice" id="btn-online">
+        <span><strong>Online singles</strong><small>One player on each side</small></span><span class="go">FIND</span>
+      </button>
+      <button class="menu-choice" id="btn-online-partner">
+        <span><strong>Partner match</strong><small>You each play with a court partner</small></span><span class="go">SET UP</span>
+      </button>
+    </div>
+    <div class="menu-foot"><span>Anonymous · unranked</span><span>Esc Back</span></div>
+  </section>
+
+  <section class="menu-card menu-screen" id="menu-online-partner" data-menu-page="online-partner" hidden>
+    <div class="menu-brand">OAK HOLLOW OPEN</div>
+    <button class="back" id="btn-online-partner-back">‹ Back</button>
+    <div class="panel">
+      <h2>Partner match</h2>
+      <p class="hint">Choose the side you want to play. Your partner will rotate into position automatically.</p>
+      <div class="menu-section-label">Preferred doubles side</div>
+      <div class="menu-formats" role="group" aria-label="Preferred doubles side">
+        <button data-stack-side="left">Left side</button>
+        <button data-stack-side="right">Right side</button>
+      </div>
+      <button class="menu-primary" id="btn-find-online-partner">FIND A PARTNER MATCH</button>
+    </div>
+    <div class="menu-foot"><span>Anonymous · unranked</span><span>Esc Back</span></div>
+  </section>
+
+  <section class="menu-card menu-screen" id="menu-together" data-menu-page="together" hidden>
+    <div class="menu-brand">OAK HOLLOW OPEN</div>
+    <button class="back" data-menu-back="setup">‹ Back to your match</button>
+    <div class="panel">
+      <h2>Play together</h2>
+      <p class="hint">Bring a friend on another device and play on the same team.</p>
+      <div class="menu-message">Private teammate invites are not ready yet. You can play an online partner match while we finish team invites.</div>
+      <button class="menu-primary" id="btn-together-partner">SET UP PARTNER MATCH</button>
+    </div>
+    <div class="menu-foot"><span>Two devices, one team</span><span>Esc Back</span></div>
+  </section>
+
+  <section class="menu-card menu-screen" id="menu-settings" data-menu-page="settings" hidden>
+    <div class="menu-brand">OAK HOLLOW OPEN</div>
+    <button class="back" data-menu-back="home">‹ Back to Play</button>
+    <div class="panel">
+      <h2>Settings</h2>
+      <p class="hint">Adjust your game before you step on court.</p>
+      <div class="menu-section-label">Rival level</div>
+      <div class="menu-formats" role="group" aria-label="Rival level">
+        <button data-diff="easy">Easy</button><button data-diff="medium">Medium</button>
+        <button data-diff="hard">Hard</button><button data-diff="pro">Pro</button>
+      </div>
+      <p class="hint" id="diff-desc"></p>
+      <div class="menu-section-label">Controls</div>
+      <div class="menu-formats" role="group" aria-label="Control preset">
+        <button data-preset="casual">Casual</button><button data-preset="standard">Standard</button><button data-preset="pro">Pro</button>
+      </div>
+      <p class="hint" id="ctl-desc"></p>
+      <div class="menu-setting-row"><span>Movement</span><div class="menu-formats">
+        <button data-ctl="movement" data-v="auto">Auto</button><button data-ctl="movement" data-v="hybrid">Hybrid</button><button data-ctl="movement" data-v="manual">Manual</button>
+      </div></div>
+      <div class="menu-setting-row"><span>Swing timing</span><div class="menu-formats">
+        <button data-ctl="timing" data-v="auto">Auto</button><button data-ctl="timing" data-v="manual">You time it</button>
+      </div></div>
+      <div class="menu-setting-row"><span>Net safety</span><div class="menu-formats">
+        <button data-ctl="safe" data-v="true">On</button><button data-ctl="safe" data-v="false">Off</button>
+      </div></div>
+      <div id="local-stack-settings" hidden>
+        <div class="menu-section-label">Pro doubles positioning</div>
+        <p class="hint">Choose your preferred side. After serving from the other side, you cross while staying back; your partner holds their position.</p>
+        <div class="menu-formats" role="group" aria-label="Preferred doubles side">
+          <button data-stack-side="left">Left side</button>
+          <button data-stack-side="right">Right side</button>
+        </div>
+      </div>
+      <div class="menu-section-label">Game assists</div>
+      <label class="menu-toggle"><input type="checkbox" id="opt-voice"> Referee voice calls</label>
+      <label class="menu-toggle"><input type="checkbox" id="opt-assist"> Show where the ball will land</label>
+      <label class="menu-toggle"><input type="checkbox" id="opt-replays"> Slow-motion replays of long rallies</label>
+    </div>
+    <div class="menu-foot"><span>↑ ↓ Choose</span><span>Esc Back</span></div>
+  </section>
+
+  <section class="menu-card menu-screen" id="menu-help" data-menu-page="help" hidden>
+    <div class="menu-brand">OAK HOLLOW OPEN</div>
+    <button class="back" data-menu-back="home">‹ Back to Play</button>
+    <div class="panel">
+      <h2>How to play</h2>
+      <p class="hint">Aim, choose a shot, then release to hit.</p>
+      <div class="controls">
+        <dl>
+          <dt><kbd>Mouse</kbd></dt><dd>Point where the ball should land</dd>
+          <dt><kbd>Left</kbd> click</dt><dd>Topspin drive</dd>
+          <dt><kbd>Right</kbd> click</dt><dd>Slice for dinks, drops, or blocks</dd>
+          <dt><kbd>Middle</kbd> click</dt><dd>Lob over the opponent</dd>
+          <dt><kbd>Shift</kbd>+click</dt><dd>Flat shot</dd>
+          <dt><kbd>Arrows</kbd></dt><dd>Move your aim; WASD moves your player</dd>
+          <dt><kbd>J</kbd> / <kbd>Space</kbd></dt><dd>Drive · <kbd>K</kbd> slice · <kbd>L</kbd> lob · <kbd>I</kbd> flat</dd>
+        </dl>
+        <p>Your return and the third shot must bounce. Stay out of the kitchen when volleying.</p>
+      </div>
+    </div>
+    <div class="menu-foot"><span>Learn as you play</span><span>Esc Back</span></div>
+  </section>
 </div>
 
 <div id="pause" class="modal">

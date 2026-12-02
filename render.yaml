@@ -2,14 +2,7 @@ services:
   - type: web
     name: pickleball-3d
     runtime: node
-    plan: free
-    autoDeployTrigger: commit
-    buildCommand: npm ci --include=dev && npm test && npm run build
-    startCommand: node server/index.js
-  - type: web
-    name: pickleball-3d-singapore
-    runtime: node
-    region: singapore
+    region: oregon
     plan: free
     autoDeployTrigger: commit
     buildCommand: npm ci --include=dev && npm test && npm run build

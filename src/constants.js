@@ -1,6 +1,6 @@
 // Real-world dimensions in metres / kilograms / seconds.
 // Increment when deterministic online simulation behavior changes.
-export const ONLINE_SIMULATION_VERSION = 1;
+export const ONLINE_SIMULATION_VERSION = 7;
 
 export const COURT = Object.freeze({
   halfW: 3.048,      // 20 ft wide

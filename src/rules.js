@@ -1,14 +1,19 @@
 import { COURT, isInCourt, otherSide, sideOfZ, sideSign } from './constants.js';
 
-// Traditional side-out scoring for singles: only the server scores.
+// Side-out scoring for singles and doubles: only the serving side scores.
 export class Match {
-  constructor({ bestOf = 1, target = 11, winBy = 2, firstServer = 'near' } = {}) {
+  constructor({ bestOf = 1, target = 11, winBy = 2, firstServer = 'near', doubles = false, startingRightPlayer = 0 } = {}) {
     this.bestOf = bestOf;
     this.target = target;
     this.winBy = winBy;
+    this.doubles = doubles;
+    this.startingRightPlayer = startingRightPlayer === 1 ? 1 : 0;
     this.games = { near: 0, far: 0 };
     this.score = { near: 0, far: 0 };
     this.server = firstServer;
+    this.serverNumber = doubles ? 2 : 1;
+    this.rightPlayerIndex = { near: this.startingRightPlayer, far: 0 };
+    this.serverPlayer = doubles ? this.rightPlayerIndex[firstServer] : 0;
     this.firstServer = firstServer;
     this.gameNo = 1;
     this.history = [];
@@ -17,19 +22,25 @@ export class Match {
 
   get receiver() { return otherSide(this.server); }
 
-  // Server stands on their right when their score is even.
+  // Return the serving athlete's service-court side in global court coordinates.
   serverX() {
-    const even = this.score[this.server] % 2 === 0;
+    const even = this.doubles
+      ? this.serverPlayer === this.rightPlayerIndex[this.server]
+      : this.score[this.server] % 2 === 0;
     return (even ? 1 : -1) * sideSign(this.server);
   }
 
-  callout() { return `${this.score[this.server]} – ${this.score[this.receiver]}`; }
+  callout() {
+    const score = `${this.score[this.server]} – ${this.score[this.receiver]}`;
+    return this.doubles ? `${score} – ${this.serverNumber}` : score;
+  }
 
   rallyWon(winner) {
     const res = { winner, point: false, sideOut: false, gameWon: null, matchWon: null };
     if (winner === this.server) {
       this.score[winner]++;
       res.point = true;
+      if (this.doubles) this.rightPlayerIndex[winner] = 1 - this.rightPlayerIndex[winner];
       const loser = otherSide(winner);
       if (this.score[winner] >= this.target && this.score[winner] - this.score[loser] >= this.winBy) {
         this.games[winner]++;
@@ -41,8 +52,15 @@ export class Match {
         }
       }
     } else {
-      this.server = winner;
-      res.sideOut = true;
+      if (this.doubles && this.serverNumber === 1) {
+        this.serverNumber = 2;
+        this.serverPlayer = 1 - this.serverPlayer;
+      } else {
+        this.server = winner;
+        this.serverNumber = 1;
+        this.serverPlayer = this.doubles ? this.rightPlayerIndex[winner] : 0;
+        res.sideOut = true;
+      }
     }
     return res;
   }
@@ -52,6 +70,9 @@ export class Match {
     this.score = { near: 0, far: 0 };
     this.firstServer = otherSide(this.firstServer);
     this.server = this.firstServer;
+    this.serverNumber = this.doubles ? 2 : 1;
+    this.rightPlayerIndex = { near: this.startingRightPlayer, far: 0 };
+    this.serverPlayer = this.doubles ? this.rightPlayerIndex[this.server] : 0;
   }
 }
 
@@ -60,6 +81,7 @@ export class Referee {
     this.live = false;
     this.hits = 0;
     this.lastHitter = null;
+    this.lastAthlete = null;
     this.bounces = 0;
   }
 
@@ -68,6 +90,7 @@ export class Referee {
     this.server = server;
     this.hits = 0;
     this.lastHitter = null;
+    this.lastAthlete = null;
     this.bounces = 0;
     this.lastHitT = 0;
     this.serveBoxX = -serverX; // serve goes cross-court
@@ -82,9 +105,10 @@ export class Referee {
     return null;
   }
 
-  onHit(side, t) {
+  onHit(side, t, athleteIndex = 0) {
     this.hits++;
     this.lastHitter = side;
+    this.lastAthlete = athleteIndex;
     this.bounces = 0;
     this.lastHitT = t;
   }

@@ -608,22 +608,28 @@ export class World {
     this.scene.add(board);
   }
 
-  drawScoreboard(score, server) {
+  drawScoreboard(score, server, doubles = false, serverNumber = 1) {
     if (!this.scoreCanvas) return;
     const g = this.scoreCanvas.getContext('2d');
     const w = 512, h = 288;
     g.fillStyle = '#0f1418';
     g.fillRect(0, 0, w, h);
     g.textAlign = 'center';
-    g.font = 'bold 40px Helvetica, Arial, sans-serif';
-    g.fillStyle = '#e2432a'; g.fillText('YOU', w * 0.27, 62);
-    g.fillStyle = '#14a39a'; g.fillText('CPU', w * 0.73, 62);
+    g.font = `bold ${doubles ? 25 : 40}px Helvetica, Arial, sans-serif`;
+    g.fillStyle = '#e2432a'; g.fillText(doubles ? 'YOU + PARTNER' : 'YOU', w * 0.27, 62);
+    g.fillStyle = '#14a39a'; g.fillText(doubles ? 'RIVALS' : 'RIVALS', w * 0.73, 62);
     g.fillStyle = '#f5f5f5';
     g.font = 'bold 150px Helvetica, Arial, sans-serif';
     g.fillText(String(score.near), w * 0.27, 225);
     g.fillText(String(score.far), w * 0.73, 225);
     g.fillStyle = '#d9f23a';
-    g.beginPath(); g.arc(server === 'near' ? w * 0.27 : w * 0.73, 262, 11, 0, Math.PI * 2); g.fill();
+    const sx = server === 'near' ? w * 0.27 : w * 0.73;
+    g.beginPath(); g.arc(sx, 262, 11, 0, Math.PI * 2); g.fill();
+    if (doubles) {
+      g.fillStyle = '#0f1418';
+      g.font = 'bold 14px Helvetica, Arial, sans-serif';
+      g.fillText(String(serverNumber), sx, 267);
+    }
     g.fillStyle = '#2a3238';
     g.fillRect(w / 2 - 3, 20, 6, h - 40);
     this.scoreTex.needsUpdate = true;

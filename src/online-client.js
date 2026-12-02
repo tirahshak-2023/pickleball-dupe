@@ -13,6 +13,9 @@ export class OnlineClient {
     this.socket = null;
     this.token = null;
     this.side = 'near';
+    this.format = 'singles';
+    this.stackSide = 'right';
+    this.stackSides = { near: 'right', far: 'right' };
     this.lastTick = 0;
     this.closedByUser = false;
     this.retryStartedAt = 0;
@@ -21,10 +24,12 @@ export class OnlineClient {
     this.roomEnded = false;
   }
 
-  queue() {
+  queue(format = 'singles', stackSide = 'right') {
     this.closedByUser = false;
     this.roomEnded = false;
     this.token = null;
+    this.format = format;
+    this.stackSide = stackSide === 'left' ? 'left' : 'right';
     this.lastTick = 0;
     this.connect();
   }
@@ -44,7 +49,12 @@ export class OnlineClient {
         afterTick: this.lastTick,
         simulationVersion: ONLINE_SIMULATION_VERSION,
       }));
-      else socket.send(JSON.stringify({ type: 'join', simulationVersion: ONLINE_SIMULATION_VERSION }));
+      else socket.send(JSON.stringify({
+        type: 'join',
+        format: this.format,
+        stackSide: this.stackSide,
+        simulationVersion: ONLINE_SIMULATION_VERSION,
+      }));
     });
     socket.addEventListener('message', (event) => {
       if (socket !== this.socket) return;
@@ -86,10 +96,12 @@ export class OnlineClient {
         if (!this.acceptSimulationVersion(message)) break;
         this.token = message.token;
         this.side = message.side;
+        this.format = message.format || 'singles';
+        this.stackSides = message.stackSides || { near: 'right', far: 'right' };
         this.retryStartedAt = 0;
         this.lastTick = message.tick;
-        this.startGame(message.seed, message.side, true);
-        this.onMatched({ side: message.side, phase: message.phase, warmupSeconds: message.warmupSeconds });
+        this.startGame(message.seed, message.side, true, this.format, this.stackSides);
+        this.onMatched({ side: message.side, format: this.format, phase: message.phase, warmupSeconds: message.warmupSeconds });
         break;
       case 'tick':
         if (this.game.applyOnlineTick(message)) {
@@ -104,7 +116,9 @@ export class OnlineClient {
       case 'rematch-start':
         if (!this.acceptSimulationVersion(message)) break;
         this.retryStartedAt = 0;
-        this.startGame(message.seed, this.side, false);
+        this.format = message.format || this.format;
+        this.stackSides = message.stackSides || this.stackSides;
+        this.startGame(message.seed, this.side, false, this.format, this.stackSides);
         this.lastTick = message.tick;
         this.game.onlineTick = message.tick;
         this.onStatus('Match started. First to 11, win by 2.');
@@ -112,9 +126,13 @@ export class OnlineClient {
       case 'resumed':
         if (!this.acceptSimulationVersion(message)) break;
         this.side = message.side;
+        this.format = message.format || this.format;
+        this.stackSides = message.stackSides || this.stackSides;
         this.retryStartedAt = 0;
-        if (this.game.seed !== message.seed || this.game.practice !== message.practice) {
-          this.startGame(message.seed, message.side, message.practice);
+        if (this.game.seed !== message.seed || this.game.practice !== message.practice ||
+          this.game.onlineDoubles !== (this.format === 'partner') ||
+          JSON.stringify(this.game.stackSides) !== JSON.stringify(this.stackSides)) {
+          this.startGame(message.seed, message.side, message.practice, this.format, this.stackSides);
           this.game.onlineTick = message.phaseStartTick;
           this.lastTick = message.phaseStartTick;
         }
@@ -151,12 +169,15 @@ export class OnlineClient {
     }
   }
 
-  startGame(seed, localSide, practice) {
+  startGame(seed, localSide, practice, format = this.format, stackSides = this.stackSides) {
     this.game.autoplay = false;
     this.game.assist = false;
     this.game.autoReplay = false;
     this.game.controls = { movement: 'manual', timing: 'manual', safe: false };
-    this.game.newMatch({ bestOf: 1, seed, online: true, localSide, practice });
+    this.game.newMatch({
+      bestOf: 1, seed, online: true, localSide, practice, doubles: format === 'partner',
+      stackSides, stackingEnabled: format === 'partner',
+    });
     this.game.onlineTick = this.lastTick;
   }
 

@@ -50,16 +50,22 @@ function withinRate(player, field, limit) {
   return true;
 }
 
-function createRoom(first, second, rooms, tokens, hashEveryTick, includeState) {
+function createRoom(first, second, rooms, tokens, hashEveryTick, includeState, format = 'singles') {
   const seed = randomInt(1, 0x7fffffff);
+  const stackSides = { near: first.stackSide, far: second.stackSide };
   const game = new Game({ autoplay: false });
   game.controls = { movement: 'manual', timing: 'manual', safe: false };
-  game.newMatch({ bestOf: 1, seed, online: true, practice: true });
+  game.newMatch({
+    bestOf: 1, seed, online: true, practice: true, doubles: format === 'partner',
+    stackSides, stackingEnabled: format === 'partner',
+  });
 
   const players = { near: first, far: second };
   const room = {
     id: randomBytes(9).toString('base64url'),
     game,
+    format,
+    stackSides,
     players,
     tick: 0,
     phase: 'warmup',
@@ -91,6 +97,8 @@ function createRoom(first, second, rooms, tokens, hashEveryTick, includeState) {
       roomId: room.id,
       token: player.token,
       side: player.side,
+      format,
+      stackSides,
       simulationVersion: ONLINE_SIMULATION_VERSION,
       seed,
       phase: room.phase,
@@ -161,7 +169,10 @@ function tickRoom(room, rooms, tokens, hashEveryTick) {
 
   if (room.phase === 'warmup' && room.phaseTicks >= WARMUP_TICKS) {
     const seed = randomInt(1, 0x7fffffff);
-    room.game.newMatch({ bestOf: 1, seed, online: true, practice: false });
+    room.game.newMatch({
+      bestOf: 1, seed, online: true, practice: false, doubles: room.format === 'partner',
+      stackSides: room.stackSides, stackingEnabled: room.format === 'partner',
+    });
     room.states.near = initialState(room.game, 'near');
     room.states.far = initialState(room.game, 'far');
     room.phase = 'match';
@@ -174,6 +185,8 @@ function tickRoom(room, rooms, tokens, hashEveryTick) {
       type: 'match-start',
       seed,
       tick: room.tick,
+      format: room.format,
+      stackSides: room.stackSides,
       simulationVersion: ONLINE_SIMULATION_VERSION,
     });
   } else if (room.phase === 'match' && room.game.state === 'over') {
@@ -237,7 +250,10 @@ function rematch(player, accepted, rooms, tokens) {
   }
   const seed = randomInt(1, 0x7fffffff);
   room.game.controls = { movement: 'manual', timing: 'manual', safe: false };
-  room.game.newMatch({ bestOf: 1, seed, online: true, practice: false });
+  room.game.newMatch({
+    bestOf: 1, seed, online: true, practice: false, doubles: room.format === 'partner',
+    stackSides: room.stackSides, stackingEnabled: room.format === 'partner',
+  });
   room.phase = 'match';
   room.phaseTicks = 0;
   room.phaseStartTick = room.tick;
@@ -253,6 +269,8 @@ function rematch(player, accepted, rooms, tokens) {
     type: 'rematch-start',
     seed,
     tick: room.tick,
+    format: room.format,
+    stackSides: room.stackSides,
     simulationVersion: ONLINE_SIMULATION_VERSION,
   });
 }
@@ -313,20 +331,26 @@ export function createGameServer({ serveStatic = true, hashEveryTick = false, in
     }));
   }
 
-  function join(ws) {
+  function join(ws, format, preferredSide) {
     if (queue.length >= 100) {
       send(ws, { type: 'error', message: 'Match queue is full. Try again shortly.' });
       ws.close(1013, 'Queue full');
       return;
     }
-    const player = { ws, token: randomBytes(24).toString('base64url'), queuedAt: Date.now() };
+    const player = {
+      ws, token: randomBytes(24).toString('base64url'), queuedAt: Date.now(), format,
+      stackSide: preferredSide === 'left' ? 'left' : 'right',
+    };
     clients.set(ws, player);
     queue.push(player);
     tokens.set(player.token, player);
     updateQueue();
-    if (queue.length >= 2) {
-      const first = queue.shift(), second = queue.shift();
-      const room = createRoom(first, second, rooms, tokens, hashEveryTick, includeState);
+    const firstIndex = queue.findIndex((queued) => queued.format === format);
+    const secondIndex = queue.findIndex((queued, index) => index > firstIndex && queued.format === format);
+    if (firstIndex >= 0 && secondIndex >= 0) {
+      const second = queue.splice(secondIndex, 1)[0];
+      const first = queue.splice(firstIndex, 1)[0];
+      const room = createRoom(first, second, rooms, tokens, hashEveryTick, includeState, format);
       rooms.set(room.id, room);
       updateQueue();
     }
@@ -357,6 +381,7 @@ export function createGameServer({ serveStatic = true, hashEveryTick = false, in
     send(ws, {
       type: 'resumed',
       side: player.side,
+      format: room.format,
       simulationVersion: ONLINE_SIMULATION_VERSION,
       phase: room.phase,
       tick: room.tick,
@@ -384,7 +409,17 @@ export function createGameServer({ serveStatic = true, hashEveryTick = false, in
     const player = clients.get(ws);
     if (data.type === 'join' && !player) {
       if (!requireSimulationVersion(ws, data)) return;
-      join(ws);
+      if (data.format !== undefined && !['singles', 'partner'].includes(data.format)) {
+        send(ws, { type: 'error', message: 'Choose a supported online match format.' });
+        ws.close(1008, 'Unsupported match format');
+        return;
+      }
+      if (data.stackSide !== undefined && !['left', 'right'].includes(data.stackSide)) {
+        send(ws, { type: 'error', message: 'Choose a supported doubles side.' });
+        ws.close(1008, 'Unsupported doubles side');
+        return;
+      }
+      join(ws, data.format || 'singles', data.stackSide || 'right');
       return;
     }
     if (data.type === 'resume' && !player) {
