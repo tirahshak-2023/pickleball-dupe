@@ -110,7 +110,7 @@ try {
     ['full', ['ANNA', 'BEN', 'CARA', 'DEV'], ['near', 'near1', 'far', 'far1']],
   ]) {
     const before = new Set(app.rooms.keys());
-    const cs = await play(url, format, names, 24);
+    const cs = await play(url, format, names, 48);
     const room = [...app.rooms.entries()].find(([id]) => !before.has(id))?.[1];
     assert.ok(room, `${format}: a room was created`);
     assert.deepEqual(cs.map((c) => c.key), keys, `${format}: join order gives the control keys`);
