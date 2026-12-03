@@ -122,7 +122,9 @@ try {
     const byKey = new Set(room.inputLog.map((i) => i.side));
     for (const k of keys) assert.ok(byKey.has(k), `${format}: inputs from ${k}`);
     const presses = room.inputLog.filter((i) => i.kind === 'press');
-    assert.ok(presses.length >= 6, `${format}: shots were played (${presses.length})`);
+    for (const k of keys) {
+      assert.ok(presses.some((i) => i.side === k), `${format}: a shot was played by ${k}`);
+    }
     let compared = 0;
     for (const c of cs) for (const [tick, hash] of c.ev.hashes) {
       const want = c.ev.serverHashes.get(tick);
