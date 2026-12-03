@@ -1,5 +1,23 @@
 // Procedural sound: every effect is synthesised with WebAudio, no samples.
+import { COURT } from './constants.js';
+
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+// Crowd and ambience per arena. size: overall crowd loudness; many: how much of
+// the big-crowd layers to use; hall: indoor reverb send.
+const VENUES = {
+  park: { size: 0.3, many: 0, hall: 0, birds: true, courts: true, wind: 1 },
+  club: { size: 0.5, many: 0.3, hall: 0.55, birds: false, courts: true, wind: 0 },
+  harbor: { size: 0.6, many: 0.45, hall: 0, birds: true, courts: true, wind: 1.1 },
+  beach: { size: 0.65, many: 0.5, hall: 0, birds: true, courts: true, wind: 1.3 },
+  night: { size: 0.75, many: 0.65, hall: 0, birds: false, courts: true, wind: 0.8 },
+  stadium: { size: 1, many: 1, hall: 0.16, birds: false, courts: false, wind: 0.4 },
+};
+// formant bandpass (constant 0 dB peak): [b0, a1, a2] with b1 = 0, b2 = -b0
+const formant = (f, q, sr, out) => {
+  const w = (2 * Math.PI * f) / sr, al = Math.sin(w) / (2 * q), a0 = 1 + al;
+  out[0] = al / a0; out[1] = (-2 * Math.cos(w)) / a0; out[2] = (1 - al) / a0;
+  return out;
+};
 const rnd = (a, b) => a + Math.random() * (b - a);
 const NUM = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten',
   'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'];
@@ -14,6 +32,13 @@ export class Sound {
     this.nextBird = 3;
     this.nextRally = { t: 2, side: 1, left: 0, gap: 1.2 };
     this.voiceName = null;
+    this.venueId = 'park';
+    this.venue = VENUES.park;
+    this.crowdBufs = {};
+    this.crowdJobs = [];
+    this.lastLine = null;
+    this.lastCord = -9;
+    this.lastOoh = -9;
   }
 
   // Must be called from a user gesture.
@@ -49,6 +74,7 @@ export class Sound {
     this.noise = this.noiseBuffer(2);
     this.applauseBuf = this.applause(3.4);
     this.startAmbience();
+    this.startCrowd();
     this.pickVoice();
   }
 
@@ -91,14 +117,13 @@ export class Sound {
   }
 
   // A small crowd clapping: individual claps summed with human timing.
-  applause(sec) {
-    const ctx = this.ctx, sr = ctx.sampleRate;
+  applause(sec, people = 16, sr = this.ctx.sampleRate, durMax = 3.0) {
+    const ctx = this.ctx;
     const n = Math.floor(sr * sec);
     const b = ctx.createBuffer(2, n, sr);
     const L = b.getChannelData(0), R = b.getChannelData(1);
-    const people = 16;
     for (let p = 0; p < people; p++) {
-      const rate = rnd(3.6, 5.4), start = rnd(0, 0.35), dur = rnd(1.6, 3.0);
+      const rate = rnd(3.6, 5.4), start = rnd(0, 0.35), dur = rnd(1.6, durMax);
       const tone = rnd(0.35, 0.8), pan = rnd(-0.8, 0.8), vol = rnd(0.5, 1);
       let t = start;
       while (t < start + dur && t < sec - 0.05) {
@@ -216,9 +241,13 @@ export class Sound {
     this.burst(out, t, { type: 'lowpass', freq: 380, q: 0.7, gain: 0.3 * k, decay: 0.02, dur: 0.05 });
   }
 
-  net(cord, x) {
+  net(cord, x, live = false) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime + 0.002;
+    if (cord && live) {
+      this.lastCord = t;
+      this.crowdOoh(0.7, 0.12);
+    }
     const sp = this.spatial(x, 0);
     const out = this.bus(sp.pan, sp.gain, sp.lp, t, 0.5);
     if (cord) {
@@ -266,29 +295,33 @@ export class Sound {
     this.burst(out, t, { type: 'bandpass', freq: rnd(2200, 3400), freqEnd: rnd(1500, 2000), q: 1.6, gain: 0.12 * k, attack: 0.01, decay: 0.035, dur: 0.12 });
   }
 
-  clap(intensity = 1) {
+  // Applause: the small crowd always, the big one scaled by the arena.
+  clap(intensity = 1, delay = 0.15) {
     if (!this.ctx || !this.applauseBuf) return;
-    const ctx = this.ctx;
-    const src = ctx.createBufferSource();
-    src.buffer = this.applauseBuf;
-    src.playbackRate.value = rnd(0.94, 1.06);
-    const g = ctx.createGain();
-    g.gain.value = clamp(intensity, 0.1, 1.2) * 0.85;
-    const f = ctx.createBiquadFilter();
-    f.type = 'highpass';
-    f.frequency.value = 600;
-    src.connect(f).connect(g);
-    g.connect(this.fx);
-    g.connect(this.verbSend);
-    src.start(ctx.currentTime + 0.15);
+    const ctx = this.ctx, V = this.venue;
+    const k = clamp(intensity, 0.1, 1.4);
+    const layer = (buf, gain) => {
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.playbackRate.value = rnd(0.94, 1.06);
+      const g = ctx.createGain();
+      g.gain.value = gain;
+      const f = ctx.createBiquadFilter();
+      f.type = 'highpass';
+      f.frequency.value = 600;
+      src.connect(f).connect(g);
+      g.connect(this.fx);
+      g.connect(this.verbSend);
+      src.start(ctx.currentTime + delay + rnd(0, 0.05));
+    };
+    layer(this.applauseBuf, k * 0.85 * (0.55 + 0.45 * V.size));
+    const big = this.crowdBufs.applause;
+    if (big && V.many > 0) layer(big, k * 0.75 * V.many * (k > 0.9 ? 1.15 : 1));
   }
 
-  rallyEnd(reason, kind, winner, shots) {
+  rallyEnd(reason, kind, winner, shots, res = null) {
     if (!this.ctx) return;
-    if (kind === 'winner' || shots >= 9) {
-      const k = (kind === 'winner' ? 0.55 : 0.35) + Math.min(shots, 24) * 0.025;
-      this.clap(winner === 'near' ? k : k * 0.7);
-    }
+    this.crowdReact(reason, kind, winner, shots, res);
     if (this.quiet) return;
     const r = reason.toUpperCase();
     let say = null;
@@ -298,6 +331,309 @@ export class Sound {
     else if (r.includes('FAULT')) say = 'Fault!';
     else if (r === 'ACE') say = 'Ace!';
     if (say) this.speak(say, 1.15, 0);
+  }
+
+  // ---------------------------------------------------------------- crowd
+  // Crowd voices are rendered once into buffers at a low sample rate (a crowd
+  // has little above 5 kHz): each voice is a buzzy source plus breath through
+  // two formant resonators, with pitch, loudness and vowel set every 32 samples.
+  // make(i) returns { f0, start, dur, q1, q2, breath, pan, gain, ctl(u, t, st) }.
+  renderVoices(sec, n, sr, make, loop = 0) {
+    const len = Math.floor((sec + loop) * sr);
+    const L = new Float32Array(len), R = new Float32Array(len);
+    const st = { pitch: 1, amp: 0, f1: 500, f2: 1500, g2: 0.5 };
+    const c1 = [0, 0, 0], c2 = [0, 0, 0];
+    for (let v = 0; v < n; v++) {
+      const V = make(v);
+      const i0 = Math.max(0, Math.floor(V.start * sr)), i1 = Math.min(len, Math.floor((V.start + V.dur) * sr));
+      if (i1 <= i0) continue;
+      const gl = V.gain * (1 - V.pan) * 0.5, gr = V.gain * (1 + V.pan) * 0.5;
+      let ph = Math.random(), src = 0, x1 = 0, x2 = 0, y1 = 0, y2 = 0, z1 = 0, z2 = 0, amp = 0;
+      for (let i = i0; i < i1; i += 32) {
+        V.ctl((i - i0) / (i1 - i0), (i - i0) / sr, st);
+        formant(st.f1, V.q1, sr, c1);
+        formant(st.f2, V.q2, sr, c2);
+        const e = Math.min(i1, i + 32), dA = (st.amp - amp) / (e - i), dp = (V.f0 * st.pitch) / sr, g2 = st.g2;
+        for (let k = i; k < e; k++) {
+          amp += dA;
+          ph += dp;
+          if (ph >= 1) ph -= 1;
+          src += (2 * ph - 1 - src) * 0.4;
+          const x = src + (Math.random() * 2 - 1) * V.breath;
+          const y = c1[0] * (x - x2) - c1[1] * y1 - c1[2] * y2;
+          const z = c2[0] * (x - x2) - c2[1] * z1 - c2[2] * z2;
+          x2 = x1; x1 = x; y2 = y1; y1 = y; z2 = z1; z1 = z;
+          const s = (y + z * g2) * amp;
+          L[k] += s * gl;
+          R[k] += s * gr;
+        }
+      }
+    }
+    return this.toBuffer(L, R, sr, Math.floor(loop * sr));
+  }
+
+  // Normalise, optionally fold the tail over the start for a seamless loop.
+  toBuffer(L, R, sr, fold = 0) {
+    const n = L.length - fold;
+    for (let k = 0; k < fold; k++) {
+      const a = k / fold;
+      L[k] = L[k] * a + L[n + k] * (1 - a);
+      R[k] = R[k] * a + R[n + k] * (1 - a);
+    }
+    let peak = 1e-6;
+    for (let k = 0; k < n; k++) peak = Math.max(peak, Math.abs(L[k]), Math.abs(R[k]));
+    const b = this.ctx.createBuffer(2, n, sr);
+    const s = 0.9 / peak, l = b.getChannelData(0), r = b.getChannelData(1);
+    for (let k = 0; k < n; k++) { l[k] = L[k] * s; r[k] = R[k] * s; }
+    return b;
+  }
+
+  // One crowd member: male or female, a random seat.
+  crowdVoice(fem, male, start, dur, extra) {
+    const f = Math.random() < 0.45;
+    return { f0: f ? rnd(...fem) : rnd(...male), fs: f ? 1.12 : 1, start, dur, q1: 4.5, q2: 6, breath: 0.3, pan: rnd(-0.85, 0.85), gain: rnd(0.55, 1), ...extra };
+  }
+
+  // "Ooh": pitch rises then falls on an oo/oh vowel.
+  oohVoices(n) {
+    return this.renderVoices(1.9, n, 16000, () => {
+      const V = this.crowdVoice([190, 260], [105, 150], rnd(0, 0.16), rnd(0.9, 1.5));
+      const f1 = rnd(330, 400) * V.fs, f2 = rnd(700, 860) * V.fs, lift = rnd(0.2, 0.35);
+      V.ctl = (u, t, st) => {
+        st.pitch = 1 + lift * Math.sin(Math.PI * Math.min(1, u * 1.4)) - 0.2 * u;
+        st.amp = u < 0.22 ? u / 0.22 : Math.pow((1 - u) / 0.78, 1.5);
+        st.f1 = f1 * (1 + 0.1 * u); st.f2 = f2; st.g2 = 0.45;
+      };
+      return V;
+    });
+  }
+
+  // "Aww": a falling groan on an open vowel.
+  groanVoices(n) {
+    return this.renderVoices(2, n, 16000, () => {
+      const V = this.crowdVoice([180, 240], [95, 140], rnd(0, 0.2), rnd(1.0, 1.7), { breath: 0.38 });
+      const f1 = rnd(600, 720) * V.fs, f2 = rnd(980, 1150) * V.fs, fall = rnd(0.3, 0.45);
+      V.ctl = (u, t, st) => {
+        st.pitch = 1.1 - fall * u;
+        st.amp = u < 0.12 ? u / 0.12 : Math.pow((1 - u) / 0.88, 1.2);
+        st.f1 = f1 * (1 - 0.15 * u); st.f2 = f2 * (1 - 0.1 * u); st.g2 = 0.5;
+      };
+      return V;
+    });
+  }
+
+  // Cheering: shouted "yeah" and "woo", noisy and high.
+  cheerVoices(n) {
+    return this.renderVoices(2.8, n, 16000, () => {
+      const woo = Math.random() < 0.4;
+      const V = this.crowdVoice([300, 430], [170, 260], rnd(0, 0.35), rnd(1.3, 2.4), { breath: rnd(0.5, 0.9), q1: 3.5, q2: 5 });
+      const f1 = (woo ? rnd(360, 430) : rnd(700, 820)) * V.fs, f2 = (woo ? rnd(850, 1000) : rnd(1600, 1850)) * V.fs;
+      const lift = woo ? rnd(0.35, 0.55) : rnd(0.12, 0.25);
+      V.ctl = (u, t, st) => {
+        st.pitch = 1 + lift * Math.sin(Math.PI * Math.min(1, u * 1.2));
+        st.amp = u < 0.08 ? u / 0.08 : u < 0.55 ? 1 : Math.pow((1 - u) / 0.45, 1.3);
+        st.f1 = f1; st.f2 = f2; st.g2 = woo ? 0.35 : 0.6;
+      };
+      return V;
+    });
+  }
+
+  // Chatter between points: people talking in bursts of syllables.
+  babbleVoices(n, sec) {
+    const VOW = [[300, 870], [400, 2000], [700, 1200], [600, 1000], [350, 2300], [500, 1500], [650, 1700]];
+    return this.renderVoices(sec, n, 11025, () => {
+      const V = this.crowdVoice([170, 230], [95, 140], 0, sec + 1, { breath: 0.25, gain: rnd(0.4, 1) });
+      let talkUntil = rnd(0, 2), quietUntil = 0, syl = 0, sylLen = 0.2, vow = VOW[0], tone = 1;
+      V.ctl = (u, t, st) => {
+        if (t > talkUntil && t > quietUntil) { quietUntil = t + rnd(0.6, 2.2); talkUntil = quietUntil + rnd(1, 3.5); }
+        if (t - syl > sylLen) { syl = t; sylLen = rnd(0.13, 0.28); vow = VOW[(Math.random() * VOW.length) | 0]; tone = clamp(tone + rnd(-0.08, 0.08), 0.85, 1.2); }
+        const talking = t >= quietUntil && t < talkUntil;
+        st.amp = talking ? Math.sin(Math.PI * clamp((t - syl) / sylLen, 0, 1)) * 0.8 + 0.1 : 0;
+        st.pitch = tone * (1 - 0.15 * ((t - syl) / sylLen));
+        st.f1 = vow[0] * V.fs; st.f2 = vow[1] * V.fs; st.g2 = 0.4;
+      };
+      return V;
+    }, 0.5);
+  }
+
+  startCrowd() {
+    const ctx = this.ctx;
+    this.crowdIn = ctx.createGain();
+    this.crowdLp = ctx.createBiquadFilter();
+    this.crowdLp.type = 'lowpass';
+    this.crowdLp.frequency.value = 5200;
+    this.crowdIn.connect(this.crowdLp).connect(this.fx);
+    const cv = ctx.createGain();
+    cv.gain.value = 0.35;
+    this.crowdLp.connect(cv).connect(this.verbSend);
+    // indoor hall: a dense 1.6 s tail, fed from everything on the effects bus
+    this.hall = ctx.createConvolver();
+    const sr = ctx.sampleRate, hn = Math.floor(sr * 1.6), hb = ctx.createBuffer(2, hn, sr);
+    for (let c = 0; c < 2; c++) {
+      const d = hb.getChannelData(c);
+      for (let i = 0; i < hn; i++) d[i] = (Math.random() * 2 - 1) * 0.3 * Math.exp(-i / (sr * 0.38)) * Math.min(1, i / (sr * 0.012));
+    }
+    this.hall.buffer = hb;
+    this.hallSend = ctx.createGain();
+    this.hallSend.gain.value = 0;
+    this.fx.connect(this.hallSend).connect(this.hall).connect(this.master);
+    // the murmur bed: two loops (a few voices, a big crowd) through a hush gain
+    this.bed = ctx.createGain();
+    this.bed.gain.value = 1;
+    this.bedLp = ctx.createBiquadFilter();
+    this.bedLp.type = 'lowpass';
+    this.bedLp.frequency.value = 2600;
+    this.bed.connect(this.bedLp).connect(this.crowdIn);
+    this.bedFew = ctx.createGain();
+    this.bedMany = ctx.createGain();
+    this.bedFew.connect(this.bed);
+    this.bedMany.connect(this.bed);
+    const loop = (buf, dest) => {
+      const s = ctx.createBufferSource();
+      s.buffer = buf;
+      s.loop = true;
+      s.connect(dest);
+      s.start(ctx.currentTime + 0.05, Math.random() * buf.duration);
+    };
+    // rendering takes a few ms per buffer, so it is spread over frames (see update)
+    const B = this.crowdBufs;
+    this.crowdJobs = [
+      () => { B.babbleFew = this.babbleVoices(4, 7); loop(B.babbleFew, this.bedFew); },
+      () => { B.oohFew = this.oohVoices(5); },
+      () => { B.groanFew = this.groanVoices(5); },
+      () => { B.cheerFew = this.cheerVoices(6); },
+      () => { B.applause = this.applause(4.4, 46, 22050, 3.8); },
+      () => { B.babbleMany = this.babbleVoices(14, 6); loop(B.babbleMany, this.bedMany); },
+      () => { B.oohMany = this.oohVoices(16); },
+      () => { B.groanMany = this.groanVoices(16); },
+      () => { B.cheerMany = this.cheerVoices(20); },
+    ];
+    this.applyVenue();
+  }
+
+  // Called every frame with the current arena; cheap when unchanged.
+  setVenue(id) {
+    if (!id || id === this.venueId) return;
+    this.venueId = id;
+    this.venue = VENUES[id] || VENUES.park;
+    this.applyVenue();
+  }
+
+  applyVenue() {
+    if (!this.ctx || !this.bed) return;
+    const V = this.venue, t = this.ctx.currentTime;
+    this.bedFew.gain.setTargetAtTime(0.045 + 0.03 * V.size, t, 0.5);
+    this.bedMany.gain.setTargetAtTime(0.11 * V.many, t, 0.5);
+    this.hallSend.gain.setTargetAtTime(V.hall * 0.5, t, 0.3);
+    this.crowdLp.frequency.setTargetAtTime(V.hall > 0.3 ? 3800 : 5200, t, 0.3);
+    if (this.windG) {
+      this.windG.gain.setTargetAtTime(0.035 * V.wind, t, 0.5);
+      this.windLfo.gain.setTargetAtTime(0.02 * V.wind, t, 0.5);
+    }
+  }
+
+  // The bed's loudness relative to between-point chatter, and how open it sounds.
+  setBed(level, tc = 0.5, delay = 0) {
+    if (!this.bed) return;
+    const t = this.ctx.currentTime + delay;
+    this.bed.gain.cancelScheduledValues(t);
+    this.bed.gain.setTargetAtTime(level, t, tc);
+    this.bedLp.frequency.setTargetAtTime(1600 + 1400 * Math.min(level, 1.4), t, tc);
+  }
+
+  // Play one reaction (ooh, groan, cheer) from the few-voices and big-crowd layers.
+  crowdSay(kind, k, delay = 0) {
+    const ctx = this.ctx, V = this.venue, B = this.crowdBufs;
+    const play = (buf, gain) => {
+      if (!buf || gain < 0.01) return;
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.playbackRate.value = rnd(0.94, 1.06);
+      const g = ctx.createGain();
+      g.gain.value = gain;
+      src.connect(g).connect(this.crowdIn);
+      src.start(ctx.currentTime + delay + rnd(0, 0.04));
+    };
+    const lvl = kind === 'cheer' ? 0.5 : 0.42;
+    play(B[kind + 'Few'], k * lvl * (0.5 + 0.5 * V.size));
+    play(B[kind + 'Many'], k * lvl * 1.1 * V.many);
+    if (kind === 'cheer' && k > 0.75 && V.many > 0.2) {
+      for (let i = 0, n = 1 + ((Math.random() * (1 + 2 * V.many)) | 0); i < n; i++) this.whistle(delay + rnd(0.2, 0.9), k * 0.05 * V.many);
+    }
+  }
+
+  // A two-finger whistle somewhere in the stands.
+  whistle(delay, gain) {
+    const t = this.ctx.currentTime + delay;
+    const out = this.bus(rnd(-0.8, 0.8), gain, 7000, t, 0.8);
+    const f = rnd(2300, 2900);
+    this.tone(out, t, { freq: f * 0.7, freqEnd: f, dur: 0.18, gain: 1, attack: 0.03, decay: 0.12 });
+    if (Math.random() < 0.5) this.tone(out, t + 0.32, { freq: f * 0.75, freqEnd: f * 0.55, dur: 0.35, gain: 0.8, attack: 0.03, decay: 0.14 });
+  }
+
+  crowdOoh(k, delay = 0) {
+    if (!this.ctx || this.ctx.currentTime - this.lastOoh < 2.5) return;
+    this.lastOoh = this.ctx.currentTime;
+    this.crowdSay('ooh', k, delay);
+  }
+
+  // Each shot: the crowd hushes for the serve, then murmurs as a rally gets long.
+  rallyShot(n) {
+    if (!this.ctx) return;
+    if (n <= 1) this.setBed(0.3, 0.35);
+    else if (n >= 6) this.setBed(Math.min(1.35, 0.3 + 0.075 * (n - 5)), 1.0);
+  }
+
+  // A bounce while the ball is live: remember how close it was to a line, and
+  // "ooh" a ball that clips the line.
+  lineBall(x, z, out) {
+    if (!this.ctx) return;
+    const ax = Math.abs(x), az = Math.abs(z);
+    let d = 9;
+    if (az < COURT.halfL + 0.3) d = Math.min(d, Math.abs(ax - COURT.halfW));
+    if (ax < COURT.halfW + 0.3) d = Math.min(d, Math.abs(az - COURT.halfL));
+    this.lastLine = { t: this.ctx.currentTime, d, out };
+    if (!out && d < COURT.lineW) this.crowdOoh(0.5, 0.1);
+  }
+
+  crowdReact(reason, kind, winner, shots, res) {
+    const r = String(reason).toUpperCase();
+    const home = winner === 'near' ? 1 : 0.8;
+    const now = this.ctx.currentTime;
+    const line = this.lastLine && now - this.lastLine.t < 0.6 ? this.lastLine : null;
+    const len = Math.min(shots, 30);
+    this.setBed(1, 1.2, 1.6);
+    if (res?.matchWon) {
+      this.crowdSay('cheer', 1.25, 0.05);
+      this.clap(1.3, 0.2);
+      this.clap(1.0, 1.9);
+      return;
+    }
+    if (res?.gameWon) {
+      this.crowdSay('cheer', 0.95 * home, 0.05);
+      this.clap(1.05 * home, 0.2);
+      return;
+    }
+    if (kind === 'winner' || shots >= 9) {
+      const k = (kind === 'winner' ? 0.55 : 0.35) + len * 0.028;
+      this.clap(k * home);
+      if (shots >= 12 || (kind === 'winner' && shots >= 5)) this.crowdSay('cheer', Math.min(1.1, k * 0.85) * home, 0.08);
+      else if (shots >= 9) this.crowdSay('ooh', 0.5, 0.02);
+      return;
+    }
+    const nearMiss = (r === 'OUT' || r.includes('SERVE OUT')) && line && line.out && line.d < 0.15;
+    if (nearMiss || (r === 'NET' && now - this.lastCord < 1.2)) {
+      this.lastOoh = now;
+      this.crowdSay('ooh', 0.85, 0.03);
+      this.clap(0.22, 0.9);
+      return;
+    }
+    if (kind === 'error' || kind === 'fault') {
+      this.crowdSay('groan', winner === 'near' ? 0.5 : 0.75, 0.12);
+      this.clap(0.2, 0.8);
+      return;
+    }
+    this.clap(0.28);
   }
 
   // ---------------------------------------------------------------- voice
@@ -332,9 +668,10 @@ export class Sound {
   // player has their own pitch.
   callScore(callout, server = 'far') {
     const parts = callout.split(/[^0-9]+/).filter(Boolean).map(Number);
-    if (parts.length !== 2) return;
+    if (parts.length < 2 || parts.length > 3) return;
+    // singles: "four, two"; doubles adds the server number: "four, two, one"
     const w = parts.map((n) => NUM[n] || String(n));
-    this.speak(`${w[0]}, ${w[1]}`, 1.05, 0.1, server === 'near' ? 0.88 : 1.12);
+    this.speak(w.join(', '), 1.05, 0.1, server === 'near' ? 0.88 : 1.12);
   }
 
   // Paddles tapped together at the net after the match.
@@ -359,6 +696,8 @@ export class Sound {
     lfo.frequency.value = 0.07;
     lfoG.gain.value = 0.02;
     lfo.connect(lfoG).connect(g.gain);
+    this.windG = g;
+    this.windLfo = lfoG;
     src.connect(lp).connect(g).connect(this.master);
     src.start();
     lfo.start();
@@ -391,16 +730,19 @@ export class Sound {
   }
 
   update(dt) {
-    if (!this.ctx || this.muted) return;
+    if (!this.ctx) return;
+    if (this.crowdJobs.length) this.crowdJobs.shift()();
+    if (this.muted) return;
     this.nextBird -= dt;
     if (this.nextBird <= 0) {
-      this.bird();
+      if (this.venue.birds) this.bird();
       this.nextBird = rnd(4, 13);
     }
     // rallies on the neighbouring courts
     const r = this.nextRally;
     r.t -= dt;
-    if (r.t <= 0) {
+    if (r.t <= 0 && !this.venue.courts) r.t = 2;
+    else if (r.t <= 0) {
       if (r.left <= 0) {
         r.side = Math.random() < 0.5 ? -1 : 1;
         r.left = 3 + ((Math.random() * 12) | 0);

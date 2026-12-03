@@ -31,8 +31,8 @@ export class Match {
   }
 
   callout() {
-    const score = `${this.score[this.server]} – ${this.score[this.receiver]}`;
-    return this.doubles ? `${score} – ${this.serverNumber}` : score;
+    const score = `${this.score[this.server]}-${this.score[this.receiver]}`;
+    return this.doubles ? `${score}-${this.serverNumber}` : score;
   }
 
   rallyWon(winner) {
@@ -100,8 +100,8 @@ export class Referee {
   get needBounce() { return this.hits === 1 || this.hits === 2; }
 
   hitFault(side, volley, depth) {
-    if (volley && (this.hits === 1 || this.hits === 2)) return 'TWO-BOUNCE RULE';
-    if (volley && depth < COURT.nvz) return 'KITCHEN VOLLEY';
+    if (volley && (this.hits === 1 || this.hits === 2)) return 'FAULT · TWO-BOUNCE RULE';
+    if (volley && depth < COURT.nvz) return 'NVZ FAULT';
     return null;
   }
 
@@ -124,14 +124,15 @@ export class Referee {
       const inC = isInCourt(x, z);
       if (this.hits === 1) {
         const depth = Math.abs(z);
-        if (inC && depth <= COURT.nvz) return { loser: hitter, reason: 'FAULT — SHORT SERVE', kind: 'fault' };
-        if (!inC) return { loser: hitter, reason: 'FAULT — SERVE OUT', kind: 'fault' };
-        if (x * this.serveBoxX < -COURT.lineW / 2) return { loser: hitter, reason: 'FAULT — WRONG COURT', kind: 'fault' };
+        if (inC && depth <= COURT.nvz) return { loser: hitter, reason: 'FAULT · SHORT', kind: 'fault' };
+        if (!inC) return { loser: hitter, reason: 'FAULT · LONG', kind: 'fault' };
+        if (x * this.serveBoxX < -COURT.lineW / 2) return { loser: hitter, reason: 'FAULT · WRONG SERVICE COURT', kind: 'fault' };
         return null;
       }
       if (!inC) return { loser: hitter, reason: 'OUT', kind: 'error' };
       return null;
     }
-    return { loser: side, reason: this.hits === 1 ? 'ACE' : 'WINNER', kind: 'winner' };
+    // second bounce: whoever had to play it lost the rally (even if backspin carried it back over)
+    return { loser: otherSide(hitter), reason: this.hits === 1 ? 'ACE' : 'WINNER', kind: 'winner' };
   }
 }

@@ -39,7 +39,7 @@ export function standPos(kind, hand, C, side, volley, out) {
   idealBodyPos(kind, hand, C, side, out);
   out.reach = 0;
   if (!volley) return out;
-  const sgn = sideSign(side), minD = COURT.nvz + 0.1;
+  const sgn = sideSign(side), minD = COURT.nvz + 0.25; // body far enough back that the toes stay behind the line
   const d = out.z * sgn;
   if (d < minD && minD - d <= MAX_REACH) {
     out.reach = minD - d;
@@ -102,6 +102,8 @@ export function planContact(ath, path, now, opts = {}) {
     standPos(stroke.kind, stroke.hand, C, ath.side, b === 0, tmp);
     const bodyDepth = tmp.z * sgn;
     if (bodyDepth < 0.3) continue;
+    // just volleyed: don't plan to be standing in the kitchen while momentum still counts
+    if (opts.noKitchenUntil !== undefined && now + t < opts.noKitchenUntil && bodyDepth < COURT.nvz + 0.25) continue;
     const kitchen = b === 0 && bodyDepth < COURT.nvz + 0.05;
     const dist = Math.hypot(tmp.x - ath.pos.x, tmp.z - ath.pos.z);
     const need = travelTime(dist, ath.maxSpeed, ath.accel) + reactLeft;
@@ -140,11 +142,19 @@ export function shotQuality({ lead, posErr, inSpeed, contactY, spec }) {
   return clamp(q, 0.1, 1);
 }
 
+// Manual timing: how far the contact was from the ideal moment.
+export function timingLabel(err) {
+  const e = Math.abs(err);
+  if (e < 0.035) return { text: 'PERFECT', color: '#7dffa0' };
+  if (e < 0.08) return { text: 'GOOD', color: '#c8f56a' };
+  return err < 0 ? { text: 'EARLY', color: '#ffd166' } : { text: 'LATE', color: '#ff8a65' };
+}
+
 export function qualityLabel(q) {
   if (q > 0.88) return { text: 'PERFECT', color: '#7dffa0' };
-  if (q > 0.7) return { text: 'GOOD', color: '#c8f56a' };
-  if (q > 0.5) return { text: 'OK', color: '#ffd166' };
-  return { text: 'LATE', color: '#ff8a65' };
+  if (q > 0.7) return { text: 'GREAT', color: '#c8f56a' };
+  if (q > 0.5) return { text: 'GOOD', color: '#ffd166' };
+  return { text: 'RUSHED', color: '#ff8a65' };
 }
 
 const DEG = Math.PI / 180;
@@ -176,31 +186,40 @@ export function executeShot(C, target, specName, q, prof, power = 1, random = Ma
 // arc, 1 = flattest and fastest); the physics picks the trajectory.
 
 export function pacedSpec(kind, pace, style = 'drive') {
-  if (kind === 'serve') return { spin: lerp(-10, 55, pace), vmax: 19, minClear: 0.2 };
+  if (kind === 'serve') return style === 'chop' ? { spin: 15, vmax: 18, minClear: 0.22, sideSpin: true } : { spin: lerp(-10, 55, pace), vmax: 19, minClear: 0.2 };
   if (kind === 'smash') return { spin: 45, vmax: 25.5, minClear: 0.08 };
-  const spin = (lo, hi) => (style === 'flat' ? 0 : style === 'slice' ? lerp(-45, -22, pace) : lerp(lo, hi, pace));
+  const spin = (lo, hi) => (style === 'flat' ? 0 : style === 'slice' ? lerp(-45, -22, pace) : style === 'chop' ? lerp(-80, -50, pace) : lerp(lo, hi, pace));
   if (kind === 'volley') return { spin: spin(10, 50), vmax: 19, minClear: 0.1 };
   return { spin: spin(40, 115), vmax: 22, minClear: 0.12 };
 }
 
-export function humanQuality({ prep, posErr, inSpeed, contactY, pace }) {
+export const NET_TOP = 0.88;
+export function humanQuality({ prep, posErr, inSpeed, contactY, pace, moving = 0, backhand = false, attack = false }) {
   const qt = clamp((prep - 0.06) / 0.34, 0.35, 1);
   const qp = clamp(1 - Math.max(0, posErr - 0.15) / 0.85, 0.35, 1);
   const qs = clamp(1 - Math.max(0, inSpeed - 11) / 30, 0.55, 1);
   let q = qt * qp * qs;
-  // hitting hard off a ball below the net is a gamble
-  if (pace > 0.55 && contactY < 0.55) q *= lerp(1, 0.78, (pace - 0.55) / 0.45);
+  // Pace off a low ball is a gamble: it has to rise over the net, so it finds
+  // the tape or sails long. Off a ball above the net you can hit down: safe.
+  const aggression = clamp((pace - 0.6) / 0.35, 0, 1) * (attack ? 1 : 0.6);
+  const below = clamp((NET_TOP + 0.07 - contactY) / 0.55, 0, 1);
+  q *= 1 - 0.5 * aggression * below;
+  q *= 1 - 0.12 * aggression * clamp((moving - 1.5) / 3, 0, 1); // hitting on the run
+  if (backhand) q *= 1 - 0.08 * aggression; // the backhand speed-up is the harder shot
   return clamp(q, 0.1, 1);
 }
 
 export function executePaced(C, target, pace, q, prof, kind, style = 'drive', safe = true, random = Math.random) {
   const spec = pacedSpec(kind, pace, style);
+  if (prof.spin) spec.spin *= prof.spin; // gear: more bite, solved for so the aim still holds
   // without the safety margin, a hard shot can skim the net or sail long
   if (!safe) spec.minClear = 0.02;
   const risk = safe ? 1 : 1.4;
   const k = (1 + 1.6 * (1 - q)) * risk;
   const aim = prof.aim * k * lerp(0.6, 1.15, pace);
   const tgt = { x: target.x + gauss(random) * aim, z: target.z + gauss(random) * aim * 1.15 };
+  // spin serve: sidespin bends it toward the side of the box you aimed at
+  if (spec.sideSpin) spec.side = (target.x - C.x >= 0 ? 1 : -1) * 30;
   const sol = (style === 'lob' && kind !== 'serve'
     ? solveShot(C, tgt, { ...SHOTS.lob, value: lerp(3.4, 5.6, pace), minClear: safe ? 0.22 : 0.05 })
     : solvePaced(C, tgt, pace, spec)) || solveShot(C, tgt, SHOTS.reset);
@@ -211,10 +230,49 @@ export function executePaced(C, target, pace, q, prof, kind, style = 'drive', sa
   const sk = 1 + gauss(random) * 0.15;
   return {
     v: { x: Math.sin(ph) * Math.cos(th) * sp, y: Math.sin(th) * sp, z: Math.cos(ph) * Math.cos(th) * sp },
-    w: { x: sol.w.x * sk, y: sol.w.y + gauss(random) * 8, z: sol.w.z * sk },
+    // a tilted spin axis: part of the sidespin grips on the bounce and kicks the ball sideways
+    w: spec.side ? kickSpin(sol, sk, spec.side) : { x: sol.w.x * sk, y: sol.w.y + gauss(random) * 8, z: sol.w.z * sk },
     sol,
     target: tgt,
   };
+}
+
+function kickSpin(sol, sk, side) {
+  const h = Math.hypot(sol.v.x, sol.v.z) || 1;
+  const ux = sol.v.x / h, uz = sol.v.z / h;
+  const k = side * 0.9; // spin about the direction of travel
+  return { x: sol.w.x * sk + ux * k, y: sol.w.y, z: sol.w.z * sk + uz * k };
+}
+
+// The shot's real name, from the family you chose and the situation.
+export function shotName({ family, attack, kind, sol, target, myDepth, volley, C, inSpeed, backhand, hits, reflex }) {
+  const depth = Math.abs(target.z);
+  const kitchen = myDepth < 3.4, transition = !kitchen && myDepth < 5.2;
+  const short = depth < COURT.nvz + 0.25;
+  if (reflex) return inSpeed > 12 ? 'Block' : 'Reset';
+  if (kind === 'smash') return attack ? 'Put-away' : 'Overhead';
+  if (family === 'lob') return attack ? 'Offensive Lob' : 'Lob';
+  if (family === 'chop') return hits === 1 ? 'Chip Return' : short && kitchen ? 'Chop Dink' : short ? 'Slice Drop' : 'Chop';
+  if (family === 'soft') {
+    if (volley) return inSpeed > 12 ? 'Block' : short ? 'Drop Volley' : 'Reset';
+    if (kitchen) return 'Dink';
+    if (transition) return short ? 'Reset' : 'Soft Reset';
+    return hits === 2 && short ? 'Third-Shot Drop' : short ? 'Drop' : 'Soft Drive';
+  }
+  // drive family
+  if (hits === 1) return 'Deep Return';
+  if (volley) {
+    if (inSpeed > 13) return 'Counter';
+    if (attack && C.y > NET_TOP + 0.1) return 'Put-away';
+    if (C.y < NET_TOP - 0.15) return 'Roll Volley';
+    return 'Punch Volley';
+  }
+  if (kitchen) {
+    if (attack) return backhand ? 'Flick' : 'Speed-up';
+    return short ? 'Topspin Dink' : 'Roll';
+  }
+  if (hits === 2) return 'Third-Shot Drive';
+  return sol.speed > 12 ? 'Drive' : 'Topspin Reset';
 }
 
 // What the shot looked like, for the HUD.
@@ -231,6 +289,11 @@ export function pacedLabel({ kind, sol, target, myDepth, volley }) {
 const LABEL_SPEC = {
   Dink: 'dink', Drop: 'drop', Lob: 'lob', Overhead: 'smash', Drive: 'drive', Volley: 'drive',
   Block: 'reset', Reset: 'reset', Serve: 'serve', 'Power serve': 'serve', 'Lob serve': 'lobServe',
+  'Put-away': 'smash', 'Offensive Lob': 'lob', 'Chip Return': 'reset', 'Chop Dink': 'dink', 'Slice Drop': 'drop',
+  Chop: 'reset', 'Drop Volley': 'dink', 'Soft Reset': 'reset', 'Third-Shot Drop': 'drop', 'Soft Drive': 'reset',
+  'Deep Return': 'drive', Counter: 'drive', 'Roll Volley': 'drive', 'Punch Volley': 'drive', Flick: 'drive',
+  'Speed-up': 'drive', 'Topspin Dink': 'dink', Roll: 'dink', 'Third-Shot Drive': 'drive', 'Topspin Reset': 'reset',
+  'Drive Serve': 'serve', 'Soft Serve': 'softServe', 'Lob Serve': 'lobServe', 'Spin Serve': 'serve',
 };
 export const labelSpec = (label) => LABEL_SPEC[label] || 'drive';
 

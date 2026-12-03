@@ -323,7 +323,7 @@ export function solveShot(p0, target, spec) {
  * @param spec {spin, vmax, minClear}
  */
 export function solvePaced(p0, target, pace, spec) {
-  const { speedFor, toSolution } = shotFrame(p0, target, spec.spin, 0, spec.vmax * 1.25, 16);
+  const { speedFor, toSolution } = shotFrame(p0, target, spec.spin, spec.side || 0, spec.vmax * 1.25, 16);
   const minClear = spec.minClear ?? 0.12;
   const ok = (r) => r && r.speed <= spec.vmax && r.clearance >= minClear;
 

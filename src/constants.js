@@ -1,6 +1,6 @@
 // Real-world dimensions in metres / kilograms / seconds.
 // Increment when deterministic online simulation behavior changes.
-export const ONLINE_SIMULATION_VERSION = 7;
+export const ONLINE_SIMULATION_VERSION = 10;
 
 export const COURT = Object.freeze({
   halfW: 3.048,      // 20 ft wide
@@ -49,6 +49,7 @@ export function seededRandom(seed) {
     return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
   };
   random.getState = () => state;
+  random.setState = (value) => { state = value >>> 0; };
   return random;
 }
 

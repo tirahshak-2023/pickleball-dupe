@@ -2,19 +2,16 @@
   "name": "pickleball-3d",
   "version": "1.0.0",
   "private": true,
-  "description": "3D singles pickleball against a computer or online opponent",
+  "description": "Center Court: a 3D pickleball world tour with career mode, gear and online play",
   "type": "module",
   "scripts": {
-    "build": "esbuild src/main.js --bundle --minify --format=iife --target=es2020 --outfile=dist/game.js",
-    "watch": "esbuild src/main.js --bundle --format=iife --target=es2020 --outfile=dist/game.js --watch",
+    "build": "node scripts/bundle.mjs",
+    "watch": "node scripts/bundle.mjs --watch",
     "start": "npm run build && node server/index.js",
-    "test": "node test/sim.mjs && node test/doubles-rules.mjs && node test/online-state.mjs && node test/online-server.mjs && node test/online-doubles.mjs",
+    "test": "node test/sim.mjs && node test/doubles-rules.mjs && node test/online-state.mjs && node test/online-server.mjs && node test/online-doubles.mjs && node test/progress.mjs && node test/snapshot.mjs && node test/online-rooms.mjs && node test/online-prediction.mjs --quick && node test/online-team.mjs",
     "test:human": "node test/human.mjs"
   },
   "dependencies": {
     "three": "^0.187.0"
-  },
-  "devDependencies": {
-    "esbuild": "^0.28.2"
   }
 }

@@ -5,18 +5,17 @@ import { COURT, BALL, netHeight, clamp, lerp, rand, sideSign } from './constants
 import { canvasTex, speckle, blobTexture } from './textures.js';
 import { Post } from './post.js';
 import { buildTrees, buildHedges } from './foliage.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { LIGHTS, LOOKS, QUALITY, groundTexture, buildWater, buildSkyline, buildRoom, buildStands, buildPalms, disposeTree } from './arenas.js';
+
+const nextFrame = () => new Promise((r) => (typeof requestAnimationFrame === 'undefined' ? setTimeout(r, 0) : requestAnimationFrame(() => r())));
 
 const COURT_SPACING = 14.7;      // centre-to-centre distance between neighbouring courts
 const FENCE_X = 7.35, FENCE_FAR = -11.7, FENCE_NEAR = 15.5;
 const PAD_X = COURT_SPACING + FENCE_X;
 
-const COLORS = {
-  court: '#285996',
-  kitchen: '#3570b0',
-  surround: '#2f6a48',
-  line: '#f4f6f7',
-  grass: '#4f7f34',
-};
+const LINE = '#f4f6f7';
+const GRASS = '#4f7f34';
 
 function courtGrainTexture() {
   return canvasTex(512, 512, (g, w, h) => {
@@ -62,11 +61,11 @@ function chainLinkTexture() {
   }, { srgb: false, key: 'chain' });
 }
 
-function windscreenTexture() {
+function windscreenTexture(screen = { bg: '#123526', label: 'OAK HOLLOW PICKLEBALL CLUB', dot: '#d6ee3a' }) {
   return canvasTex(2048, 128, (g, w, h) => {
-    g.fillStyle = '#123526';
+    g.fillStyle = screen.bg;
     g.fillRect(0, 0, w, h);
-    speckle(g, w, h, 20000, ['#0b2419', '#1b4634'], 0.5, 2);
+    speckle(g, w, h, 20000, ['rgba(0,0,0,0.35)', 'rgba(255,255,255,0.08)'], 0.5, 2);
     g.fillStyle = 'rgba(255,255,255,0.12)';
     g.fillRect(0, 6, w, 3);
     g.fillRect(0, h - 9, w, 3);
@@ -74,22 +73,22 @@ function windscreenTexture() {
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     if ('letterSpacing' in g) g.letterSpacing = '9px';
-    const label = 'OAK HOLLOW PICKLEBALL CLUB';
+    const label = screen.label;
     const tw = g.measureText(label).width;
     for (const x of [w * 0.25, w * 0.75]) {
       g.fillStyle = 'rgba(255,255,255,0.82)';
       g.fillText(label, x + 20, h / 2 + 1);
-      g.fillStyle = '#d6ee3a';
+      g.fillStyle = screen.dot;
       g.beginPath(); g.arc(x + 20 - tw / 2 - 34, h / 2, 15, 0, Math.PI * 2); g.fill();
     }
-  }, { key: 'windscreen' });
+  }, { key: 'windscreen-' + screen.label });
 }
 
 // Years of play on an acrylic court: tonal mottling, polished and scuffed
 // patches where players stand (baseline, kitchen line), ball marks, chipped
 // line paint, hairline cracks and grime and leaves blown against the fence.
 // Canvas y runs from the far fence (top) to the near fence.
-function courtWearTexture() {
+function courtWearTexture(chip = '45,95,158') {
   const W = 1024, H = 2048;
   const sx = W / (FENCE_X * 2), sz = H / (FENCE_NEAR - FENCE_FAR);
   const X = (x) => (x + FENCE_X) * sx, Z = (z) => (z - FENCE_FAR) * sz;
@@ -162,7 +161,7 @@ function courtWearTexture() {
       const n = Math.round(Math.hypot(x1 - x0, z1 - z0) * 7 * wgt);
       for (let i = 0; i < n; i++) {
         const t = Math.random();
-        g.fillStyle = `rgba(${Math.random() < 0.5 ? '45,95,158' : '40,40,40'},${rand(0.12, 0.4)})`;
+        g.fillStyle = `rgba(${Math.random() < 0.5 ? chip : '40,40,40'},${rand(0.12, 0.4)})`;
         g.beginPath();
         g.ellipse(X(x0 + (x1 - x0) * t + rand(-0.025, 0.025)), Z(z0 + (z1 - z0) * t + rand(-0.025, 0.025)), rand(0.004, 0.014) * sx, rand(0.004, 0.012) * sz, rand(0, 3), 0, Math.PI * 2);
         g.fill();
@@ -207,16 +206,25 @@ function courtWearTexture() {
       g.ellipse(X(x), Z(z), rand(0.012, 0.022) * sx, rand(0.025, 0.045) * sz, rand(0, 3.2), 0, Math.PI * 2);
       g.fill();
     }
-  }, { key: 'wear' });
+  }, { key: 'wear-' + chip });
 }
 
-function ballTexture() {
+// Ball colours (Settings → Accessibility). optic is the default.
+const BALL_COLORS = {
+  optic: { base: '#d8ee2b', speck: ['#eef86a', '#c2d61f'], seam: 'rgba(150,166,20,0.55)', rim: '#eef873', hole: ['#3d4507', '#66730e', '#a4b51c'], emissive: '#4a5600', streak: '#e4f55c' },
+  white: { base: '#f2f2ec', speck: ['#ffffff', '#d8d8d0'], seam: 'rgba(150,150,140,0.5)', rim: '#ffffff', hole: ['#45453f', '#77776f', '#b8b8b0'], emissive: '#3a3a36', streak: '#ffffff' },
+  orange: { base: '#ff7417', speck: ['#ff9a4a', '#e2600c'], seam: 'rgba(170,70,0,0.55)', rim: '#ff9d55', hole: ['#4a1f00', '#7a3608', '#c45a12'], emissive: '#5a2200', streak: '#ff9a4a' },
+  pink: { base: '#ff4fa3', speck: ['#ff7dbc', '#e83a8c'], seam: 'rgba(160,20,80,0.5)', rim: '#ff86c2', hole: ['#4a0f2a', '#7a1e48', '#c2407e'], emissive: '#5a0f34', streak: '#ff7dbc' },
+};
+
+function ballTexture(name = 'optic') {
+  const C = BALL_COLORS[name] || BALL_COLORS.optic;
   return canvasTex(512, 256, (g, w, h) => {
-    g.fillStyle = '#d8ee2b';
+    g.fillStyle = C.base;
     g.fillRect(0, 0, w, h);
-    speckle(g, w, h, 9000, ['#eef86a', '#c2d61f'], 0.3, 1);
+    speckle(g, w, h, 9000, C.speck, 0.3, 1);
     // moulding seam round the equator
-    g.fillStyle = 'rgba(150,166,20,0.55)';
+    g.fillStyle = C.seam;
     g.fillRect(0, h / 2 - 1, w, 2);
     const n = 40, ga = Math.PI * (3 - Math.sqrt(5));
     for (let i = 0; i < n; i++) {
@@ -228,26 +236,28 @@ function ballTexture() {
         const cx = u + du;
         if (cx < -sx * 1.4 || cx > w + sx * 1.4) continue;
         // bevelled rim, then the shadowed inside of the hole
-        g.fillStyle = '#eef873';
+        g.fillStyle = C.rim;
         g.beginPath(); g.ellipse(cx, v, sx * 1.25, 12.5, 0, 0, Math.PI * 2); g.fill();
         g.save();
         g.translate(cx, v);
         g.scale(sx, 10);
         const gr = g.createRadialGradient(0.25, 0.3, 0.1, 0, 0, 1);
-        gr.addColorStop(0, '#3d4507');
-        gr.addColorStop(0.75, '#66730e');
-        gr.addColorStop(1, '#a4b51c');
+        gr.addColorStop(0, C.hole[0]);
+        gr.addColorStop(0.75, C.hole[1]);
+        gr.addColorStop(1, C.hole[2]);
         g.fillStyle = gr;
         g.beginPath(); g.arc(0, 0, 1, 0, Math.PI * 2); g.fill();
         g.restore();
       }
     }
-  }, { key: 'ball' });
+  }, { key: name === 'optic' ? 'ball' : 'ball-' + name });
 }
 
 export class World {
-  constructor(container) {
-    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  constructor(container, { quality = 'high' } = {}) {
+    this.qualityName = QUALITY[quality] ? quality : 'high';
+    this.quality = QUALITY[this.qualityName];
+    const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -279,20 +289,107 @@ export class World {
     this.raycaster = new THREE.Raycaster();
     this.groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
-    this.buildSky();
-    this.buildGround();
-    for (const cx of [-COURT_SPACING, 0, COURT_SPACING]) {
-      this.buildCourt(cx);
-      this.buildNet(cx);
-    }
-    this.buildFences();
-    this.buildProps();
-    this.buildTrees();
+    this.venue = null;
+    this.arena = null;
     this.buildBall();
     this.buildOverlays();
-    this.post = new Post(renderer, this.scene, this.camera);
+    this.post = new Post(renderer, this.scene, this.camera, this.quality);
 
     window.addEventListener('resize', () => this.resize());
+  }
+
+  // Build (or swap to) an arena in stages, reporting progress 0..1 between them.
+  async loadArena(id, { light = null, onProgress = () => {} } = {}) {
+    const look = LOOKS[id] || LOOKS.park;
+    const rig = LIGHTS[light || look.light];
+    if (this.venue) {
+      this.scene.remove(this.venue);
+      disposeTree(this.venue);
+      this.scene.environment?.dispose();
+      this.scene.environment = null;
+    }
+    this.look = look;
+    this.rig = rig;
+    this.arena = id;
+    this.arenaLight = light || look.light;
+    this.venue = new THREE.Group();
+    this.venue.name = 'venue';
+    this.lineMats = [];
+    this.sky = null;
+    const steps = [
+      () => this.buildSky(),
+      () => this.buildGround(),
+      ...this.courtXs().map((cx) => () => { this.buildCourt(cx); this.buildNet(cx); }),
+      () => this.buildSurroundings(),
+      () => this.buildProps(),
+      () => this.buildTrees(),
+    ];
+    for (let i = 0; i < steps.length; i++) {
+      steps[i]();
+      onProgress((i + 1) / (steps.length + 1));
+      await nextFrame();
+    }
+    this.scene.add(this.venue);
+    this.drawScoreboard(this._score || { near: 0, far: 0 }, this._server || 'near');
+    // compile the shaders now rather than on the first frames of play
+    try { await this.renderer.compileAsync?.(this.scene, this.camera); } catch { /* optional */ }
+    onProgress(1);
+  }
+
+  courtXs() { return this.look.courts === 1 ? [0] : [-COURT_SPACING, 0, COURT_SPACING]; }
+
+  buildSurroundings() {
+    const L = this.look;
+    if (L.fences) this.buildFences();
+    if (L.room) buildRoom(this.venue, { x: PAD_X + 3, zFar: FENCE_FAR - 3, zNear: FENCE_NEAR + 8, h: 11, dividers: [-FENCE_X, FENCE_X] });
+    if (L.stands) buildStands(this.venue, { x: FENCE_X, zFar: FENCE_FAR, zNear: FENCE_NEAR }, this.standLabel || 'CENTER COURT STADIUM');
+    if (L.water !== undefined) buildWater(this.venue, L.water);
+    if (L.skyline) buildSkyline(this.venue, L.skyline);
+    if (L.palms) buildPalms(this.venue, Math.round(L.palms * Math.max(0.4, this.quality.trees)), (x, z) => Math.abs(x) < PAD_X + 4 && z > FENCE_FAR - 4 && z < FENCE_NEAR + 6);
+    // lamp heads glow by the rig (bright at night so bloom catches them)
+    this.venue.traverse((o) => {
+      if (o.material?.userData?.lamp) o.material.emissiveIntensity = Math.max(1, this.rig.lamps);
+    });
+  }
+
+  // Graphics preset: resolution, shadows and post effects change live; tree density on the next arena load.
+  setQuality(name) {
+    if (!QUALITY[name]) return;
+    this.qualityName = name;
+    this.quality = QUALITY[name];
+    this.post.setQuality(this.quality);
+    if (this.sun) {
+      this.sun.shadow.mapSize.set(this.quality.shadow, this.quality.shadow);
+      this.sun.shadow.map?.dispose();
+      this.sun.shadow.map = null;
+    }
+  }
+
+  // Accessibility: ball colour, brighter self-lit court lines, team colours.
+  setBallColor(name) {
+    const C = BALL_COLORS[name] ? name : 'optic';
+    const tex = ballTexture(C);
+    this.ballMat.map = tex;
+    this.ballMat.color.set(tex ? '#ffffff' : BALL_COLORS[C].base);
+    this.ballMat.emissive.set(BALL_COLORS[C].emissive);
+    this.ballMat.needsUpdate = true;
+    this.streak.material.color.set(BALL_COLORS[C].streak);
+  }
+
+  setHighContrastLines(on) {
+    this.hiLines = !!on;
+    for (const m of this.lineMats || []) this.styleLines(m);
+  }
+
+  styleLines(m) {
+    m.color.set(this.hiLines ? '#ffffff' : LINE);
+    m.emissive.set(this.hiLines ? '#ffffff' : '#000000');
+    m.emissiveIntensity = this.hiLines ? 0.55 : 1;
+  }
+
+  setTeamColors(c) {
+    this.teamColors = c;
+    if (this.venue) this.drawScoreboard(this._score || { near: 0, far: 0 }, this._server || 'near');
   }
 
   add(obj) { this.scene.add(obj); }
@@ -308,62 +405,79 @@ export class World {
 
   // ------------------------------------------------------------------ environment
   buildSky() {
-    const sky = new Sky();
-    sky.scale.setScalar(4500);
-    sky.userData.noAO = true;
-    const u = sky.material.uniforms;
-    u.turbidity.value = 3.2;
-    u.rayleigh.value = 1.25;
-    u.mieCoefficient.value = 0.004;
-    u.mieDirectionalG.value = 0.86;
-    u.cloudCoverage.value = 0.32;
-    u.cloudDensity.value = 0.45;
-    u.cloudElevation.value = 0.55;
-    const sun = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - 47), THREE.MathUtils.degToRad(-128));
-    u.sunPosition.value.copy(sun);
-    this.sky = sky;
-    this.scene.add(sky);
-
-    // image-based lighting from the same sky
+    const rig = this.rig, q = this.quality;
+    this.renderer.toneMappingExposure = rig.exposure;
+    this.scene.fog = rig.fog ? new THREE.Fog(rig.fog[0], rig.fog[1], rig.fog[2]) : null;
+    this.scene.background = rig.background ? new THREE.Color(rig.background) : null;
     const pmrem = new THREE.PMREMGenerator(this.renderer);
-    const envScene = new THREE.Scene();
-    const envSky = new Sky();
-    envSky.scale.setScalar(4500);
-    const eu = envSky.material.uniforms;
-    for (const k of Object.keys(u)) if (eu[k] && k !== 'sunPosition') eu[k].value = u[k].value;
-    eu.sunPosition.value.copy(sun);
-    eu.showSunDisc.value = 0;
-    envScene.add(envSky);
-    const env = pmrem.fromScene(envScene, 0.04);
-    this.scene.environment = env.texture;
-    this.scene.environmentIntensity = 0.42;
+    if (rig.sky) {
+      const sky = new Sky();
+      sky.scale.setScalar(4500);
+      sky.userData.noAO = true;
+      const u = sky.material.uniforms, k = rig.sky;
+      u.turbidity.value = k.turbidity;
+      u.rayleigh.value = k.rayleigh;
+      u.mieCoefficient.value = k.mie;
+      u.mieDirectionalG.value = k.g;
+      if (u.cloudCoverage) {
+        u.cloudCoverage.value = k.clouds;
+        u.cloudDensity.value = 0.45;
+        u.cloudElevation.value = 0.55;
+      }
+      const sun = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - k.elev), THREE.MathUtils.degToRad(k.az));
+      u.sunPosition.value.copy(sun);
+      this.sky = sky;
+      this.venue.add(sky);
+      // image-based lighting from the same sky
+      const envScene = new THREE.Scene();
+      const envSky = new Sky();
+      envSky.scale.setScalar(4500);
+      const eu = envSky.material.uniforms;
+      for (const key of Object.keys(u)) if (eu[key] && key !== 'sunPosition') eu[key].value = u[key].value;
+      eu.sunPosition.value.copy(sun);
+      eu.showSunDisc.value = 0;
+      envScene.add(envSky);
+      this.scene.environment = pmrem.fromScene(envScene, 0.04).texture;
+      envSky.material.dispose();
+      envSky.geometry.dispose();
+    } else {
+      const room = new RoomEnvironment();
+      this.scene.environment = pmrem.fromScene(room, 0.04).texture;
+      room.traverse?.((o) => { o.geometry?.dispose(); o.material?.dispose?.(); });
+    }
+    this.scene.environmentIntensity = rig.env;
     pmrem.dispose();
 
-    const sunLight = new THREE.DirectionalLight('#fff0d8', 3.5);
-    sunLight.position.copy(sun).multiplyScalar(60);
+    const L = rig.light;
+    const dir = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - L.elev), THREE.MathUtils.degToRad(L.az));
+    const sunLight = new THREE.DirectionalLight(L.color, L.intensity);
+    sunLight.position.copy(dir).multiplyScalar(60);
     sunLight.castShadow = true;
-    sunLight.shadow.mapSize.set(4096, 4096);
+    sunLight.shadow.mapSize.set(q.shadow, q.shadow);
     const sc = sunLight.shadow.camera;
     sc.left = -17; sc.right = 17; sc.top = 17; sc.bottom = -17; sc.near = 10; sc.far = 140;
     sunLight.shadow.bias = -0.0004;
     sunLight.shadow.normalBias = 0.025;
     sunLight.shadow.radius = 2.5;
     sunLight.target.position.set(0, 0, 1.5);
-    this.scene.add(sunLight, sunLight.target);
+    this.venue.add(sunLight, sunLight.target);
     this.sun = sunLight;
 
-    this.scene.add(new THREE.HemisphereLight('#cfe3ff', '#4d5a3c', 0.32));
+    this.venue.add(new THREE.HemisphereLight(rig.hemi[0], rig.hemi[1], rig.hemi[2]));
   }
 
   buildGround() {
+    const kind = this.look.ground;
+    const gt = kind === 'grass' ? grassTexture() : groundTexture(kind);
     const grass = new THREE.Mesh(
       new THREE.PlaneGeometry(900, 900),
-      new THREE.MeshStandardMaterial({ color: COLORS.grass, map: grassTexture(), roughness: 1 }),
+      new THREE.MeshStandardMaterial({ color: kind === 'grass' ? GRASS : '#ffffff', map: gt, roughness: kind === 'floor' ? 0.55 : 1 }),
     );
     grass.rotation.x = -Math.PI / 2;
     grass.position.y = -0.02;
     grass.receiveShadow = true;
-    this.scene.add(grass);
+    this.venue.add(grass);
+    if (kind === 'floor' || kind === 'roof') return;
 
     // concrete walkway ring around the facility
     const walk = new THREE.Mesh(
@@ -373,7 +487,7 @@ export class World {
     walk.rotation.x = -Math.PI / 2;
     walk.position.set(0, -0.01, (FENCE_NEAR + FENCE_FAR) / 2);
     walk.receiveShadow = true;
-    this.scene.add(walk);
+    this.venue.add(walk);
   }
 
   buildCourt(cx) {
@@ -384,14 +498,17 @@ export class World {
       p.rotation.x = -Math.PI / 2;
       p.position.set(cx + x, y, z);
       p.receiveShadow = true;
-      this.scene.add(p);
+      this.venue.add(p);
       return p;
     };
-    plane(FENCE_X * 2, FENCE_NEAR - FENCE_FAR, mat(COLORS.surround), 0, 0, (FENCE_NEAR + FENCE_FAR) / 2);
-    plane(COURT.halfW * 2, COURT.halfL * 2, mat(COLORS.court), 0.001);
-    plane(COURT.halfW * 2, COURT.nvz * 2, mat(COLORS.kitchen), 0.0015);
+    const [courtC, kitchenC, surroundC] = this.look.court;
+    plane(FENCE_X * 2, FENCE_NEAR - FENCE_FAR, mat(surroundC), 0, 0, (FENCE_NEAR + FENCE_FAR) / 2);
+    plane(COURT.halfW * 2, COURT.halfL * 2, mat(courtC), 0.001);
+    plane(COURT.halfW * 2, COURT.nvz * 2, mat(kitchenC), 0.0015);
 
-    const lm = new THREE.MeshStandardMaterial({ color: COLORS.line, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2 });
+    const lm = new THREE.MeshStandardMaterial({ color: LINE, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2 });
+    (this.lineMats ||= []).push(lm);
+    this.styleLines(lm);
     const W = COURT.lineW, hw = COURT.halfW, hl = COURT.halfL;
     const y = 0.003;
     for (const s of [-1, 1]) {
@@ -403,7 +520,7 @@ export class World {
     }
 
     // scuffs, ball marks, chipped paint and debris over the whole pad
-    const wear = courtWearTexture();
+    const wear = this.quality.trees < 0.5 ? null : courtWearTexture(this.look.wear);
     if (wear) {
       const wm = new THREE.MeshStandardMaterial({
         map: wear, transparent: true, depthWrite: false, roughness: 0.84,
@@ -473,7 +590,7 @@ export class World {
       base.castShadow = true;
       group.add(base);
     }
-    this.scene.add(group);
+    this.venue.add(group);
   }
 
   buildFences() {
@@ -488,7 +605,7 @@ export class World {
         side: THREE.DoubleSide, depthWrite: false, roughness: 0.7, metalness: 0.4,
       });
     };
-    const wtex = windscreenTexture();
+    const wtex = this.look.screen ? windscreenTexture(this.look.screen) : null;
     const segment = (x0, z0, x1, z1, screen) => {
       const len = Math.hypot(x1 - x0, z1 - z0);
       const ang = Math.atan2(z1 - z0, x1 - x0);
@@ -496,21 +613,22 @@ export class World {
       mesh.position.set((x0 + x1) / 2, H / 2, (z0 + z1) / 2);
       mesh.rotation.y = -ang;
       mesh.renderOrder = 3;
-      this.scene.add(mesh);
+      this.venue.add(mesh);
       const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, len, 8), postMat);
       rail.rotation.z = Math.PI / 2;
       rail.rotation.y = -ang;
       rail.position.set((x0 + x1) / 2, H, (z0 + z1) / 2);
-      this.scene.add(rail);
+      this.venue.add(rail);
       const n = Math.max(1, Math.round(len / 3));
       for (let i = 0; i <= n; i++) {
         const t = i / n;
         const p = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, H, 10), postMat);
         p.position.set(lerp(x0, x1, t), H / 2, lerp(z0, z1, t));
         p.castShadow = true;
-        this.scene.add(p);
+        this.venue.add(p);
       }
       if (screen) {
+        if (!wtex) return;
         let t = null;
         if (wtex) { t = wtex.clone(); t.needsUpdate = true; t.wrapS = THREE.RepeatWrapping; t.repeat.set(len / 14.7, 1); }
         const ws = new THREE.Mesh(new THREE.PlaneGeometry(len, 1.9), new THREE.MeshStandardMaterial({
@@ -519,27 +637,28 @@ export class World {
         ws.position.set((x0 + x1) / 2, 0.98, (z0 + z1) / 2 + (z0 < 0 ? 0.03 : -0.03));
         ws.rotation.y = -ang;
         ws.receiveShadow = true;
-        this.scene.add(ws);
+        this.venue.add(ws);
       }
     };
     segment(-PAD_X, FENCE_FAR, PAD_X, FENCE_FAR, true);
     segment(-PAD_X, FENCE_NEAR, PAD_X, FENCE_NEAR, false);
     for (const x of [-PAD_X, -FENCE_X, FENCE_X, PAD_X]) segment(x, FENCE_FAR, x, FENCE_NEAR, false);
 
+    if (!this.look.poles) return;
     // light poles
     const poleMat = new THREE.MeshStandardMaterial({ color: '#4a5052', roughness: 0.5, metalness: 0.6 });
-    const lampMat = new THREE.MeshStandardMaterial({ color: '#e9eef2', emissive: '#fffbe8', emissiveIntensity: 0.15, roughness: 0.3 });
+    const lampMat = new THREE.MeshStandardMaterial({ color: '#e9eef2', emissive: '#fffbe8', emissiveIntensity: Math.max(0.15, this.rig.lamps), roughness: 0.3 });
     for (const x of [-PAD_X, -FENCE_X, FENCE_X, PAD_X]) {
       for (const z of [FENCE_FAR - 0.3, 2.0]) {
         const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 8.5, 10), poleMat);
         pole.position.set(x, 4.25, z);
         pole.castShadow = true;
-        this.scene.add(pole);
+        this.venue.add(pole);
         const head = new THREE.Mesh(new RoundedBoxGeometry(0.9, 0.18, 0.5, 2, 0.04), lampMat);
         head.position.set(x - Math.sign(x || 1) * 0.35, 8.45, z);
         head.rotation.z = Math.sign(x || 1) * 0.3;
         head.castShadow = true;
-        this.scene.add(head);
+        this.venue.add(head);
       }
     }
   }
@@ -564,7 +683,7 @@ export class World {
       g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
       g.position.set(x, 0, z);
       g.rotation.y = rotY;
-      this.scene.add(g);
+      this.venue.add(g);
     };
     bench(-6.75, -1.6, Math.PI / 2);
     bench(6.75, 1.6, -Math.PI / 2);
@@ -579,7 +698,7 @@ export class World {
       new THREE.MeshStandardMaterial({ color: '#23324a', roughness: 0.85 }));
     bag.position.set(6.7, 0.15, -0.4);
     bag.rotation.y = 0.4;
-    for (const m of [cooler, lid, bag]) { m.castShadow = true; m.receiveShadow = true; this.scene.add(m); }
+    for (const m of [cooler, lid, bag]) { m.castShadow = true; m.receiveShadow = true; this.venue.add(m); }
 
     // scoreboard beside the net post
     const board = new THREE.Group();
@@ -605,10 +724,12 @@ export class World {
     board.traverse((o) => { if (o.isMesh) o.castShadow = true; });
     board.position.set(-4.7, 0, 0.5);
     board.rotation.y = 0.35;
-    this.scene.add(board);
+    this.venue.add(board);
   }
 
   drawScoreboard(score, server, doubles = false, serverNumber = 1) {
+    this._score = score;
+    this._server = server;
     if (!this.scoreCanvas) return;
     const g = this.scoreCanvas.getContext('2d');
     const w = 512, h = 288;
@@ -616,8 +737,8 @@ export class World {
     g.fillRect(0, 0, w, h);
     g.textAlign = 'center';
     g.font = `bold ${doubles ? 25 : 40}px Helvetica, Arial, sans-serif`;
-    g.fillStyle = '#e2432a'; g.fillText(doubles ? 'YOU + PARTNER' : 'YOU', w * 0.27, 62);
-    g.fillStyle = '#14a39a'; g.fillText(doubles ? 'RIVALS' : 'RIVALS', w * 0.73, 62);
+    g.fillStyle = this.teamColors?.near || '#e2432a'; g.fillText(doubles ? (this.names?.nearTeam || 'YOU + PARTNER') : (this.names?.near || 'YOU'), w * 0.27, 62);
+    g.fillStyle = this.teamColors?.far || '#14a39a'; g.fillText(doubles ? (this.names?.farTeam || 'OPPONENTS') : (this.names?.far || 'OPPONENTS'), w * 0.73, 62);
     g.fillStyle = '#f5f5f5';
     g.font = 'bold 150px Helvetica, Arial, sans-serif';
     g.fillText(String(score.near), w * 0.27, 225);
@@ -636,18 +757,22 @@ export class World {
   }
 
   buildTrees() {
-    const spots = [];
-    const blocked = (x, z) => Math.abs(x) < PAD_X + 5 && z > FENCE_FAR - 4 && z < FENCE_NEAR + 6;
-    const tryAdd = (x, z) => { if (!blocked(x, z)) spots.push([x, z]); };
-    for (let i = 0; i < 70; i++) tryAdd(rand(-70, 70), rand(-24, -16) - Math.random() * Math.random() * 40);
-    for (let i = 0; i < 90; i++) {
-      const a = Math.random() * Math.PI * 2, r = 38 + Math.random() * 85;
-      tryAdd(Math.cos(a) * r, Math.sin(a) * r * 0.9 - 6);
+    const density = this.look.trees * this.quality.trees;
+    if (density > 0) {
+      const spots = [];
+      const blocked = (x, z) => Math.abs(x) < PAD_X + 5 && z > FENCE_FAR - 4 && z < FENCE_NEAR + 6;
+      const onWater = (z) => this.look.water !== undefined && z < this.look.water - 2;
+      const tryAdd = (x, z) => { if (!blocked(x, z) && !onWater(z) && Math.random() < density) spots.push([x, z]); };
+      for (let i = 0; i < 70; i++) tryAdd(rand(-70, 70), rand(-24, -16) - Math.random() * Math.random() * 40);
+      for (let i = 0; i < 90; i++) {
+        const a = Math.random() * Math.PI * 2, r = (this.look.stands ? 52 : 38) + Math.random() * 85;
+        tryAdd(Math.cos(a) * r, Math.sin(a) * r * 0.9 - 6);
+      }
+      if (spots.length) buildTrees(this.venue, spots);
     }
-    buildTrees(this.scene, spots);
-
+    if (!this.look.hedges || !this.quality.hedges) return;
     // clipped hedges outside the fences
-    buildHedges(this.scene, [
+    buildHedges(this.venue, [
       [0, FENCE_FAR - 1.3, PAD_X * 2 + 4, 1.2, 1.4],
       [-PAD_X - 1.3, 2, 1.2, FENCE_NEAR - FENCE_FAR, 1.4],
       [PAD_X + 1.3, 2, 1.2, FENCE_NEAR - FENCE_FAR, 1.4],
@@ -762,15 +887,37 @@ export class World {
   }
 
   // ------------------------------------------------------------------ per frame
+  // Manual timing: a ring around the ball closes in on it; press as it touches the ball.
+  updateTimingRing(game, bp) {
+    const v = game && game.match && game.state !== 'replay' ? game.timingRing?.() : null;
+    if (!v) { if (this.ring) this.ring.visible = false; return; }
+    if (!this.ring) {
+      this.ring = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 48),
+        new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthTest: false, depthWrite: false }));
+      this.ring.renderOrder = 20;
+      this.scene.add(this.ring);
+    }
+    const r = this.ring;
+    r.visible = true;
+    r.position.copy(bp);
+    r.quaternion.copy(this.camera.quaternion);
+    const k = Math.max(0, v.dt);
+    r.scale.setScalar(BALL.r * 1.6 + k * 1.1);
+    const near = Math.abs(v.dt) < 0.035;
+    r.material.color.set(near ? 0x7dffa0 : v.dt < 0 ? 0xff8a65 : 0xffffff);
+    r.material.opacity = near ? 1 : clamp(0.9 - k, 0.35, 0.9);
+  }
+
   update(dt, game) {
     this.t += dt;
-    this.sky.material.uniforms.time.value = this.t;
+    if (this.sky) this.sky.material.uniforms.time.value = this.t;
     const replay = game && game.state === 'replay';
 
     // ball
     if (game && game.match && !replay) this.ball.position.set(game.ball.px, game.ball.py, game.ball.pz);
     const bp = this.ball.position;
     this.ball.visible = !!(game && game.match);
+    this.updateTimingRing(game, bp);
     const d = bp.distanceTo(this.prevBall);
     this.streak.visible = this.ball.visible && d > 0.12 && d < 1.2;
     if (this.streak.visible) {

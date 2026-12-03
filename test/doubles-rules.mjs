@@ -23,7 +23,7 @@ for (const firstServer of ['near', 'far']) {
 }
 
 const opening = new Match({ doubles: true, firstServer: 'near' });
-assert.equal(opening.callout(), '0 – 0 – 2');
+assert.equal(opening.callout(), '0-0-2');
 assert.equal(opening.serverNumber, 2);
 
 let result = opening.rallyWon('far');
@@ -72,7 +72,7 @@ nextGame.startNextGame();
 assert.equal(nextGame.server, 'far');
 assert.equal(nextGame.serverNumber, 2);
 assert.equal(nextGame.serverPlayer, 0);
-assert.equal(nextGame.callout(), '0 – 0 – 2');
+assert.equal(nextGame.callout(), '0-0-2');
 assert.deepEqual(nextGame.rightPlayerIndex, { near: 0, far: 0 });
 
 const selectedStartingPlayer = new Match({
@@ -89,7 +89,7 @@ assert.equal(selectedStartingPlayer.rightPlayerIndex.near, 1);
 assert.equal(selectedStartingPlayer.serverPlayer, 1);
 
 const singles = new Match({ firstServer: 'near' });
-assert.equal(singles.callout(), '0 – 0');
+assert.equal(singles.callout(), '0-0');
 assert.equal(singles.rallyWon('far').sideOut, true);
 assert.equal(singles.server, 'far');
 assert.equal(singles.serverNumber, 1);
@@ -118,7 +118,9 @@ const waitingPositions = new Map(game.walkInSpots().map(([athlete, x, z]) => [at
 assert.ok(Math.abs(waitingPositions.get(receivingPartner).x) > COURT.halfW, 'only the receiving partner waits beyond the sideline');
 assert.ok(Math.abs(waitingPositions.get(receiver).x) < COURT.halfW, 'the receiver stays on the baseline, not outside the sideline');
 assert.ok([...waitingPositions].filter(([athlete]) => athlete !== receivingPartner).every(([, spot]) => Math.abs(spot.x) < COURT.halfW));
-assert.ok(receivingPartner.pos.x < -COURT.halfW, 'the partner stages on the receiving player\'s left side');
+// the receiver is always the player diagonal to the server (stacking only changes where partners wait)
+assert.ok(Math.sign(receiver.pos.x) === -Math.sign(server.pos.x), 'receiver is diagonal to the server');
+assert.ok(Math.abs(receivingPartner.pos.x) > COURT.halfW && Math.sign(receivingPartner.pos.x) !== Math.sign(receiver.pos.x), 'the partner stages beyond the far sideline from the receiver');
 assert.equal(receivingPartner.moveTarget, null, 'the partner stays outside until the return is hit');
 
 const noStackingGame = new Game({ autoplay: true });
@@ -239,7 +241,7 @@ game.ref.hits = 2;
 game.ref.lastHitter = game.match.receiver;
 receiverPartnerBrain.update(1 / 60, game.time);
 assert.ok(receivingPartner.moveTarget.z * receivingPartner.sgn < COURT.halfL, 'the partner walks in after the return');
-assert.ok(receivingPartner.moveTarget.x < 0, 'the partner walks to the kitchen line on the receiving player\'s side');
+assert.ok(Math.sign(receivingPartner.moveTarget.x) === Math.sign(game.preferredX(receivingPartner)), 'the partner walks to the kitchen line on their stacking side');
 assert.ok(Math.abs(receivingPartner.moveTarget.x) < COURT.halfW, 'the partner walks back inside the sideline');
 
 const serverMoveGame = new Game({ autoplay: false });

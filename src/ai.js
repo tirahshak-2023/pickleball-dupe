@@ -21,6 +21,26 @@ export const DIFFICULTY = {
   },
 };
 
+// How a rival's play style shifts their shot choices (career mode).
+const STYLE_MODS = {
+  allround: {},
+  banger: { drop: -0.25, attack: 0.18, power: 0.03, lob: 0.02, lobBack: 0.06 },
+  dinker: { drop: 0.16, attack: -0.12, lob: 0.03, lobBack: 0.08, aim: -0.03 },
+  lobber: { drop: -0.12, lob: 0.16, lobBack: 0.3 },
+  counter: { reactK: 0.85, attack: 0.06, angle: -0.06 },
+};
+
+export function rivalProfile(level, style = 'allround') {
+  const d = { ...DIFFICULTY[level] };
+  const m = STYLE_MODS[style] || {};
+  for (const k of ['drop', 'attack', 'power', 'aim', 'angle']) if (m[k]) d[k] = clamp(d[k] + m[k], 0.05, 0.99);
+  d.lob = m.lob ?? 0.04;
+  d.lobBack = m.lobBack ?? 0.12;
+  if (m.reactK) d.react = d.react.map((x) => x * m.reactK);
+  d.style = style;
+  return d;
+}
+
 export class BotBrain {
   constructor(ath, game, diff, random = Math.random) {
     this.ath = ath;
@@ -45,7 +65,7 @@ export class BotBrain {
     this.dodge = null;
     this.lastSpec = null;
     this.lastTargetX = 0;
-    this.serveAt = now + rand(1.0, 1.5, this.random);
+    this.serveAt = now + rand(0.5, 0.8, this.random);
   }
 
   onOpponentHit(now) {
@@ -109,7 +129,7 @@ export class BotBrain {
         return;
       }
     }
-    const plan = planContact(ath, path, now, { needBounce: g.ref.needBounce, reactUntil: now });
+    const plan = planContact(ath, path, now, { needBounce: g.ref.needBounce, reactUntil: now, noKitchenUntil: (ath.lastVolleyT ?? -9) + 0.9 });
     if (!plan) { this.letGo = true; return; }
     this.engage(plan, now);
   }
@@ -169,6 +189,9 @@ export class BotBrain {
       z: osgn * clamp(depth, 0.5, COURT.halfL - m),
     });
     const away = () => (opp.pos.x > 0 ? -1 : 1) * rand(1.4, 2.5, this.random);
+    // 0 for an easy player, 1 for a pro: better players punish balls that sit up a little
+    const skill = clamp((d.attack - 0.3) / 0.36, 0, 1);
+    const attackHeight = 0.95 - 0.27 * skill;
     let spec, tgt;
 
     if (hits === 1) {
@@ -189,12 +212,16 @@ export class BotBrain {
         : T(away() * 1.1, rand(3.5, 5.5, this.random));
     } else if (myDepth < 3.4) {
       if (oppAtNet) {
-        if (C.y > 0.8 && this.random() < d.attack) {
+        if (C.y > attackHeight && this.random() < d.attack) {
           spec = 'drive';
           tgt = T(opp.pos.x + bhX * 0.25 + gauss(this.random) * 0.25, oppDepth + rand(1.5, 3, this.random));
-        } else if (r < 0.04) {
+        } else if (r < (d.lob ?? 0.04)) {
           spec = 'lob';
           tgt = T(away(), rand(5.3, 6.1, this.random));
+        } else if (!g.doubles && C.y > 0.5 && r < 0.3 + 0.15 * skill) {
+          // singles: one player can't cover the whole kitchen, so go for the pass
+          spec = 'drive';
+          tgt = T(away() * 1.2, rand(4.2, 5.8, this.random));
         } else {
           spec = 'dink';
           tgt = T(this.random() < 0.6 ? -C.x * 0.8 + gauss(this.random) * 0.4 : bhX * rand(0.6, 2.0, this.random), rand(0.8, 1.8, this.random));
@@ -210,7 +237,7 @@ export class BotBrain {
       if (r < d.drop) {
         spec = myDepth < 5 ? 'reset' : 'drop';
         tgt = T(rand(-1.6, 1.6, this.random), rand(0.7, 1.7, this.random));
-      } else if (r < d.drop + 0.12) {
+      } else if (r < d.drop + (d.lobBack ?? 0.12)) {
         spec = 'lob';
         tgt = T(away(), rand(5.2, 6.1, this.random));
       } else {
@@ -226,7 +253,9 @@ export class BotBrain {
     }
 
     let errMode = null;
-    if (this.random() < d.err) errMode = this.random() < 0.55 ? 'net' : 'long';
+    // long rallies wear on concentration, less so for better players
+    const pressure = 1 + (g.rallyShots / 15) * (1.2 - skill);
+    if (this.random() < d.err * pressure) errMode = this.random() < 0.55 ? 'net' : 'long';
     this.lastSpec = spec;
     this.lastTargetX = tgt.x;
     return { spec, target: tgt, errMode };
@@ -281,13 +310,13 @@ export class Pilot extends BotBrain {
   }
 
   chaseTo(now) {
-    const ideal = this.game.idealContact(now);
+    const ideal = this.game.idealContact(now, this.ath.teamIndex ? `${this.ath.side}1` : this.ath.side);
     if (ideal) this.ath.moveTarget = { x: ideal.ideal.x, z: ideal.ideal.z, urgency: 1 };
   }
 
   engage(plan, now) {
     if (this.game.controls.timing === 'manual') {
-      const ideal = this.game.idealContact(now) || plan;
+      const ideal = this.game.idealContact(now, this.ath.teamIndex ? `${this.ath.side}1` : this.ath.side) || plan;
       this.chase = true;
       this.chaseAt = now;
       this.chaseT = ideal.t;
@@ -302,7 +331,7 @@ export class Pilot extends BotBrain {
   // Hybrid: you decide where to wait between shots; the pilot still runs the ball down.
   homeTarget() {
     const h = super.homeTarget();
-    const b = this.game.homeBias;
+    const b = this.game.homeBiases?.[this.ath.teamIndex ? `${this.ath.side}1` : this.ath.side] || this.game.homeBias;
     if (this.game.controls.movement !== 'hybrid' || !b) return h;
     if (b.depth !== null) h.z = b.depth * this.ath.sgn;
     if (b.x !== null) h.x = b.x;
@@ -310,7 +339,7 @@ export class Pilot extends BotBrain {
   }
 
   chooseShot() {
-    return { type: 'user', spec: 'reset', target: this.game.clampAim(this.game.aim) };
+    return { type: 'user', spec: 'reset', target: this.game.clampAim(this.game.aims[this.ath.teamIndex ? `${this.ath.side}1` : this.ath.side], this.ath.side) };
   }
 
   noteShot(spec, targetX) {

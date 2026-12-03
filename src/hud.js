@@ -1,5 +1,6 @@
 const $ = (id) => document.getElementById(id);
 const MPH = 2.237;
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" })[c]);
 
 export class Hud {
   constructor({ world = null } = {}) {
@@ -41,14 +42,18 @@ export class Hud {
     this.online = game.online;
     this.localSide = game.localSide;
     if (this.online) {
-      const nearName = this.localSide === 'near' ? 'YOU' : 'OPPONENT';
-      const farName = this.localSide === 'far' ? 'YOU' : 'OPPONENT';
-      this.e.nearName.innerHTML = game.doubles ? `${nearName}<small>+ PARTNER</small>` : nearName;
-      this.e.farName.innerHTML = game.doubles ? `${farName}<small>+ PARTNER</small>` : farName;
+      // online: the same real names on both players' screens (slots come from the server)
+      for (const side of ['near', 'far']) {
+        const name = esc(this.onlineName(side, 0));
+        this.e[`${side}Name`].innerHTML = game.doubles ? `${name}<small>/ ${esc(this.onlineName(side, 1))}</small>` : name;
+      }
+      $('sb-event').textContent = 'ONLINE';
     } else {
       const d = game.diff ? game.diff.name.toUpperCase() : '';
-      this.e.nearName.innerHTML = game.doubles ? 'YOU<small>+ PARTNER</small>' : 'YOU';
-      this.e.farName.innerHTML = game.doubles ? 'RIVALS<small>DOUBLES</small>' : `RIVALS<small>${d}</small>`;
+      const me = esc(this.plates?.near || 'YOU'), them = esc(this.plates?.far || 'OPPONENTS');
+      this.e.nearName.innerHTML = game.doubles ? `${me}<small>/ PARTNER</small>` : me;
+      this.e.farName.innerHTML = game.doubles ? 'OPPONENTS<small>DOUBLES</small>' : `${them}<small>${esc(this.plates?.farTag || d)}</small>`;
+      if (this.plates?.event) $('sb-event').textContent = this.plates.event;
     }
     this.e.feed.innerHTML = '';
     this.e.over.classList.remove('show');
@@ -62,11 +67,18 @@ export class Hud {
     this.score(game);
   }
 
+  // Online player names by side and slot (0 = the human, 1 = their AI partner).
+  onlineName(side, index) {
+    const slot = this.onlineSlots?.[`${side}${index}`];
+    if (slot?.name) return slot.name;
+    return index ? 'PARTNER' : side === this.localSide ? 'YOU' : 'OPPONENT';
+  }
+
   score(game) {
     const m = game.match;
     if (!m) return;
     this.world?.drawScoreboard(m.score, m.server, m.doubles, m.serverNumber);
-    const fmt = m.bestOf > 1 ? `GAME ${m.gameNo} · BEST OF ${m.bestOf}` : m.doubles ? 'DOUBLES · GAME TO 11 · WIN BY 2' : 'GAME TO 11 · WIN BY 2';
+    const fmt = m.bestOf > 1 ? `GAME ${m.gameNo} · BEST OF ${m.bestOf}` : `${m.doubles ? 'DOUBLES · ' : ''}GAME TO ${m.target} · WIN BY ${m.winBy}`;
     this.e.info.textContent = fmt;
     for (const side of ['near', 'far']) {
       const row = this.e[side];
@@ -108,18 +120,25 @@ export class Hud {
     if (this.attract) return;
     this.replayHint(false);
     const serverLabel = this.online
-      ? serverSide !== this.localSide ? 'OPPONENT SERVING' : serverPlayer === 0 ? 'YOUR SERVE' : 'PARTNER SERVING'
-      : humanServing ? 'YOUR SERVE' : serverSide === 'near' ? 'PARTNER SERVING' : 'RIVALS SERVING';
+      ? serverSide === this.localSide && serverPlayer === 0 ? 'YOUR SERVE' : `${esc(this.onlineName(serverSide, serverPlayer))} SERVING`
+      : humanServing ? 'YOUR SERVE' : serverSide === 'near' ? 'PARTNER TO SERVE' : `${esc((this.plates?.far || 'OPPONENTS').split(' ').pop())} TO SERVE`;
     this.e.serveScore.innerHTML = `<small>${serverLabel}${serverNumber > 1 ? ` · SERVER ${serverNumber}` : ''}</small>${callout}`;
-    this.e.serveHint.innerHTML = humanServing && !this.online
-      ? 'Point at the box, <b>hold</b> the mouse button to build power, <b>release</b> to serve. Keys: arrows + hold <b>Space</b>.'
+    const touch = typeof document !== 'undefined' && document.documentElement.classList.contains('is-touch');
+    this.e.serveHint.innerHTML = humanServing && touch
+      ? 'Swipe toward the service box to serve · curve the swipe for a spin serve'
+      : humanServing && !this.online
+      ? 'Aim at the service box · <b>Drive</b>, <b>Soft</b>, <b>Lob</b> or <b>Chop</b> (spin serve) to serve · add <b>Shift</b> to attack'
       : this.online && serverSide === this.localSide
-        ? 'Hold to build power, then release to serve.'
+        ? 'Aim at the service box · press a shot key to serve'
         : '';
     this.e.serve.classList.add('show');
   }
 
   hideServeCall() { this.e.serve.classList.remove('show'); }
+
+  clearFeedback() {
+    for (const d of this.e.feed.children) d.classList.add('out');
+  }
 
   feedback(title, quality, color = '#ffffff', speed = 0) {
     if (this.attract) return;
@@ -151,7 +170,7 @@ export class Hud {
 
   replayHint(show) {
     if (this.attract) show = false;
-    this.e.hint.innerHTML = show ? '<b>R</b> replay &nbsp;·&nbsp; <b>Enter</b> or click to skip ahead' : '';
+    this.e.hint.innerHTML = show ? '<b>V</b> replay &nbsp;·&nbsp; <b>Enter</b> or click to skip ahead' : '';
     this.e.hint.classList.toggle('show', !!show);
   }
 
@@ -184,12 +203,12 @@ export class Hud {
     if (this.attract) return;
     const m = game.match, s = game.stats;
     const youWon = m.winner === (this.online ? this.localSide : 'near');
-    $('over-title').textContent = youWon ? 'YOU WIN' : this.online ? 'OPPONENT WINS' : 'RIVALS WIN';
+    $('over-title').textContent = youWon ? 'YOU WIN' : this.online ? `${this.onlineName(m.winner, 0)} WINS` : `${(this.plates?.far || 'OPPONENTS').split(' ').pop().toUpperCase()} WINS`;
     $('over-title').style.color = youWon ? '#7dffa0' : '#ff7a6b';
-    $('over-sub').textContent = this.online ? `${game.doubles ? 'Online partner match' : 'Online singles'} · one game to 11`
-      : `${game.doubles ? 'Doubles' : game.diff.name + ' opponent'} · ${m.bestOf > 1 ? `best of ${m.bestOf}` : 'one game to 11'}`;
+    $('over-sub').textContent = this.online ? `Online ${game.doubles ? 'doubles · AI partners' : 'singles'} · ${m.bestOf > 1 ? `best of ${m.bestOf} · games to ${m.target}` : `game to ${m.target} · win by ${m.winBy}`}`
+      : `${this.plates?.event ? this.plates.event + ' · ' : ''}${game.doubles ? 'Doubles' : game.diff.name + ' opponent'} · ${m.bestOf > 1 ? `best of ${m.bestOf}` : 'one game to 11'}`;
     $('over-games').innerHTML = m.history
-      .map((g, i) => `<span class="${g.near > g.far ? 'w' : 'l'}">G${i + 1} <b>${g.near}–${g.far}</b></span>`)
+      .map((g, i) => `<span class="${(g.near > g.far) === (!this.online || this.localSide === 'near') ? 'w' : 'l'}">G${i + 1} <b>${g.near}–${g.far}</b></span>`)
       .join('');
     const rows = [
       ['Rallies won', s.near.rallies, s.far.rallies],
@@ -201,7 +220,7 @@ export class Hud {
       ['Fastest shot', `${Math.round(s.near.fastest * MPH)} mph`, `${Math.round(s.far.fastest * MPH)} mph`],
     ];
     $('over-stats').innerHTML =
-      `<tr><th></th><th class="you">${this.online && this.localSide === 'far' ? 'OPPONENT' : 'YOU'}</th><th class="rivals">${this.online && this.localSide === 'far' ? 'YOU' : this.online ? 'OPPONENT' : 'RIVALS'}</th></tr>` +
+      `<tr><th></th><th class="you">${this.online ? esc(this.onlineName('near', 0)) : esc((this.plates?.near || 'YOU').toUpperCase())}</th><th class="rivals">${this.online ? esc(this.onlineName('far', 0)) : esc((this.plates?.far || 'OPPONENTS').toUpperCase())}</th></tr>` +
       rows.map(([k, a, b]) => `<tr><td>${k}</td><td>${a}</td><td>${b}</td></tr>`).join('') +
       `<tr class="span"><td>Longest rally</td><td colspan="2">${s.longest} shots</td></tr>`;
     this.e.over.classList.add('show');
@@ -221,7 +240,8 @@ export class Hud {
   power(view) {
     const el = this.e.power || (this.e.power = $('power'));
     if (!el) return;
-    const show = !!view;
+    // one press per shot: just name the shot you've chosen, no power bar
+    const show = !!view && view.active;
     if (show !== this._powerShown) { el.classList.toggle('show', show); this._powerShown = show; }
     if (!view) return;
     const pct = Math.round(view.power * 100);
@@ -230,7 +250,7 @@ export class Hud {
       el.style.setProperty('--p', `${pct}%`);
       el.style.setProperty('--pc', view.power < 0.35 ? '#7dffa0' : view.power < 0.7 ? '#ffe14d' : '#ff7a4a');
     }
-    const label = view.cue === 'now' ? 'RELEASE!' : view.label ? view.label.toUpperCase() : 'DRIVE · SLICE · LOB';
+    const label = view.cue === 'now' ? 'NOW' : view.label ? view.label.toUpperCase() : 'DRIVE · SOFT · LOB · CHOP';
     if (view.cue !== this._cue) { this._cue = view.cue; el.classList.toggle('cue', view.cue === 'now'); }
     if (label !== this._plabel) { this._plabel = label; el.querySelector('.pw-label').textContent = label; }
     el.classList.toggle('idle', !view.active);

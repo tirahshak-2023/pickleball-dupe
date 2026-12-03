@@ -673,6 +673,18 @@ export class Athlete {
     this.placeAt(0, this.sgn * 7.2);
   }
 
+  // New clothes, hair or paddle: rebuild the meshes (the pose is re-applied every frame).
+  setKit(kit) {
+    const disposeMat = (m) => { if (!m) return; for (const x of Array.isArray(m) ? m : [m]) { x.map?.dispose(); x.dispose(); } };
+    this.group.traverse((o) => { if (o.isMesh) disposeMat(o.material); });
+    this.group.clear();
+    this.kit = kit;
+    this.parts = {};
+    this.partList = [];
+    this.tail = null;
+    this.build(); // visuals only: position, velocity and stride state are untouched (online play hashes them)
+  }
+
   defaultYaw() { return this.side === 'near' ? Math.PI : 0; }
 
   updateBasis() {
@@ -776,7 +788,7 @@ export class Athlete {
       mk(G.capButton, M.hat, head, [0, 0.136, -0.004], false);
       const brim = mk(G.brim, M.hat, head, [0, 0.053, faceZ(0, 0.05) * 1.09 - 0.032]);
       brim.rotation.x = 0.16;
-    } else {
+    } else if (k.headwear !== 'none') {
       mk(G.visorBand, M.hat, head, [0, 0.046, -0.002]);
       const brim = mk(G.brim, M.hat, head, [0, 0.05, 0.045]);
       brim.rotation.x = 0.1;
@@ -1048,18 +1060,18 @@ export class Athlete {
       const ex = sw.ideal.x - this.pos.x, ez = sw.ideal.z - this.pos.z;
       const d = Math.hypot(ex, ez);
       if (d > 0.02) {
-        const s = Math.min(this.maxSpeed, Math.sqrt(2 * this.accel * 1.2 * d));
+        const s = Math.min(this.maxSpeed * (this.fatigueMul ?? 1), Math.sqrt(2 * this.accel * 1.2 * d));
         dx = (ex / d) * s; dz = (ez / d) * s;
       }
     } else if (this.input) {
-      dx = this.input.x * this.maxSpeed;
-      dz = this.input.z * this.maxSpeed;
+      dx = this.input.x * this.maxSpeed * (this.fatigueMul ?? 1);
+      dz = this.input.z * this.maxSpeed * (this.fatigueMul ?? 1);
     } else if (this.moveTarget) {
       const mt = this.moveTarget;
       const ex = mt.x - this.pos.x, ez = mt.z - this.pos.z;
       const d = Math.hypot(ex, ez);
       if (d > 0.04) {
-        const cap = mt.speed ?? this.maxSpeed * (mt.urgency ?? 0.85);
+        const cap = mt.speed ?? this.maxSpeed * (this.fatigueMul ?? 1) * (mt.urgency ?? 0.85);
         const s = Math.min(cap, Math.sqrt(2 * (mt.accel ?? this.accel) * d));
         dx = (ex / d) * s; dz = (ez / d) * s;
       }

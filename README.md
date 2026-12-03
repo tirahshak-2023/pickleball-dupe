@@ -1,7 +1,24 @@
-# Pickleball 3D
+# Center Court: Pickleball World Tour
 
-A browser-based 3D pickleball game. Play solo singles or doubles with a court
-partner against rivals, or find an anonymous, unranked online singles opponent.
+A browser-based 3D pickleball game. Create your player, fight through a
+seven-event world tour against sixteen named rivals, win gear, unlock six
+arenas, take on a daily challenge, or play a real opponent online.
+
+- **Career:** seven events from a neighbourhood park league to the World Tour
+  Finals. Each is a three-round knockout; winning unlocks the next event and
+  its arena.
+- **Rewards:** XP and levels, coins, a skill rating, 16 achievements and gear
+  drops. Gear (paddles, shoes, kits) gives small edges offline and is switched
+  off online.
+- **Arenas:** Oak Hollow Park, Riverside Racquet Club (indoor), Harbor Courts
+  (sunset), Palm Cove (beach), Metro Night Courts (rooftop, floodlights) and
+  Center Court Stadium.
+- **Saving:** progress saves on the device automatically. Settings can copy a
+  backup code and restore it in another browser.
+- **Graphics:** Auto / Low / Medium / High presets.
+
+Double-click `index.html` to play offline, or run the server below for online
+play.
 
 ## Run locally
 
@@ -12,14 +29,25 @@ npm install
 npm start
 ```
 
-Open `http://localhost:8080` in two browser windows and choose **Online
-singles** or **Online partner match** in both to test matchmaking. Solo singles
-and doubles are also available from match setup. Online play pairs the first
-two players who chose the same format. Partner matches add a deterministic
-court partner to each side. Both formats provide a 30-second practice warm-up,
-then play one game to 11, win by 2. Either player can request a mutual rematch.
-Online play returns directly to the next serve after a point; it does not pause
-for a replay or the offline between-point walk.
+Open `http://localhost:8080` in two browser windows to test online play:
+
+- **Singles** and **Doubles: AI Partner** use matchmaking. Players are paired
+  only with someone who chose the same format and length.
+- **Play a Friend** uses a private room. One player creates a room and shares
+  the 5-letter code; friends join with it. Formats:
+  - **Singles**
+  - **Friend Match:** you vs a friend, each with an AI partner.
+  - **Team Up:** you and a friend as partners vs an AI pair.
+  - **Full Court:** four players. The first friend to join is your partner.
+- **Every online match** is one game to 5 or best of 3, win by 2, with a
+  30-second warm-up that ends early once everyone presses Enter.
+- **Everyone plays the same controls:** your player runs the ball down
+  (WASD or a tap sets where you wait), and you pick the shot and time it with
+  the press. Phones and keyboards play on equal terms, and gear and fuel are
+  off.
+- **Your own player responds instantly.** Your game runs slightly ahead of
+  the server and corrects itself when the other players' inputs arrive
+  (prediction with rollback).
 
 To let another person join, run the server on a host both players can reach
 and share that host's address. The game has no accounts, ranked matchmaking,
@@ -45,6 +73,13 @@ after a quiet period may take about a minute to wake. Matches are kept in server
 memory and end if the service restarts or is redeployed. This free setup is for
 playtesting, not guaranteed always-on hosting.
 
+## Build
+
+`npm run build` bundles `src/` and three.js into `dist/game.js` with
+`scripts/bundle.mjs`, a small bundler with no dependencies (the page must work
+from `file://`, which blocks ES-module imports). `npm run watch` rebuilds on
+change.
+
 ## Tests
 
 ```sh
@@ -54,4 +89,5 @@ npm test
 This runs the singles and doubles simulations, doubles scoring rules,
 deterministic online-state and backhand checks, and two-client tests of
 matchmaking, online partner simulation, reconnect history, input validation,
-and synchronization-error handling.
+and synchronization-error handling, plus career, rewards, gear, daily challenge
+and save-system checks (`test/progress.mjs`).

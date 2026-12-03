@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { Game } from '../src/game.js';
 import { ONLINE_SIMULATION_VERSION } from '../src/constants.js';
-import { onlineState, onlineStateHash } from '../src/online-state.js';
+import { onlineState, onlineStateHash, startOnlineMatch } from '../src/online-state.js';
 import { createGameServer } from '../server/index.js';
 
 if (typeof WebSocket !== 'function') throw new Error('The online server test requires a Node runtime with WebSocket support.');
@@ -52,9 +52,7 @@ function simulate(client, side, seed, practice, errors) {
   const game = new Game({ autoplay: true });
   game.newMatch({ difficulty: 'pro', seed: seed ^ (side === 'near' ? 0x1234 : 0x5678) });
   for (let tick = 0; tick < (side === 'near' ? 360 : 600); tick++) game.update(1 / 60);
-  game.autoplay = false;
-  game.controls = { movement: 'manual', timing: 'manual', safe: false };
-  game.newMatch({ bestOf: 1, seed, online: true, localSide: side, practice });
+  startOnlineMatch(game, { seed, localSide: side, practice });
   client.game = game;
   client.autoServe = true;
   client.socket.addEventListener('message', (event) => {
@@ -124,8 +122,8 @@ try {
   const outdatedVersion = await outdated.waitFor((message) => message.type === 'error');
   assert.equal(staleVersion.code, 'simulation-version-mismatch');
   assert.equal(outdatedVersion.code, 'simulation-version-mismatch');
-  assert.match(staleVersion.message, /refresh this page/i);
-  assert.match(outdatedVersion.message, /refresh this page/i);
+  assert.match(staleVersion.message, /refresh/i);
+  assert.match(outdatedVersion.message, /refresh/i);
   first.send({ type: 'join', simulationVersion: ONLINE_SIMULATION_VERSION });
   second.send({ type: 'join', simulationVersion: ONLINE_SIMULATION_VERSION });
   const [firstMatch, secondMatch] = await Promise.all([

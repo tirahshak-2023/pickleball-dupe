@@ -1,20 +1,41 @@
 import { randomBytes, randomInt } from 'node:crypto';
 import { createReadStream, existsSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { createGzip } from 'node:zlib';
 import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Game } from '../src/game.js';
+import { KITS } from '../src/athlete.js';
 import { ONLINE_SIMULATION_VERSION } from '../src/constants.js';
-import { onlineState, onlineStateHash } from '../src/online-state.js';
+import {
+  onlineState, onlineStateHash, startOnlineMatch, initialOnlineStates, sanitizeName, sanitizeKit,
+  ONLINE_FORMATS, ONLINE_LENGTHS, ONLINE_TARGET, SLOT_IDS, onlineAction, PRIVATE_ONLY, HUMAN_SLOTS, slotKey, sideOfKey,
+} from '../src/online-state.js';
 import { OPEN, WebSocketHub } from './websocket.js';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const TICK_RATE = 60;
 const TICK_MS = 1000 / TICK_RATE;
-const WARMUP_TICKS = 30 * TICK_RATE;
+const WARMUP_SECONDS = 30;
+const WARMUP_TICKS = WARMUP_SECONDS * TICK_RATE;
 const DISCONNECT_GRACE_MS = 10_000;
 const HISTORY_LIMIT = TICK_RATE * 10;
 const HASH_INTERVAL = TICK_RATE * 2;
+const MAX_STAMP_AHEAD = 30; // an input may be stamped at most this many ticks ahead of the server
+const INPUT_QUEUE_LIMIT = 160;
+const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no 0/O, 1/I/L
+const CODE_LENGTH = 5;
+const CODE_IDLE_MS = 10 * 60_000;
+const SIDES = ['near', 'far'];
+const AI_NAMES = ['MILO', 'JUNO', 'REMY', 'SKYE', 'NOVA', 'ODIN', 'PIPER', 'RIO', 'SASHA', 'TEO', 'VERA', 'ZANE', 'KAI', 'LUCA'];
+const AI_LOOKS = [
+  { skin: '#e2b08a', hair: '#2b1d14', headwear: 'cap', ponytail: false },
+  { skin: '#a86d4a', hair: '#0f0c0a', headwear: 'visor', ponytail: true },
+  { skin: '#f3cfb3', hair: '#c8a060', headwear: 'visor', ponytail: true },
+  { skin: '#7f4d31', hair: '#0f0c0a', headwear: 'none', ponytail: false },
+  { skin: '#c98e66', hair: '#5a3a22', headwear: 'cap', ponytail: false },
+  { skin: '#5b3522', hair: '#2b1d14', headwear: 'visor', ponytail: false },
+];
 const MIME = {
   '.css': 'text/css',
   '.html': 'text/html',
@@ -27,6 +48,7 @@ const MIME = {
 const send = (ws, message) => {
   if (ws?.readyState === OPEN) ws.send(JSON.stringify(message));
 };
+const otherSide = (side) => (side === 'near' ? 'far' : 'near');
 
 function boundedUnit(value) {
   return Number.isFinite(value) && Math.abs(value) <= 1 ? value : null;
@@ -41,6 +63,11 @@ function normalizedState(game, side, input) {
   return { move: { x, z }, aim };
 }
 
+// Old controls: press (hold) + release with drive/slice/lob/flat. New
+// controls: a single press with drive/soft/lob/chop, an attack flag and the
+// aim locked at the press. Both are accepted.
+const SHOT_STYLES = ['drive', 'slice', 'lob', 'flat', 'soft', 'chop'];
+
 function withinRate(player, field, limit) {
   const now = Date.now();
   const recent = player[field] || (player[field] = []);
@@ -50,68 +77,123 @@ function withinRate(player, field, limit) {
   return true;
 }
 
-function createRoom(first, second, rooms, tokens, hashEveryTick, includeState, format = 'singles') {
-  const seed = randomInt(1, 0x7fffffff);
-  const stackSides = { near: first.stackSide, far: second.stackSide };
-  const game = new Game({ autoplay: false });
-  game.controls = { movement: 'manual', timing: 'manual', safe: false };
-  game.newMatch({
-    bestOf: 1, seed, online: true, practice: true, doubles: format === 'partner',
-    stackSides, stackingEnabled: format === 'partner',
-  });
+// ------------------------------------------------------------------ slots
+// A room is four slots: near0, near1, far0, far1. Each is a human (a
+// connected player) or an AI, or empty (singles uses only near0 / far0).
+// Any slot can be a person (members: slot id -> player); the rest of a
+// doubles court is filled with named AI players in the team's colours.
+const NUMBERS = { near0: '7', near1: '8', far0: '3', far1: '4' };
+function buildSlots(members, format) {
+  const slots = { near0: null, near1: null, far0: null, far1: null };
+  const taken = new Set();
+  for (const id of SLOT_IDS) {
+    const player = members[id];
+    if (!player) continue;
+    let name = player.name || 'PLAYER';
+    for (let n = 2; taken.has(name); n++) name = `${(player.name || 'PLAYER').slice(0, 10)} ${n}`;
+    taken.add(name);
+    const kit = sanitizeKit(player.kit, name, KITS[sideOfKey(id)]);
+    kit.number = NUMBERS[id]; // partners never share a number
+    slots[id] = { kind: 'human', name, kit, player };
+  }
+  // the same shirt on both teams is hard to read: the far team changes colour
+  const nearShirt = (slots.near0 || slots.near1)?.kit.shirt;
+  for (const id of ['far0', 'far1']) {
+    if (slots[id] && slots[id].kit.shirt === nearShirt) {
+      slots[id].kit.shirt = nearShirt === KITS.far.shirt ? '#1e66f5' : KITS.far.shirt;
+      slots[id].kit.accent = '#ffffff';
+    }
+  }
+  if (format !== 'singles') {
+    const pool = AI_NAMES.filter((name) => !taken.has(name));
+    for (const id of SLOT_IDS) {
+      if (slots[id]) continue;
+      const side = sideOfKey(id);
+      const name = pool.splice(randomInt(pool.length), 1)[0];
+      const look = AI_LOOKS[randomInt(AI_LOOKS.length)];
+      const mate = slots[`${side}${id.endsWith('0') ? 1 : 0}`]?.kit || { ...KITS[side] };
+      slots[id] = {
+        kind: 'ai', name,
+        kit: { ...mate, ...look, name, number: NUMBERS[id], glasses: false, hat: look.headwear === 'visor' ? '#ffffff' : mate.shorts },
+      };
+    }
+  }
+  return slots;
+}
 
-  const players = { near: first, far: second };
+function publicSlots(slots) {
+  return Object.fromEntries(SLOT_IDS.map((id) => [id, slots[id] && { kind: slots[id].kind, name: slots[id].name, kit: slots[id].kit }]));
+}
+
+// members: slot id -> player (every person in the room). Players are then
+// keyed by their Game control key: near / far, and near1 / far1 for partners.
+function createRoom(members, { rooms, tokens, hashEveryTick, includeState, trackInputs, format, bestOf, code = null }) {
+  const seed = randomInt(1, 0x7fffffff);
+  const stackSides = { near: (members.near0 || members.near1)?.stackSide || 'right', far: (members.far0 || members.far1)?.stackSide || 'right' };
+  const players = Object.fromEntries(Object.entries(members).map(([id, player]) => [slotKey(id), player]));
+  const slots = buildSlots(members, format);
+  const game = new Game({ autoplay: false });
+  startOnlineMatch(game, { seed, practice: true, format, bestOf, stackSides, slots });
+
   const room = {
     id: randomBytes(9).toString('base64url'),
+    code,
     game,
     format,
+    bestOf,
     stackSides,
+    slots,
     players,
     tick: 0,
     phase: 'warmup',
     phaseTicks: 0,
+    phaseStartTick: 0,
     history: [],
     expectedHashes: new Map(),
-    states: {
-      near: initialState(game, 'near'),
-      far: initialState(game, 'far'),
-    },
+    states: initialOnlineStates(game),
     previousScore: JSON.stringify(game.match.score),
     timer: null,
     rematchVotes: {},
+    ready: {},
     matchOver: false,
-    phaseStartTick: 0,
     includeState,
+    hashEveryTick,
+    inputLog: trackInputs ? [] : null,
   };
-  for (const [side, player] of Object.entries(players)) {
-    player.side = side;
-    player.room = room;
-    player.actions = [];
-    player.stateMessages = [];
-    player.actionTimes = [];
-    player.stateTimes = [];
-    player.disconnectedAt = null;
+  for (const [key, player] of Object.entries(players)) {
+    const side = sideOfKey(key);
+    Object.assign(player, {
+      side, key, slot: key.endsWith('1') ? key : `${key}0`, room, inputs: [], lastSeq: 0, ackSeq: 0, lastStamp: 0,
+      onTime: 0, late: 0, actionTimes: [], stateTimes: [], disconnectedAt: null,
+    });
     player.ws.player = player;
     send(player.ws, {
       type: 'matched',
       roomId: room.id,
       token: player.token,
-      side: player.side,
+      side,
+      key,
+      slot: player.slot,
       format,
+      bestOf,
+      target: ONLINE_TARGET,
+      private: !!code,
       stackSides,
+      slots: publicSlots(slots),
       simulationVersion: ONLINE_SIMULATION_VERSION,
       seed,
       phase: room.phase,
-      warmupSeconds: 30,
+      warmupSeconds: WARMUP_SECONDS,
       tick: room.tick,
     });
   }
-
-  room.timer = setInterval(() => tickRoom(room, rooms, tokens, hashEveryTick), TICK_MS);
+  room.timer = setInterval(() => tickRoom(room, rooms, tokens), TICK_MS);
   return room;
 }
 
-function tickRoom(room, rooms, tokens, hashEveryTick) {
+// Inputs are stamped with the tick the client applied them at. They wait
+// here until that tick; anything stamped in the past is applied now (late).
+function tickRoom(room, rooms, tokens) {
   const now = Date.now();
   for (const player of Object.values(room.players)) {
     if (player.disconnectedAt && now - player.disconnectedAt > DISCONNECT_GRACE_MS) {
@@ -121,74 +203,49 @@ function tickRoom(room, rooms, tokens, hashEveryTick) {
   }
   if (room.phase === 'ended') return;
 
+  const T = room.tick + 1;
   const actions = [];
-  for (const side of ['near', 'far']) {
-    const player = room.players[side];
-    for (const state of player.stateMessages.splice(0)) room.states[side] = state;
-    actions.push(...player.actions.splice(0));
+  for (const [key, player] of Object.entries(room.players)) {
+    const queue = player.inputs;
+    while (queue.length && queue[0].stamp <= T) {
+      const input = queue.shift();
+      if (input.stamp < T) player.late++; else player.onTime++;
+      if (input.kind === 'state') room.states[key] = input.state;
+      else actions.push(onlineAction(input, key, input.stamp));
+      if (input.seq) player.ackSeq = input.seq;
+      room.inputLog?.push({ side: key, seq: input.seq, kind: input.kind, stamp: input.stamp, applied: T, arrived: input.arrived });
+    }
   }
-  room.game.moveInputs = {
-    near: { ...room.states.near.move },
-    far: { ...room.states.far.move },
+  const frame = {
+    type: 'tick',
+    tick: T,
+    phase: room.phase,
+    states: room.states,
+    actions,
+    acks: acksOf(room),
   };
-  room.game.aims = {
-    near: { ...room.states.near.aim },
-    far: { ...room.states.far.aim },
-  };
-  for (const action of actions) {
-    if (action.type === 'press') room.game.pressShot(action.style, action.side, true);
-    else room.game.releaseShot(action.side, true);
-  }
-  room.game.update(1 / TICK_RATE);
-  room.tick++;
+  room.game.applyOnlineTick(frame);
+  room.tick = T;
   room.phaseTicks++;
 
   const score = JSON.stringify(room.game.match.score);
   const pointBoundary = score !== room.previousScore;
   room.previousScore = score;
-  const shouldHash = hashEveryTick || room.tick % HASH_INTERVAL === 0 || pointBoundary;
-  const frame = {
-    type: 'tick',
-    tick: room.tick,
-    phase: room.phase,
-    states: room.states,
-    actions,
-    ...(shouldHash ? { hash: onlineStateHash(room.game) } : {}),
-    ...(room.includeState ? { debugState: onlineState(room.game) } : {}),
-  };
+  if (room.hashEveryTick || room.tick % HASH_INTERVAL === 0 || pointBoundary) frame.hash = onlineStateHash(room.game);
+  if (room.includeState) frame.debugState = onlineState(room.game);
   const encoded = JSON.stringify(frame);
   room.history.push(encoded);
   if (room.history.length > HISTORY_LIMIT) room.history.shift();
-  for (const player of Object.values(room.players)) send(player.ws, frame);
-  if (shouldHash) {
+  for (const player of Object.values(room.players)) if (player.ws?.readyState === OPEN) player.ws.send(encoded);
+  if (frame.hash) {
     room.expectedHashes.set(room.tick, frame.hash);
     for (const tick of room.expectedHashes.keys()) {
       if (tick < room.tick - HISTORY_LIMIT) room.expectedHashes.delete(tick);
     }
   }
 
-  if (room.phase === 'warmup' && room.phaseTicks >= WARMUP_TICKS) {
-    const seed = randomInt(1, 0x7fffffff);
-    room.game.newMatch({
-      bestOf: 1, seed, online: true, practice: false, doubles: room.format === 'partner',
-      stackSides: room.stackSides, stackingEnabled: room.format === 'partner',
-    });
-    room.states.near = initialState(room.game, 'near');
-    room.states.far = initialState(room.game, 'far');
-    room.phase = 'match';
-    room.phaseTicks = 0;
-    room.phaseStartTick = room.tick;
-    room.matchOver = false;
-    room.previousScore = JSON.stringify(room.game.match.score);
-    room.history = [];
-    for (const player of Object.values(room.players)) send(player.ws, {
-      type: 'match-start',
-      seed,
-      tick: room.tick,
-      format: room.format,
-      stackSides: room.stackSides,
-      simulationVersion: ONLINE_SIMULATION_VERSION,
-    });
+  if (room.phase === 'warmup' && (room.phaseTicks >= WARMUP_TICKS || Object.keys(room.players).every((key) => room.ready[key]))) {
+    beginMatch(room, 'match-start');
   } else if (room.phase === 'match' && room.game.state === 'over') {
     room.phase = 'ended';
     room.matchOver = true;
@@ -196,17 +253,49 @@ function tickRoom(room, rooms, tokens, hashEveryTick) {
       type: 'match-ended',
       winner: room.game.match.winner,
       score: room.game.match.score,
+      games: room.game.match.history,
       tick: room.tick,
     });
   }
 }
 
-function initialState(game, side) {
-  return {
-    move: { x: 0, z: 0 },
-    aim: game.clampAim(game.aims[side], side),
-  };
+function beginMatch(room, type) {
+  const seed = randomInt(1, 0x7fffffff);
+  startOnlineMatch(room.game, {
+    seed, practice: false, format: room.format, bestOf: room.bestOf, stackSides: room.stackSides, slots: room.slots,
+  });
+  room.states = initialOnlineStates(room.game);
+  room.phase = 'match';
+  room.phaseTicks = 0;
+  room.phaseStartTick = room.tick;
+  room.matchOver = false;
+  room.rematchVotes = {};
+  room.ready = {};
+  room.history = [];
+  room.previousScore = JSON.stringify(room.game.match.score);
+  // inputs made for the old phase are dropped (and acknowledged so clients stop predicting them)
+  for (const player of Object.values(room.players)) {
+    while (player.inputs.length && player.inputs[0].stamp <= room.tick) {
+      const input = player.inputs.shift();
+      if (input.seq) player.ackSeq = input.seq;
+    }
+  }
+  for (const player of Object.values(room.players)) send(player.ws, {
+    type,
+    seed,
+    tick: room.tick,
+    format: room.format,
+    bestOf: room.bestOf,
+    target: ONLINE_TARGET,
+    stackSides: room.stackSides,
+    slots: publicSlots(room.slots),
+    acks: acksOf(room),
+    simulationVersion: ONLINE_SIMULATION_VERSION,
+  });
 }
+
+const acksOf = (room) => Object.fromEntries(Object.entries(room.players).map(([key, player]) => [key, player.ackSeq]));
+const others = (room, player) => Object.values(room.players).filter((member) => member !== player);
 
 function finishRoom(room, rooms, reason, tokens) {
   if (room.timer) clearInterval(room.timer);
@@ -220,19 +309,14 @@ function finishRoom(room, rooms, reason, tokens) {
   rooms.delete(room.id);
 }
 
-function setRoomEnded(room, rooms, reason, tokens) {
-  finishRoom(room, rooms, reason, tokens);
-}
-
 function onHash(player, message, rooms, tokens) {
   const room = player.room;
   if (room.phase === 'ended' && !room.matchOver) return;
   const expected = room.expectedHashes.get(message.tick);
   if (!expected || typeof message.hash !== 'string') return;
   if (expected !== message.hash) {
-    console.error(`Online simulation mismatch in room ${room.id} at tick ${message.tick}: expected ${expected}, received ${message.hash} from ${player.side}.`);
-    setRoomEnded(room, rooms, 'sync-error', tokens);
-    return;
+    console.error(`Online simulation mismatch in room ${room.id} at tick ${message.tick}: expected ${expected}, received ${message.hash} from ${player.key}.`);
+    finishRoom(room, rooms, 'sync-error', tokens);
   }
 }
 
@@ -240,50 +324,33 @@ function rematch(player, accepted, rooms, tokens) {
   const room = player.room;
   if (room.phase !== 'ended' || !room.matchOver) return;
   if (!accepted) {
-    setRoomEnded(room, rooms, 'rematch-declined', tokens);
+    finishRoom(room, rooms, 'rematch-declined', tokens);
     return;
   }
-  room.rematchVotes[player.side] = true;
-  if (!room.rematchVotes.near || !room.rematchVotes.far) {
-    send(room.players[otherSide(player.side)].ws, { type: 'rematch-waiting' });
+  room.rematchVotes[player.key] = true;
+  if (!Object.keys(room.players).every((key) => room.rematchVotes[key])) {
+    for (const member of others(room, player)) if (!room.rematchVotes[member.key]) send(member.ws, { type: 'rematch-waiting' });
     return;
   }
-  const seed = randomInt(1, 0x7fffffff);
-  room.game.controls = { movement: 'manual', timing: 'manual', safe: false };
-  room.game.newMatch({
-    bestOf: 1, seed, online: true, practice: false, doubles: room.format === 'partner',
-    stackSides: room.stackSides, stackingEnabled: room.format === 'partner',
-  });
-  room.phase = 'match';
-  room.phaseTicks = 0;
-  room.phaseStartTick = room.tick;
-  room.matchOver = false;
-  room.rematchVotes = {};
-  room.states = {
-    near: initialState(room.game, 'near'),
-    far: initialState(room.game, 'far'),
-  };
-  room.history = [];
-  room.previousScore = JSON.stringify(room.game.match.score);
-  for (const member of Object.values(room.players)) send(member.ws, {
-    type: 'rematch-start',
-    seed,
-    tick: room.tick,
-    format: room.format,
-    stackSides: room.stackSides,
-    simulationVersion: ONLINE_SIMULATION_VERSION,
-  });
+  for (const member of Object.values(room.players)) member.inputs.length = 0;
+  beginMatch(room, 'rematch-start');
 }
 
-function otherSide(side) {
-  return side === 'near' ? 'far' : 'near';
+function inviteCode(invites) {
+  for (;;) {
+    let code = '';
+    for (let i = 0; i < CODE_LENGTH; i++) code += CODE_ALPHABET[randomInt(CODE_ALPHABET.length)];
+    if (!invites.has(code)) return code;
+  }
 }
 
-export function createGameServer({ serveStatic = true, hashEveryTick = false, includeState = false } = {}) {
+export function createGameServer({ serveStatic = true, hashEveryTick = false, includeState = false, trackInputs = false, codeIdleMs = CODE_IDLE_MS } = {}) {
   const queue = [];
   const rooms = new Map();
   const tokens = new Map();
+  const invites = new Map(); // code -> { host, format, bestOf, timer }
   const clients = new WeakMap();
+  const roomOptions = { rooms, tokens, hashEveryTick, includeState, trackInputs };
   let queueTimer;
   let heartbeat;
 
@@ -299,7 +366,14 @@ export function createGameServer({ serveStatic = true, hashEveryTick = false, in
       response.writeHead(404).end('Not found');
       return;
     }
-    response.writeHead(200, { 'content-type': MIME[extname(file)] || 'application/octet-stream' });
+    const type = MIME[extname(file)] || 'application/octet-stream';
+    // text assets compress ~4x, which matters most for the game bundle
+    if (/\bgzip\b/.test(request.headers['accept-encoding'] || '') && /^(text|application\/(javascript|json))/.test(type)) {
+      response.writeHead(200, { 'content-type': type, 'content-encoding': 'gzip', vary: 'Accept-Encoding' });
+      createReadStream(file).pipe(createGzip({ level: 6 })).pipe(response);
+      return;
+    }
+    response.writeHead(200, { 'content-type': type });
     createReadStream(file).pipe(response);
   });
   const wss = new WebSocketHub({ maxPayload: 2048 });
@@ -312,14 +386,14 @@ export function createGameServer({ serveStatic = true, hashEveryTick = false, in
     wss.handleUpgrade(request, socket, head, (ws) => wss.emit('connection', ws, request));
   });
 
+  function reject(ws, message, reason, code) {
+    send(ws, { type: 'error', ...(code ? { code } : {}), message });
+    ws.close(1008, reason);
+  }
+
   function requireSimulationVersion(ws, message) {
     if (message.simulationVersion === ONLINE_SIMULATION_VERSION) return true;
-    send(ws, {
-      type: 'error',
-      code: 'simulation-version-mismatch',
-      message: 'Game updated. Refresh this page before joining online.',
-    });
-    ws.close(1008, 'Simulation version mismatch');
+    reject(ws, 'Update available. Refresh to play online.', 'Simulation version mismatch', 'simulation-version-mismatch');
     return false;
   }
 
@@ -331,37 +405,122 @@ export function createGameServer({ serveStatic = true, hashEveryTick = false, in
     }));
   }
 
-  function join(ws, format, preferredSide) {
+  // Validates the common fields of join / host; null (after replying) if invalid.
+  function newPlayer(ws, data) {
+    const format = data.format ?? 'singles';
+    const bestOf = data.bestOf ?? 1;
+    if (!ONLINE_FORMATS.includes(format)) { reject(ws, 'Choose a supported online match format.', 'Unsupported match format'); return null; }
+    if (!ONLINE_LENGTHS.includes(bestOf)) { reject(ws, 'Choose one game or best of 3.', 'Unsupported match length'); return null; }
+    if (data.stackSide !== undefined && !['left', 'right'].includes(data.stackSide)) { reject(ws, 'Choose a supported doubles side.', 'Unsupported doubles side'); return null; }
+    const player = {
+      ws, token: randomBytes(24).toString('base64url'), queuedAt: Date.now(), format, bestOf,
+      stackSide: data.stackSide === 'left' ? 'left' : 'right',
+      name: sanitizeName(data.name) || 'PLAYER',
+      kit: data.kit && typeof data.kit === 'object' ? data.kit : null,
+    };
+    clients.set(ws, player);
+    tokens.set(player.token, player);
+    return player;
+  }
+
+  function join(ws, data) {
     if (queue.length >= 100) {
       send(ws, { type: 'error', message: 'Match queue is full. Try again shortly.' });
       ws.close(1013, 'Queue full');
       return;
     }
-    const player = {
-      ws, token: randomBytes(24).toString('base64url'), queuedAt: Date.now(), format,
-      stackSide: preferredSide === 'left' ? 'left' : 'right',
-    };
-    clients.set(ws, player);
+    if (PRIVATE_ONLY.includes(data.format)) { reject(ws, 'Team Up and Full Court are played in a private room. Create one and share the code.', 'Private format'); return; }
+    const player = newPlayer(ws, data);
+    if (!player) return;
     queue.push(player);
-    tokens.set(player.token, player);
     updateQueue();
-    const firstIndex = queue.findIndex((queued) => queued.format === format);
-    const secondIndex = queue.findIndex((queued, index) => index > firstIndex && queued.format === format);
+    // only players who chose the same format and match length meet
+    const same = (queued) => queued.format === player.format && queued.bestOf === player.bestOf;
+    const firstIndex = queue.findIndex(same);
+    const secondIndex = queue.findIndex((queued, index) => index > firstIndex && same(queued));
     if (firstIndex >= 0 && secondIndex >= 0) {
       const second = queue.splice(secondIndex, 1)[0];
       const first = queue.splice(firstIndex, 1)[0];
-      const room = createRoom(first, second, rooms, tokens, hashEveryTick, includeState, format);
+      const room = createRoom({ near0: first, far0: second }, { ...roomOptions, format: player.format, bestOf: player.bestOf });
       rooms.set(room.id, room);
       updateQueue();
     }
+  }
+
+  function dropInvite(code) {
+    const invite = invites.get(code);
+    if (!invite) return;
+    clearTimeout(invite.timer);
+    invites.delete(code);
+  }
+
+  // the host leaving closes the room; anyone else just frees their place
+  function leaveInvite(player) {
+    const invite = invites.get(player.invite);
+    if (!invite) return;
+    if (invite.host === player) { for (const m of invite.members) if (m !== player) reject(m.ws, 'The host closed the room.', 'Host left', 'room-closed'); dropInvite(player.invite); return; }
+    invite.members = invite.members.filter((m) => m !== player);
+    for (const m of invite.members) send(m.ws, { type: 'hosted', code: player.invite, format: invite.format, bestOf: invite.bestOf, need: invite.need, joined: invite.members.length, names: invite.members.map((x) => x.name) });
+  }
+
+  function host(ws, data) {
+    if (invites.size >= 500) {
+      send(ws, { type: 'error', message: 'Too many private rooms are open. Try again shortly.' });
+      ws.close(1013, 'Too many rooms');
+      return;
+    }
+    const player = newPlayer(ws, data);
+    if (!player) return;
+    const code = inviteCode(invites);
+    player.invite = code;
+    // people fill the room in join order: the host first, then the slots of HUMAN_SLOTS[format]
+    const invite = { host: player, members: [player], need: HUMAN_SLOTS[player.format].length, format: player.format, bestOf: player.bestOf, timer: null };
+    invite.touch = () => {
+      clearTimeout(invite.timer);
+      invite.timer = setTimeout(() => {
+        dropInvite(code);
+        tokens.delete(player.token);
+        reject(player.ws, 'Room code expired after 10 minutes. Create a new one.', 'Room expired', 'room-expired');
+      }, codeIdleMs);
+    };
+    invite.touch();
+    invites.set(code, invite);
+    send(ws, { type: 'hosted', code, format: player.format, bestOf: player.bestOf, need: invite.need, joined: 1, expiresInSeconds: Math.round(codeIdleMs / 1000) });
+  }
+
+  function joinCode(ws, data) {
+    const code = typeof data.code === 'string' ? data.code.toUpperCase().replace(/[^A-Z0-9]/g, '') : '';
+    const invite = invites.get(code);
+    if (!invite || invite.host.ws.readyState !== OPEN) {
+      reject(ws, 'No room with that code. Check it with your friend and try again.', 'Room not found', 'room-not-found');
+      return;
+    }
+    const player = newPlayer(ws, { ...data, format: invite.format, bestOf: invite.bestOf });
+    if (!player) return;
+    invite.members = invite.members.filter((member) => member.ws.readyState === OPEN);
+    invite.members.push(player);
+    player.invite = code;
+    invite.touch();
+    if (invite.members.length < invite.need) {
+      // a four-player room: tell everyone who's in so far
+      for (const member of invite.members) send(member.ws, { type: 'hosted', code, format: invite.format, bestOf: invite.bestOf, need: invite.need, joined: invite.members.length, names: invite.members.map((m) => m.name) });
+      return;
+    }
+    dropInvite(code);
+    for (const member of invite.members) member.invite = null;
+    let order = HUMAN_SLOTS[invite.format];
+    // one-a-side rooms: a coin toss decides who starts on which end
+    if (order.length === 2 && order[1] === 'far0' && randomInt(2)) order = ['far0', 'near0'];
+    const members = Object.fromEntries(invite.members.map((member, i) => [order[i], member]));
+    const room = createRoom(members, { ...roomOptions, format: invite.format, bestOf: invite.bestOf, code });
+    rooms.set(room.id, room);
   }
 
   function resume(ws, message) {
     const player = tokens.get(message.token);
     const room = player?.room;
     if (!player || !room || room.phase === 'ended' || player.disconnectedAt === null) {
-      send(ws, { type: 'error', message: 'This match can no longer be resumed.' });
-      ws.close(1008, 'Cannot resume');
+      reject(ws, 'This match can no longer be resumed.', 'Cannot resume');
       return;
     }
     if (Date.now() - player.disconnectedAt > DISCONNECT_GRACE_MS) {
@@ -381,45 +540,63 @@ export function createGameServer({ serveStatic = true, hashEveryTick = false, in
     send(ws, {
       type: 'resumed',
       side: player.side,
+      key: player.key,
+      slot: player.slot,
       format: room.format,
+      bestOf: room.bestOf,
+      target: ONLINE_TARGET,
+      stackSides: room.stackSides,
+      slots: publicSlots(room.slots),
       simulationVersion: ONLINE_SIMULATION_VERSION,
       phase: room.phase,
       tick: room.tick,
       seed: room.game.seed,
       practice: room.game.practice,
       phaseStartTick: room.phaseStartTick,
-      frames: room.history.filter((encoded) => JSON.parse(encoded).tick > afterTick).map((encoded) => JSON.parse(encoded)),
+      lastSeq: player.lastSeq,
+      frames: room.history.map((encoded) => JSON.parse(encoded)).filter((frame) => frame.tick > afterTick),
     });
-    send(room.players[otherSide(player.side)].ws, { type: 'opponent-reconnected' });
+    for (const member of others(room, player)) send(member.ws, { type: 'opponent-reconnected' });
+  }
+
+  // A stamped input waits for its tick. Stamps are clamped to at most
+  // MAX_STAMP_AHEAD ticks ahead and never go backwards for a player.
+  function queueInput(player, data, input) {
+    const room = player.room;
+    if (Number.isSafeInteger(data.seq) && data.seq > 0) {
+      if (data.seq <= player.lastSeq) return; // a resend after reconnecting
+      player.lastSeq = data.seq;
+      input.seq = data.seq;
+    } else input.seq = 0;
+    let stamp = Number.isSafeInteger(data.tick) ? data.tick : room.tick + 1;
+    stamp = Math.max(Math.min(stamp, room.tick + MAX_STAMP_AHEAD), player.lastStamp);
+    player.lastStamp = stamp;
+    input.stamp = stamp;
+    input.arrived = room.tick;
+    if (player.inputs.length >= INPUT_QUEUE_LIMIT) {
+      send(player.ws, { type: 'error', message: 'Inputs are arriving too quickly.' });
+      return;
+    }
+    player.inputs.push(input);
   }
 
   function handleMessage(ws, message) {
     let data;
     try { data = JSON.parse(message.toString()); }
     catch {
-      send(ws, { type: 'error', message: 'Invalid message.' });
-      ws.close(1008, 'Invalid JSON');
+      reject(ws, 'Invalid message.', 'Invalid JSON');
       return;
     }
     if (!data || typeof data.type !== 'string') {
-      send(ws, { type: 'error', message: 'Invalid message.' });
-      ws.close(1008, 'Invalid message');
+      reject(ws, 'Invalid message.', 'Invalid message');
       return;
     }
     const player = clients.get(ws);
-    if (data.type === 'join' && !player) {
+    if ((data.type === 'join' || data.type === 'host') && !player) {
       if (!requireSimulationVersion(ws, data)) return;
-      if (data.format !== undefined && !['singles', 'partner'].includes(data.format)) {
-        send(ws, { type: 'error', message: 'Choose a supported online match format.' });
-        ws.close(1008, 'Unsupported match format');
-        return;
-      }
-      if (data.stackSide !== undefined && !['left', 'right'].includes(data.stackSide)) {
-        send(ws, { type: 'error', message: 'Choose a supported doubles side.' });
-        ws.close(1008, 'Unsupported doubles side');
-        return;
-      }
-      join(ws, data.format || 'singles', data.stackSide || 'right');
+      if (data.type === 'host') host(ws, data);
+      else if (data.code !== undefined) joinCode(ws, data);
+      else join(ws, data);
       return;
     }
     if (data.type === 'resume' && !player) {
@@ -428,8 +605,12 @@ export function createGameServer({ serveStatic = true, hashEveryTick = false, in
       return;
     }
     if (!player) {
-      send(ws, { type: 'error', message: 'Join the queue first.' });
-      ws.close(1008, 'Not joined');
+      reject(ws, 'Join the queue first.', 'Not joined');
+      return;
+    }
+    if (data.type === 'ping') {
+      if (withinRate(player, 'pingTimes', 20)) send(ws, { type: 'pong', id: data.id, t: data.t });
+      if (player.invite) invites.get(player.invite)?.touch();
       return;
     }
     if (data.type === 'leave') {
@@ -437,6 +618,7 @@ export function createGameServer({ serveStatic = true, hashEveryTick = false, in
       else {
         const index = queue.indexOf(player);
         if (index >= 0) queue.splice(index, 1);
+        if (player.invite) leaveInvite(player);
       }
       tokens.delete(player.token);
       ws.close(1000, 'Left');
@@ -445,12 +627,13 @@ export function createGameServer({ serveStatic = true, hashEveryTick = false, in
     }
     const room = player.room;
     if (!room) return;
-    if (data.type === 'state' && ['warmup', 'match'].includes(room.phase)) {
-      if (data.side !== undefined && data.side !== player.side) {
-        send(ws, { type: 'error', message: 'Input side does not match your assigned side.' });
-        return;
-      }
-      if (!withinRate(player, 'stateTimes', 60)) {
+    const playing = ['warmup', 'match'].includes(room.phase);
+    if (['state', 'press', 'release'].includes(data.type) && data.side !== undefined && data.side !== player.key && data.side !== player.side) {
+      send(ws, { type: 'error', message: 'Input side does not match your assigned side.' });
+      return;
+    }
+    if (data.type === 'state' && playing) {
+      if (!withinRate(player, 'stateTimes', 120)) {
         send(ws, { type: 'error', message: 'Input updates are arriving too quickly.' });
         return;
       }
@@ -459,35 +642,41 @@ export function createGameServer({ serveStatic = true, hashEveryTick = false, in
         send(ws, { type: 'error', message: 'Movement or aim is outside the playable range.' });
         return;
       }
-      player.stateMessages.push(state);
-      if (player.stateMessages.length > 4) player.stateMessages.shift();
-    } else if (data.type === 'press' && ['warmup', 'match'].includes(room.phase)) {
-      if (data.side !== undefined && data.side !== player.side) {
-        send(ws, { type: 'error', message: 'Input side does not match your assigned side.' });
-        return;
-      }
-      if (!['drive', 'slice', 'lob', 'flat'].includes(data.style)) {
+      queueInput(player, data, { kind: 'state', state });
+    } else if (data.type === 'press' && playing) {
+      if (!SHOT_STYLES.includes(data.style)) {
         send(ws, { type: 'error', message: 'Unknown shot style.' });
         return;
       }
+      if (data.attack !== undefined && typeof data.attack !== 'boolean') {
+        send(ws, { type: 'error', message: 'Invalid shot attack flag.' });
+        return;
+      }
+      let aim;
+      if (data.aim !== undefined) {
+        aim = Number.isFinite(data.aim?.x) && Number.isFinite(data.aim?.z) ? room.game.clampAim({ x: data.aim.x, z: data.aim.z }, player.side) : null;
+        if (!aim || aim.x !== data.aim.x || aim.z !== data.aim.z) {
+          send(ws, { type: 'error', message: 'Shot aim is outside the playable range.' });
+          return;
+        }
+      }
       if (!withinRate(player, 'actionTimes', 12)) {
         send(ws, { type: 'error', message: 'Too many shot actions were sent.' });
         return;
       }
-      player.actions.push({ type: 'press', side: player.side, style: data.style });
-    } else if (data.type === 'release' && ['warmup', 'match'].includes(room.phase)) {
-      if (data.side !== undefined && data.side !== player.side) {
-        send(ws, { type: 'error', message: 'Input side does not match your assigned side.' });
-        return;
-      }
+      queueInput(player, data, { kind: 'press', style: data.style, attack: data.attack, aim });
+    } else if (data.type === 'release' && playing) {
       if (!withinRate(player, 'actionTimes', 12)) {
         send(ws, { type: 'error', message: 'Too many shot actions were sent.' });
         return;
       }
-      player.actions.push({ type: 'release', side: player.side });
+      queueInput(player, data, { kind: 'release' });
+    } else if (data.type === 'ready' && room.phase === 'warmup') {
+      room.ready[player.key] = true;
+      const ready = Object.fromEntries(Object.keys(room.players).map((key) => [key, !!room.ready[key]]));
+      for (const member of Object.values(room.players)) send(member.ws, { type: 'ready-state', ready });
     } else if (data.type === 'hash') onHash(player, data, rooms, tokens);
     else if (data.type === 'rematch' && typeof data.accept === 'boolean') rematch(player, data.accept, rooms, tokens);
-    if (player.actions.length > 8) player.actions.splice(0, player.actions.length - 8);
   }
 
   wss.on('connection', (ws) => {
@@ -502,6 +691,7 @@ export function createGameServer({ serveStatic = true, hashEveryTick = false, in
       else {
         const index = queue.indexOf(player);
         if (index >= 0) queue.splice(index, 1);
+        if (player.invite) leaveInvite(player);
         tokens.delete(player.token);
         updateQueue();
       }
@@ -526,11 +716,13 @@ export function createGameServer({ serveStatic = true, hashEveryTick = false, in
   return {
     server,
     wss,
+    rooms,
+    invites,
     listen(port = 0, host = '127.0.0.1') {
-      return new Promise((resolveListen, reject) => {
-        server.once('error', reject);
+      return new Promise((resolveListen, rejectListen) => {
+        server.once('error', rejectListen);
         server.listen(port, host, () => {
-          server.off('error', reject);
+          server.off('error', rejectListen);
           resolveListen(server.address());
         });
       });
@@ -539,12 +731,13 @@ export function createGameServer({ serveStatic = true, hashEveryTick = false, in
       clearInterval(queueTimer);
       clearInterval(heartbeat);
       for (const room of rooms.values()) if (room.timer) clearInterval(room.timer);
+      for (const invite of invites.values()) clearTimeout(invite.timer);
       for (const ws of wss.clients) ws.terminate();
-      return new Promise((resolveClose, reject) => {
+      return new Promise((resolveClose, rejectClose) => {
         wss.close((wsError) => {
-          if (wsError) { reject(wsError); return; }
+          if (wsError) { rejectClose(wsError); return; }
           if (!server.listening) { resolveClose(); return; }
-          server.close((serverError) => serverError ? reject(serverError) : resolveClose());
+          server.close((serverError) => serverError ? rejectClose(serverError) : resolveClose());
         });
       });
     },
