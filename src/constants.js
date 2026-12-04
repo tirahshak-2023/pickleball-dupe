@@ -1,6 +1,6 @@
 // Real-world dimensions in metres / kilograms / seconds.
 // Increment when deterministic online simulation behavior changes.
-export const ONLINE_SIMULATION_VERSION = 7;
+export const ONLINE_SIMULATION_VERSION = 14;
 
 export const COURT = Object.freeze({
   halfW: 3.048,      // 20 ft wide
@@ -11,6 +11,11 @@ export const COURT = Object.freeze({
   netCenter: 0.864,  // 34 in at centre
   netPost: 0.914,    // 36 in at the posts
 });
+
+// Overall tempo: ball launch speeds and how fast players run and accelerate
+// are scaled by this (0.85 = 15% calmer than full pro pace). Gravity, spin
+// and bounces stay real, so shots carry a little more arc instead of floating.
+export const PACE = 0.85;
 
 // Outdoor pickleball: 74 mm, 26 g, 40 holes
 export const BALL = Object.freeze({ r: 0.037, m: 0.026 });
@@ -49,6 +54,7 @@ export function seededRandom(seed) {
     return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
   };
   random.getState = () => state;
+  random.setState = (value) => { state = value >>> 0; };
   return random;
 }
 

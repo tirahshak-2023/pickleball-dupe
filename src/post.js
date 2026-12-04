@@ -116,14 +116,14 @@ const BRIGHT_FRAG = /* glsl */ `
   }`;
 
 export class Post {
-  constructor(renderer, scene, camera) {
+  constructor(renderer, scene, camera, quality = { ratio: 1.5, maxRatio: 2, samples: 4, ao: true, bloom: true }) {
     this.renderer = renderer;
     const size = renderer.getSize(new THREE.Vector2());
-    this.maxRatio = Math.min(window.devicePixelRatio || 1, 2);
-    this.ratio = Math.min(this.maxRatio, 1.5);
+    this.maxRatio = Math.min(window.devicePixelRatio || 1, quality.maxRatio);
+    this.ratio = Math.min(this.maxRatio, quality.ratio);
     renderer.setPixelRatio(this.ratio);
 
-    const target = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: 4 });
+    const target = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: quality.samples });
     const composer = new EffectComposer(renderer, target);
     composer.setPixelRatio(this.ratio);
     composer.setSize(size.x, size.y);
@@ -157,6 +157,26 @@ export class Post {
     this.t = 0;
     this.acc = 0;
     this.frames = 0;
+    this.setQuality(quality);
+  }
+
+  setQuality(q) {
+    this.q = q;
+    this.ao.enabled = !!q.ao;
+    const n = q.ao === 'light' ? 6 : 12;
+    this.ao.updateGtaoMaterial({ samples: n });
+    this.ao.updatePdMaterial({ samples: n });
+    this.bloom.enabled = !!q.bloom;
+    for (const rt of [this.composer.renderTarget1, this.composer.renderTarget2]) {
+      if (rt.samples !== q.samples) { rt.samples = q.samples; rt.dispose(); }
+    }
+    this.maxRatio = Math.min(window.devicePixelRatio || 1, q.maxRatio);
+    const r = Math.min(this.maxRatio, q.ratio);
+    if (r !== this.ratio) {
+      this.ratio = r;
+      this.renderer.setPixelRatio(r);
+      this.composer.setPixelRatio(r);
+    }
   }
 
   setSize(w, h) {
@@ -166,7 +186,8 @@ export class Post {
   // Focus distance in metres; aperture as blur (in fractions of the screen
   // height) for something infinitely far away. 0 turns it off.
   setDof(focus, aperture) {
-    this.dof.enabled = aperture > 0;
+    // the blur reads the AO pass's depth, so it needs AO switched on
+    this.dof.enabled = aperture > 0 && this.ao.enabled;
     if (!this.dof.enabled) return;
     const size = this.renderer.getDrawingBufferSize(this._size || (this._size = new THREE.Vector2()));
     const u = this.dof.uniforms;
@@ -193,7 +214,7 @@ export class Post {
     this.acc = 0;
     this.frames = 0;
     let r = this.ratio;
-    if (avg > 0.021) r = Math.max(0.75, r - 0.25);
+    if (avg > 0.021) r = Math.max(0.6, r - 0.25);
     else if (avg < 0.0095) r = Math.min(this.maxRatio, r + 0.25);
     if (r === this.ratio) return;
     this.ratio = r;

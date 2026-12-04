@@ -2,8 +2,18 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Pickleball — Center Court</title>
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Center Court — Pickleball World Tour</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23d9f23a' stroke='%239fb51c' stroke-width='2'/%3E%3Cg fill='%23748a10'%3E%3Ccircle cx='11' cy='10.5' r='2'/%3E%3Ccircle cx='20' cy='9' r='2'/%3E%3Ccircle cx='22.5' cy='18' r='2'/%3E%3Ccircle cx='13' cy='19.5' r='2'/%3E%3Ccircle cx='17.5' cy='25.5' r='1.6'/%3E%3Ccircle cx='6.5' cy='17' r='1.6'/%3E%3C/g%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0a0f14">
+<meta name="color-scheme" content="dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Center Court">
+<meta name="application-name" content="Center Court">
+<meta name="format-detection" content="telephone=no">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
 <style>
   :root {
     --ball: #d9f23a;
@@ -33,12 +43,14 @@
   #hud { position: fixed; inset: 0; pointer-events: none; transition: opacity 0.45s; z-index: 2; }
   .menu-open #hud { opacity: 0; }
 
-  #scorebug { position: absolute; top: 22px; left: 22px; width: 300px; filter: drop-shadow(0 8px 22px rgba(0, 0, 0, 0.35)); }
+  #scorebug { position: absolute; top: 22px; left: 22px; width: 340px; filter: drop-shadow(0 8px 22px rgba(0, 0, 0, 0.35)); }
   .sb-top {
     display: flex; justify-content: space-between; align-items: center; height: 24px; padding: 0 12px;
     background: #070b10; border-radius: 7px 7px 0 0; font-size: 10px; font-weight: 800; letter-spacing: 0.16em; color: var(--muted);
   }
-  .sb-top .ev { color: var(--ball); }
+  .sb-top .ev { flex: 1 1 auto; min-width: 0; margin-right: 8px; color: var(--ball); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sb-top #sb-info { flex: none; white-space: nowrap; }
+  .sb-row .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .sb-row {
     display: grid; grid-template-columns: 6px 20px 1fr 30px 54px; align-items: center; height: 42px;
     background: rgba(17, 25, 35, 0.94); border-top: 1px solid var(--line);
@@ -136,7 +148,9 @@
   #helpbar.intro { animation: helpFade 40s forwards; }
   .paused #helpbar { animation: none; opacity: 1; }
   @keyframes helpFade { 0%, 88% { opacity: 1; } 100% { opacity: 0; } }
-  #helpbar span { display: inline-flex; align-items: center; }
+  #helpbar span { display: inline-flex; align-items: center; gap: 4px; }
+  #helpbar kbd + kbd, #helpbar span > kbd:not(:first-child) { margin-left: 6px; }
+  #helpbar small { margin-left: 6px; color: #8d9aa8; }
 
   #power {
     position: absolute; left: 50%; bottom: 26px; transform: translate(-50%, 8px); width: 260px;
@@ -156,6 +170,47 @@
   #power.cue .pw-track { box-shadow: inset 0 0 0 2px #7dffa0, 0 0 14px rgba(125, 255, 160, 0.6); }
   #power .pw-scale { display: flex; justify-content: space-between; margin-top: 4px; font-size: 10px; letter-spacing: 0.16em; color: rgba(214, 224, 234, 0.7); }
 
+
+  /* what each shot key plays right now, under the aim */
+  #shot-keys {
+    position: absolute; left: 0; top: 0; display: flex; gap: 5px; pointer-events: none; opacity: 0;
+    transform: translate(var(--sx, 50vw), var(--sy, 70vh)) translate(-50%, 26px); transition: opacity 0.15s; will-change: transform;
+  }
+  #shot-keys.show { opacity: 1; }
+  #shot-keys .k {
+    display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px 3px 3px; border-radius: 999px;
+    background: rgba(10, 16, 24, 0.72); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14); font-size: 10.5px; font-weight: 900;
+    letter-spacing: 0.08em; white-space: nowrap; color: #eef3f7; text-transform: uppercase; transition: box-shadow 0.1s, background 0.1s;
+  }
+  #shot-keys .k b {
+    display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--ball); color: var(--ink); font-size: 10.5px;
+  }
+  #shot-keys.attack .k { box-shadow: inset 0 0 0 1.5px #ff8a3d; }
+  #shot-keys.attack .k b { background: #ff8a3d; color: #fff; }
+  #shot-keys .k.risky { background: rgba(120, 22, 16, 0.78); }
+  #shot-keys .k.risky::after { content: '!'; color: #ffb4a6; margin-left: 1px; }
+  #shot-keys.now .k { box-shadow: inset 0 0 0 2px #7dffa0, 0 0 14px rgba(125, 255, 160, 0.55); }
+  #shot-keys.serve .k b { background: #9fd3ff; }
+  html.is-touch #shot-keys { display: none; }
+
+  /* the timing grade punches in at the centre */
+  #grade {
+    position: absolute; left: 50%; top: 36%; transform: translate(-50%, -50%); pointer-events: none; text-align: center; opacity: 0;
+    font-weight: 900; font-style: italic; letter-spacing: 0.06em; color: var(--gc, #7dffa0); text-shadow: 0 4px 0 rgba(0, 0, 0, 0.35), 0 0 30px var(--gc, #7dffa0);
+  }
+  #grade .g { display: block; font-size: 44px; line-height: 1; }
+  #grade .n { display: block; margin-top: 4px; font-size: 14px; letter-spacing: 0.22em; font-style: normal; color: #fff; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.8); }
+  #grade.go { animation: gradeIn 0.9s cubic-bezier(0.2, 1.4, 0.4, 1) forwards; }
+  #grade.big .g { font-size: 58px; }
+  @keyframes gradeIn {
+    0% { opacity: 0; transform: translate(-50%, -50%) scale(1.9) rotate(-4deg); }
+    14% { opacity: 1; transform: translate(-50%, -50%) scale(0.94) rotate(0); }
+    24% { transform: translate(-50%, -50%) scale(1.04); }
+    70% { opacity: 1; transform: translate(-50%, -54%) scale(1); }
+    100% { opacity: 0; transform: translate(-50%, -64%) scale(0.96); }
+  }
+  @media (max-height: 500px) { #grade .g { font-size: 30px; } #grade.big .g { font-size: 40px; } #grade .n { font-size: 11px; } }
+
   .letterbox div { position: fixed; left: 0; right: 0; height: 0; background: #000; transition: height 0.45s ease; z-index: 3; }
   .letterbox .lt { top: 0; }
   .letterbox .lb { bottom: 0; }
@@ -169,6 +224,24 @@
   #replay-tag i { width: 11px; height: 11px; border-radius: 50%; background: #ff3b30; animation: blink 1s infinite; }
   #replay-tag small { font-size: 11px; font-style: normal; letter-spacing: 0.1em; color: var(--muted); }
   .replaying #replay-tag { opacity: 1; }
+  .streak-chip { display: inline-flex; gap: 6px; align-items: center; margin: 4px 0 0; padding: 5px 12px; border-radius: 999px; background: rgba(255, 138, 61, 0.16); box-shadow: inset 0 0 0 1px rgba(255, 138, 61, 0.45); font-size: 12px; font-weight: 700; color: #ffd2b5; }
+  .streak-chip[hidden] { display: none; }
+  .streak-chip b { color: #fff; font-weight: 900; }
+  #btn-clip {
+    position: absolute; right: 28px; top: calc(9vh + 64px); display: none; align-items: center; gap: 8px; padding: 9px 14px; border: 0; border-radius: 999px;
+    background: rgba(10, 16, 24, 0.82); color: #fff; font: 900 12px/1 inherit; letter-spacing: 0.14em; cursor: pointer; pointer-events: auto; z-index: 4;
+    box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.25);
+  }
+  #btn-clip i { width: 10px; height: 10px; border-radius: 50%; background: #ff4d3d; }
+  #btn-clip kbd { margin-left: 4px; font-size: 10px; }
+  #btn-clip .rec { display: none; }
+  .replaying #btn-clip { display: inline-flex; }
+  .recording #btn-clip .idle { display: none; }
+  .recording #btn-clip .rec { display: inline; }
+  .recording #btn-clip i { animation: recBlink 0.8s steps(2) infinite; }
+  @keyframes recBlink { 50% { opacity: 0.2; } }
+  html.is-touch #btn-clip { right: calc(22px + var(--sar)); min-height: 44px; }
+  html.is-touch #btn-clip kbd { display: none; }
   @keyframes blink { 50% { opacity: 0.2; } }
 
   /* broadcast wipe in and out of replays: the band covers the screen at its midpoint */
@@ -177,7 +250,7 @@
     position: absolute; top: -12%; bottom: -12%; left: 0; width: 150vw; transform: translateX(-165vw) skewX(-16deg);
     display: grid; place-items: center; background: linear-gradient(90deg, var(--ball) 0 2.2%, #0b1118 2.2% 97.8%, var(--ball) 97.8%);
   }
-  #wipe i::after { content: "OAK HOLLOW OPEN"; transform: skewX(16deg); font-size: 34px; font-weight: 900; font-style: italic; letter-spacing: 0.3em; color: var(--ball); }
+  #wipe i::after { content: attr(data-label); transform: skewX(16deg); font-size: 34px; font-weight: 900; font-style: italic; letter-spacing: 0.3em; color: var(--ball); }
   #wipe.go i { animation: wipe 0.62s cubic-bezier(0.55, 0.05, 0.45, 0.95) forwards; }
   @keyframes wipe { from { transform: translateX(-165vw) skewX(-16deg); } to { transform: translateX(115vw) skewX(-16deg); } }
 
@@ -324,7 +397,8 @@
     opacity: 0; pointer-events: none; transition: opacity 0.3s; backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
   }
   #net-status { z-index: 9; }
-  .paused #pause, #over.show, #net-status.show { opacity: 1; pointer-events: auto; }
+  .paused #pause, #over.show, #net-status.show, #confirm.show { opacity: 1; pointer-events: auto; }
+  #confirm { z-index: 13; }
   .modal .card { min-width: 380px; padding: 30px 34px; border-radius: 12px; background: rgba(12, 18, 26, 0.92); border: 1px solid var(--line); text-align: center; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5); }
   .modal h2 { margin: 0; font-size: 44px; font-weight: 900; font-style: italic; letter-spacing: 0.04em; }
   .modal .sub { margin: 6px 0 18px; color: var(--muted); font-size: 14px; }
@@ -356,15 +430,742 @@
   #over-stats td:not(:first-child) { font-weight: 800; width: 90px; }
   #over-stats tr.span td:last-child { text-align: center; }
 
-  #loading { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: #070b10; transition: opacity 0.7s; }
-  #loading.done { opacity: 0; pointer-events: none; }
-  #loading .t { font-size: 13px; font-weight: 800; letter-spacing: 0.4em; color: var(--ball); }
-  #loading .err { max-width: 420px; text-align: center; line-height: 1.6; color: #ff8a65; }
+
 
   @media (max-width: 1100px) {
     .controls { display: none; }
     #helpbar { font-size: 11px; gap: 10px; }
   }
+
+  /* ------------------------------------------------------------ loading */
+  #loading { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; transition: opacity 0.7s;
+    background: radial-gradient(ellipse at 50% 38%, #17352b 0%, #0b1a16 45%, #05090c 100%); }
+  #loading.done { opacity: 0; pointer-events: none; }
+  #loading .err { max-width: 420px; text-align: center; line-height: 1.6; color: #ff8a65; }
+  .ld-inner { width: min(520px, 90vw); text-align: center; }
+  .ld-ball { width: 46px; height: 46px; margin: 0 auto 22px; border-radius: 50%; position: relative;
+    background: radial-gradient(circle at 35% 30%, #f4ff8a, #d9f23a 45%, #9fb51c 100%);
+    box-shadow: 0 0 40px rgba(217, 242, 58, 0.45); animation: ldBounce 0.9s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate; }
+  .ld-ball::after { content: ""; position: absolute; inset: 0; border-radius: 50%;
+    background: radial-gradient(circle at 30% 60%, rgba(60, 70, 8, 0.6) 0 3px, transparent 4px), radial-gradient(circle at 62% 40%, rgba(60, 70, 8, 0.6) 0 3px, transparent 4px), radial-gradient(circle at 55% 75%, rgba(60, 70, 8, 0.6) 0 3px, transparent 4px); }
+  @keyframes ldBounce { from { transform: translateY(-14px); } to { transform: translateY(6px) scale(1.04, 0.96); } }
+  .ld-title { font-size: clamp(42px, 7vw, 68px); font-weight: 950; font-style: italic; letter-spacing: -0.02em; line-height: 0.95; color: #fff9e7; }
+  .ld-sub { margin-top: 8px; font-size: 12px; font-weight: 800; letter-spacing: 0.42em; color: var(--ball); }
+  .ld-bar { height: 4px; margin: 34px auto 12px; width: 70%; background: rgba(255, 255, 255, 0.1); border-radius: 3px; overflow: hidden; }
+  .ld-bar i { display: block; height: 100%; width: 0; background: var(--ball); box-shadow: 0 0 12px var(--ball); transition: width 0.25s; }
+  .ld-status { font-size: 12px; letter-spacing: 0.12em; color: #a9bdb2; min-height: 16px; }
+  .ld-tip { margin: 26px auto 0; max-width: 420px; font-size: 13px; line-height: 1.55; color: #d7e2da; min-height: 40px; }
+  .ld-tip b { color: var(--ball); }
+  .ld-start { display: none !important; }
+
+  /* ------------------------------------------------------------ top bar */
+  .topbar { position: absolute; top: 0; left: 0; right: 0; z-index: 3; display: flex; justify-content: space-between; align-items: center; padding: 12px 140px 0 22px; pointer-events: none; }
+  .topbar .brand { display: flex; flex-direction: column; color: #f0eddd; }
+  .topbar .brand b { font-size: 13px; font-weight: 950; font-style: italic; letter-spacing: 0.14em; }
+  .topbar .brand span { font-size: 9px; letter-spacing: 0.3em; color: #dce86a; }
+  .profile-chip { pointer-events: auto; display: flex; align-items: center; gap: 12px; padding: 6px 14px 6px 6px; border: 1px solid rgba(244, 242, 226, 0.22);
+    background: rgba(9, 24, 20, 0.78); color: #fff; font: inherit; cursor: pointer; text-align: left; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+  .profile-chip:hover { border-color: #dce86a; }
+  .pc-level { display: grid; place-items: center; width: 38px; height: 38px; background: #dce86a; color: #15251f; font-size: 17px; font-weight: 950; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
+  .pc-main { display: flex; flex-direction: column; min-width: 120px; }
+  .pc-main b { font-size: 13px; letter-spacing: 0.08em; }
+  .pc-main small { font-size: 10px; color: #b9c9be; letter-spacing: 0.1em; }
+  .pc-xp { display: block; height: 3px; margin-top: 4px; background: rgba(255, 255, 255, 0.14); }
+  .pc-xp i { display: block; height: 100%; width: 0; background: #dce86a; transition: width 0.6s; }
+  .pc-stat { display: flex; flex-direction: column; align-items: flex-end; padding-left: 12px; border-left: 1px solid rgba(255, 255, 255, 0.12); }
+  .pc-stat small { font-size: 9px; letter-spacing: 0.18em; color: #9fb2a7; }
+  .pc-stat b { font-size: 15px; font-variant-numeric: tabular-nums; }
+  .coins b { color: #ffd23f; }
+  .coins b::before { content: ""; display: inline-block; width: 0.85em; height: 0.85em; margin-right: 0.3em; vertical-align: -0.08em; background: var(--coin) center / contain no-repeat; }
+  body:not(.menu-open) .topbar { display: none; }
+
+  /* ------------------------------------------------------------ home */
+  .menu-home .hero { margin: clamp(70px, 13vh, 120px) 0 0 clamp(16px, 5vw, 70px); width: min(420px, 92vw); text-align: left; }
+  .menu-home h1 { font-style: italic; font-size: clamp(54px, 7.5vw, 92px); }
+  .menu-action small { display: block; margin-top: 2px; font-size: 10.5px; font-weight: 500; letter-spacing: 0.02em; color: #b9c9be; }
+  .menu-action.primary small { color: #2c4a3a; }
+  .menu-action > span:first-child { display: flex; flex-direction: column; }
+  .menu-action.slim { min-height: 38px; font-size: 12px; }
+  .menu-row3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .menu-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .menu-tile { min-height: 62px; display: flex; flex-direction: column; justify-content: center; gap: 3px; padding: 8px 10px; border: 1px solid rgba(244, 242, 226, 0.18);
+    background: rgba(13, 31, 26, 0.72); color: #f0efdf; font: inherit; text-align: left; cursor: pointer; }
+  .menu-tile b { font-size: 12px; letter-spacing: 0.08em; }
+  .menu-tile small { font-size: 10px; color: #b9c9be; }
+  .menu-tile:hover, .menu-tile:focus-visible { outline: 2px solid #fff9e7; outline-offset: 2px; background: rgba(13, 31, 26, 0.96); }
+  .menu-tile.badge { border-color: #ffd23f; }
+
+  /* ------------------------------------------------------------ panels */
+  .menu-card .panel.wide { width: min(980px, 96vw); }
+  .menu-card .back.wide { width: min(980px, 96vw); }
+  body.creator #menu { background: none; }
+  .menu-card.side { align-items: flex-start; padding-left: clamp(16px, 4vw, 60px); background: none; }
+  .menu-card.side::before { background: linear-gradient(90deg, rgba(8, 22, 18, 0.88) 0%, rgba(8, 22, 18, 0.55) 34%, transparent 55%); }
+  .panel.create { width: min(440px, 94vw) !important; max-height: calc(100vh - 100px); overflow-y: auto; }
+  .panel-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+  .head-stat { display: flex; flex-direction: column; align-items: flex-end; }
+  .head-stat small { font-size: 9px; letter-spacing: 0.2em; color: #9fb2a7; }
+  .head-stat b { font-size: 26px; font-weight: 900; }
+  .menu-formats.left { justify-content: flex-start; gap: 6px; }
+  .hint.small { font-size: 11px; }
+  .field { display: grid; grid-template-columns: 96px 1fr; align-items: center; gap: 10px; margin: 10px 0; font-size: 12px; color: #dfe7da; }
+  .field input { height: 36px; padding: 0 10px; border: 1px solid rgba(244, 242, 226, 0.3); background: rgba(0, 0, 0, 0.25); color: #fff; font: inherit; font-size: 15px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
+  .field input:focus { outline: 2px solid #dce86a; }
+  .swatches { display: flex; flex-wrap: wrap; gap: 6px; }
+  .swatches button { width: 26px; height: 26px; border: 2px solid rgba(255, 255, 255, 0.25); border-radius: 50%; cursor: pointer; padding: 0; }
+  .swatches button.active { border-color: #dce86a; box-shadow: 0 0 0 2px #0d1f1a, 0 0 0 4px #dce86a; }
+  .ghost { min-height: 34px; padding: 0 14px; border: 1px solid rgba(244, 242, 226, 0.35); background: transparent; color: #f1efdf; font: inherit; font-size: 11px; font-weight: 800; letter-spacing: 0.12em; cursor: pointer; }
+  .ghost:hover { border-color: #dce86a; color: #e5ef80; }
+  .ghost.danger:hover { border-color: #ff6b5a; color: #ff8a7a; }
+  .menu-primary.inline { width: auto; margin: 0; padding: 0 22px; }
+  .menu-primary:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  /* career */
+  .tour { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; margin-top: 14px; }
+  .ev-card { position: relative; display: flex; flex-direction: column; gap: 6px; min-height: 132px; padding: 14px; border: 1px solid rgba(255, 255, 255, 0.1);
+    background: linear-gradient(160deg, var(--arena, #1f3b33) 0%, rgba(13, 31, 26, 0.95) 70%); color: #f4f1e4; text-align: left; font: inherit; cursor: pointer; overflow: hidden; }
+  .ev-card:hover:not(:disabled), .ev-card:focus-visible { outline: 2px solid #dce86a; }
+  .ev-card:disabled { cursor: not-allowed; filter: grayscale(0.85) brightness(0.6); }
+  .ev-card .tier { font-size: 10px; font-weight: 900; letter-spacing: 0.22em; color: #dce86a; }
+  .ev-card b { font-size: 17px; letter-spacing: 0.01em; }
+  .ev-card .meta { font-size: 11px; color: #c6d2c8; }
+  .ev-card .rw { margin-top: auto; display: flex; gap: 10px; font-size: 11px; color: #e7e3cf; }
+  .ev-card .rw .c { color: #ffd23f; }
+  .ev-card .state { position: absolute; top: 12px; right: 12px; font-size: 10px; font-weight: 900; letter-spacing: 0.16em; padding: 3px 7px; background: rgba(0, 0, 0, 0.35); }
+  .ev-card .state.won { background: #ffd23f; color: #2a2100; }
+  .ev-card .state.live { background: #dce86a; color: #15251f; }
+  .bracket { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 16px 0 6px; }
+  .rival { position: relative; padding: 14px; border: 1px solid rgba(255, 255, 255, 0.1); background: rgba(255, 255, 255, 0.04); }
+  .rival.current { border-color: #dce86a; background: rgba(220, 232, 106, 0.08); }
+  .rival.beaten { opacity: 0.6; }
+  .rival .rd { font-size: 10px; font-weight: 900; letter-spacing: 0.2em; color: #dce86a; }
+  .rival .nm { display: flex; align-items: center; gap: 10px; margin: 8px 0 4px; font-size: 16px; font-weight: 850; }
+  .rival .av { width: 34px; height: 34px; border-radius: 50%; flex: 0 0 auto; border: 2px solid rgba(255, 255, 255, 0.4); }
+  .rival .from { font-size: 11px; color: #b9c9be; }
+  .rival .tags { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+  .tag { padding: 2px 7px; font-size: 10px; font-weight: 800; letter-spacing: 0.1em; background: rgba(255, 255, 255, 0.08); color: #e6ecd9; }
+  .tag.lv-easy { color: #7dffa0; } .tag.lv-medium { color: #ffe14d; } .tag.lv-hard { color: #ff9a4a; } .tag.lv-pro { color: #ff5a6b; }
+  .rival .res { position: absolute; top: 12px; right: 12px; font-size: 11px; font-weight: 900; }
+  .ev-actions { display: flex; gap: 10px; align-items: center; margin-top: 14px; }
+  .ev-actions .menu-primary { margin: 0; flex: 1; }
+
+  /* arena picker */
+  .arena-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 8px; }
+  .arena { position: relative; min-height: 86px; padding: 10px; border: 1px solid rgba(255, 255, 255, 0.12); color: #fff; font: inherit; text-align: left; cursor: pointer;
+    background: linear-gradient(180deg, var(--sky1), var(--sky2) 55%, var(--court) 55%, var(--court) 100%); }
+  .arena b { display: block; font-size: 12px; letter-spacing: 0.04em; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6); }
+  .arena small { font-size: 10px; letter-spacing: 0.1em; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7); }
+  .arena.active { outline: 2px solid #dce86a; outline-offset: 2px; }
+  .arena:disabled { cursor: not-allowed; filter: grayscale(1) brightness(0.45); }
+  .arena .lock { position: absolute; bottom: 6px; left: 10px; right: 10px; font-size: 9px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .arena.locked { filter: saturate(0.35) brightness(0.7); }
+  .arena.locked:hover, .arena.locked:focus-visible { filter: saturate(0.6) brightness(0.85); }
+  .arena.locked small { display: block; }
+  .arena.locked .lock { position: static; width: max-content; max-width: 100%; margin-top: 6px; display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 3px;
+    background: rgba(5, 9, 12, 0.82); font-size: 11px; font-weight: 900; letter-spacing: 0.04em; color: #ffd23f; }
+  .arena.locked .lock i { font-style: normal; font-size: 10px; }
+  .arena.locked:not(.afford) .lock { color: #c9b98a; }
+  /* venues in the Pro Shop */
+  .venue-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
+  .venue { display: grid; grid-template-columns: 92px 1fr; gap: 8px 12px; align-items: center; padding: 10px; border: 1px solid rgba(255, 255, 255, 0.1); background: rgba(255, 255, 255, 0.03); }
+  .venue .art { align-self: stretch; min-height: 64px; padding: 6px; display: flex; align-items: flex-end;
+    background: linear-gradient(180deg, var(--sky1), var(--sky2) 55%, var(--court) 55%, var(--court) 100%); }
+  .venue .art small { font-size: 9px; font-weight: 800; letter-spacing: 0.12em; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7); }
+  .venue .info { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .venue .info b { font-size: 14px; }
+  .venue .bl { font-size: 11px; color: #b9c9be; line-height: 1.4; }
+  .venue button { grid-column: 1 / -1; }
+  .venue.owned { border-color: rgba(220, 232, 106, 0.45); }
+  #confirm .card { max-width: min(440px, 92vw); }
+  #confirm h2 { font-size: 30px; }
+  #confirm .sub { line-height: 1.55; color: #d6e0ea; }
+  #confirm .sub b { color: #fff; }
+  #confirm .sub b.c { color: #ffd23f; }
+  #confirm .sub small { color: var(--muted); }
+
+  /* gear */
+  .statbars { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 12px 0 14px; }
+  .statbar small { display: flex; justify-content: space-between; font-size: 10px; letter-spacing: 0.14em; color: #b9c9be; }
+  .statbar i { display: block; height: 6px; margin-top: 5px; background: rgba(255, 255, 255, 0.1); }
+  .statbar i i { height: 100%; background: #dce86a; margin: 0; transition: width 0.4s; }
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid rgba(255, 255, 255, 0.12); margin-bottom: 12px; }
+  .tabs button { padding: 9px 16px; border: 0; background: none; color: #b9c9be; font: inherit; font-size: 12px; font-weight: 800; letter-spacing: 0.1em; cursor: pointer; border-bottom: 2px solid transparent; }
+  .tabs button.active { color: #fff; border-bottom-color: #dce86a; }
+  .gear-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; min-height: 120px; }
+  .gear { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 12px; border: 1px solid rgba(255, 255, 255, 0.1); border-top: 3px solid var(--rar);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--rar) 14%, transparent), rgba(255, 255, 255, 0.03)); }
+  .gear .sw { width: 100%; height: 54px; display: grid; place-items: center; background: rgba(0, 0, 0, 0.25); }
+  .gear .sw i { display: block; }
+  .gear .sw i.paddle { width: 26px; height: 40px; border-radius: 13px 13px 6px 6px; background: var(--c); box-shadow: inset 0 -10px 0 rgba(0, 0, 0, 0.25); position: relative; }
+  .gear .sw i.paddle::after { content: ""; position: absolute; left: 10px; bottom: -12px; width: 6px; height: 12px; background: #222; }
+  .gear .sw i.shoes { width: 46px; height: 18px; border-radius: 10px 14px 4px 4px; background: var(--c); box-shadow: inset 0 -5px 0 rgba(255, 255, 255, 0.6); }
+  .gear .sw i.kit { width: 40px; height: 40px; background: var(--c); clip-path: polygon(25% 0, 75% 0, 100% 20%, 88% 38%, 80% 30%, 80% 100%, 20% 100%, 20% 30%, 12% 38%, 0 20%); }
+  .gear .rar { font-size: 9.5px; font-weight: 900; letter-spacing: 0.2em; color: var(--rar); }
+  .gear b { font-size: 14px; }
+  .gear .bl { font-size: 11px; color: #b9c9be; line-height: 1.4; min-height: 30px; }
+  .gear .st { display: flex; gap: 8px; flex-wrap: wrap; font-size: 11px; color: #e6ecd9; }
+  .gear .st span b { color: #7dffa0; font-size: 11px; }
+  .gear button { margin-top: auto; }
+  .gear.equipped { box-shadow: inset 0 0 0 1px #dce86a; }
+  .gear .eq { position: absolute; top: 10px; right: 10px; font-size: 9px; font-weight: 900; letter-spacing: 0.16em; padding: 2px 6px; background: #dce86a; color: #15251f; }
+  .gear .count { position: absolute; top: 10px; right: 10px; font-size: 10px; color: #b9c9be; }
+  .empty-note { grid-column: 1 / -1; padding: 30px; text-align: center; color: #b9c9be; font-size: 13px; background: rgba(255, 255, 255, 0.03); }
+  .box-offer { display: flex; align-items: center; gap: 16px; margin-top: 16px; padding: 14px; border: 1px dashed rgba(255, 210, 63, 0.5); background: rgba(255, 210, 63, 0.05); }
+  .box-offer p { margin: 4px 0 0; font-size: 12px; color: #c9d4c9; }
+  .box-offer > div:nth-child(2) { flex: 1; }
+  .box-art { width: 54px; height: 54px; display: grid; place-items: center; background: linear-gradient(135deg, #ffd23f, #b8860b); clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
+  .box-art i { width: 18px; height: 18px; background: #2a2100; clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); }
+
+  /* trophies */
+  .cabinet { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; margin: 14px 0 18px; }
+  .trophy { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 6px; background: rgba(255, 255, 255, 0.04); text-align: center; font-size: 10px; color: #b9c9be; }
+  .trophy i { width: 34px; height: 42px; background: #3a4440; clip-path: polygon(10% 0, 90% 0, 85% 40%, 60% 58%, 60% 78%, 80% 86%, 80% 100%, 20% 100%, 20% 86%, 40% 78%, 40% 58%, 15% 40%); }
+  .trophy.won i { background: linear-gradient(180deg, #ffe680, #d4a017); filter: drop-shadow(0 0 8px rgba(255, 210, 63, 0.5)); }
+  .trophy.won { color: #ffe9a0; }
+  .two-col { display: grid; grid-template-columns: 1fr 1.3fr; gap: 22px; }
+  .two-col-panel { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; }
+  .stat-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  .stat-table td { padding: 6px 4px; border-bottom: 1px solid rgba(255, 255, 255, 0.07); }
+  .stat-table td:last-child { text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .ach-list { display: grid; gap: 6px; max-height: 300px; overflow-y: auto; padding-right: 4px; }
+  .ach { display: grid; grid-template-columns: 26px 1fr auto; align-items: center; gap: 10px; padding: 8px 10px; background: rgba(255, 255, 255, 0.04); font-size: 12px; }
+  .ach i { width: 22px; height: 22px; border-radius: 50%; background: #2a3430; display: grid; place-items: center; font-style: normal; font-size: 12px; color: #6f7d77; }
+  .ach.got i { background: #dce86a; color: #15251f; }
+  .ach small { display: block; color: #9fb2a7; font-size: 11px; }
+  .ach .c { color: #ffd23f; font-size: 11px; }
+  .ach:not(.got) b { color: #c2ccc5; }
+  .save-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  #save-code { width: 100%; margin-top: 8px; padding: 8px; background: rgba(0, 0, 0, 0.3); border: 1px solid rgba(255, 255, 255, 0.2); color: #dfe7da; font: 11px ui-monospace, Menlo, monospace; resize: vertical; }
+  #save-code[hidden] { display: none; }
+
+  /* daily */
+  .daily { display: grid; grid-template-columns: 1.2fr 1fr; gap: 18px; margin-top: 12px; }
+  .daily .big { font-size: 30px; font-weight: 900; letter-spacing: -0.01em; }
+  .mod { padding: 12px; margin-top: 12px; border-left: 3px solid #dce86a; background: rgba(220, 232, 106, 0.07); font-size: 13px; }
+  .mod b { display: block; color: #dce86a; letter-spacing: 0.1em; font-size: 11px; margin-bottom: 4px; }
+  .countdown { font-size: 12px; color: #b9c9be; margin-top: 10px; }
+
+  /* travel + versus */
+  .travel { position: fixed; inset: 0; z-index: 12; display: grid; place-items: center; background: rgba(5, 9, 12, 0.88); opacity: 0; pointer-events: none; transition: opacity 0.3s; }
+  .travel.show { opacity: 1; pointer-events: auto; }
+  .travel-card { text-align: center; }
+  .travel-card small { font-size: 11px; letter-spacing: 0.4em; color: var(--ball); }
+  .travel-card b { display: block; margin: 10px 0 18px; font-size: clamp(30px, 5vw, 52px); font-weight: 950; font-style: italic; }
+  .travel-card .bar { display: block; width: 280px; height: 3px; margin: 0 auto; background: rgba(255, 255, 255, 0.12); }
+  .travel-card .bar i { display: block; height: 100%; width: 0; background: var(--ball); transition: width 0.2s; }
+  .versus { position: fixed; inset: 0; z-index: 11; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; pointer-events: none; opacity: 0; }
+  .versus.show { animation: vsIn 2.6s ease forwards; }
+  @keyframes vsIn { 0% { opacity: 0; } 10%, 82% { opacity: 1; } 100% { opacity: 0; } }
+  .vs-side { display: flex; flex-direction: column; gap: 6px; padding: 26px 40px; }
+  .vs-side.you { align-items: flex-end; text-align: right; background: linear-gradient(270deg, rgba(var(--near-rgb, 226, 67, 42), 0.92), rgba(var(--near-rgb, 226, 67, 42), 0)); }
+  .vs-side.them { align-items: flex-start; background: linear-gradient(90deg, rgba(var(--far-rgb, 20, 163, 154), 0.92), rgba(var(--far-rgb, 20, 163, 154), 0)); }
+  .versus.show .vs-side.you { animation: slideL 0.5s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .versus.show .vs-side.them { animation: slideR 0.5s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  @keyframes slideL { from { transform: translateX(-60px); } }
+  @keyframes slideR { from { transform: translateX(60px); } }
+  .vs-side small { font-size: 11px; font-weight: 900; letter-spacing: 0.3em; opacity: 0.85; }
+  .vs-side b { font-size: clamp(30px, 4.6vw, 56px); font-weight: 950; font-style: italic; line-height: 1; text-shadow: 0 4px 24px rgba(0, 0, 0, 0.4); }
+  .vs-side span { font-size: 13px; letter-spacing: 0.08em; }
+  .vs-mid { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0 20px; }
+  .vs-mid b { font-size: 64px; font-weight: 950; font-style: italic; color: var(--ball); text-shadow: 0 0 30px rgba(217, 242, 58, 0.6); }
+  .vs-mid span { font-size: 11px; font-weight: 900; letter-spacing: 0.24em; white-space: nowrap; text-shadow: 0 2px 10px #000; }
+
+  /* rewards in the end-of-match card */
+  #over .card { max-width: min(980px, 96vw); max-height: 96vh; overflow-y: auto; }
+  .over-body { display: grid; gap: 26px; align-items: start; }
+  .over-body:has(#over-rewards:not(:empty)) { grid-template-columns: minmax(300px, 1fr) minmax(340px, 1.1fr); }
+  .over-body:has(#over-rewards:not(:empty)) #over-stats td { padding: 5px 10px; }
+  .over-body #over-rewards { margin-top: 0; padding-top: 0; border-top: 0; }
+  #over-rewards:empty { display: none; }
+  #over-rewards { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); text-align: left; }
+  .rw-row { display: flex; gap: 10px; flex-wrap: wrap; }
+  .rw-pill { flex: 1; min-width: 110px; padding: 10px 12px; background: rgba(255, 255, 255, 0.05); }
+  .rw-pill small { display: block; font-size: 9.5px; letter-spacing: 0.18em; color: var(--muted); }
+  .rw-pill b { font-size: 22px; font-variant-numeric: tabular-nums; }
+  .rw-pill.coins b { color: #ffd23f; }
+  .rw-pill.up b { color: #7dffa0; } .rw-pill.down b { color: #ff7a6b; }
+  .rw-xp { margin: 12px 0 4px; font-size: 11px; color: var(--muted); display: flex; justify-content: space-between; }
+  .rw-xpbar { height: 6px; background: rgba(255, 255, 255, 0.1); }
+  .rw-xpbar i { display: block; height: 100%; width: 0; background: var(--ball); transition: width 1.2s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .rw-items { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+  .rw-item { flex: 1; min-width: 160px; padding: 10px 12px; border-top: 3px solid var(--rar); background: color-mix(in srgb, var(--rar) 12%, rgba(255, 255, 255, 0.03)); animation: flipIn 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+  .rw-item small { font-size: 9.5px; font-weight: 900; letter-spacing: 0.18em; color: var(--rar); }
+  .rw-item b { display: block; font-size: 14px; margin-top: 2px; }
+  @keyframes flipIn { from { opacity: 0; transform: perspective(500px) rotateY(80deg); } }
+  .rw-achs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .rw-achs span { padding: 6px 10px; background: rgba(255, 210, 63, 0.1); border: 1px solid rgba(255, 210, 63, 0.35); font-size: 12px; color: #ffe9a0; }
+  .rw-achs span b { color: #ffd23f; }
+  .rw-note { display: block; text-align: left; margin-top: 10px; padding: 9px 12px; background: rgba(217, 242, 58, 0.08); border-left: 3px solid var(--ball); font-size: 13px; }
+  .rw-note.ach { border-left-color: #ffd23f; background: rgba(255, 210, 63, 0.08); }
+  .rw-note b { display: inline; color: var(--ball); }
+  .rw-note.ach b { color: #ffd23f; }
+  .modal .row button[hidden] { display: none; }
+
+  #toast { position: fixed; left: 50%; bottom: 40px; z-index: 30; transform: translate(-50%, 20px); padding: 12px 20px; background: rgba(9, 24, 20, 0.95); border: 1px solid #dce86a;
+    color: #fff; font-size: 13px; opacity: 0; pointer-events: none; transition: opacity 0.25s, transform 0.25s; max-width: 90vw; }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+  #toast b { color: #dce86a; }
+  #fps { position: fixed; right: 10px; bottom: 10px; z-index: 30; padding: 3px 7px; background: rgba(0, 0, 0, 0.55); font: 11px ui-monospace, Menlo, monospace; color: #7dffa0; pointer-events: none; }
+  @media (max-width: 820px) {
+    .topbar { padding-right: 70px; }
+    .topbar .brand, .pc-stat:not(.coins) { display: none; }
+    .bracket, .daily, .two-col, .two-col-panel { grid-template-columns: 1fr; }
+    .cabinet { grid-template-columns: repeat(4, 1fr); }
+    .statbars { grid-template-columns: repeat(2, 1fr); }
+  }
+  /* energy meters on the scorebug, and the between-points fuel bar */
+  .sb-row { position: relative; }
+  .sb-row .en { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(255, 255, 255, 0.12); }
+  .sb-row .en > i { display: block; height: 100%; width: 100%; background: #7dffa0; transition: width 0.4s linear, background 0.3s; }
+  .sb-row .en.low > i { background: #ffb02e; }
+  .sb-row .en.tweak > i { background: #ff5a5a; }
+  #fuel { position: absolute; left: 24px; top: 40%; transform: translate(-12px, 0); display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 8px;
+    background: rgba(10, 16, 24, 0.8); border: 1px solid rgba(255, 255, 255, 0.14); opacity: 0; pointer-events: none; transition: opacity 0.2s, transform 0.2s; }
+  body.fuel-open #fuel { opacity: 1; pointer-events: auto; transform: translate(0, 0); }
+  #fuel .fu-label { font-size: 9px; letter-spacing: 0.14em; text-transform: uppercase; color: #c9d4df; max-width: 60px; text-align: center; line-height: 1.3; }
+  #fuel button { position: relative; width: 48px; height: 48px; border: 1px solid rgba(255, 255, 255, 0.2); background: rgba(255, 255, 255, 0.06); cursor: pointer; padding: 6px; }
+  #fuel button:disabled { opacity: 0.3; cursor: default; }
+  #fuel button:not(:disabled):hover { background: rgba(217, 242, 58, 0.16); border-color: #d9f23a; }
+  #fuel .ic svg { width: 100%; height: 100%; display: block; }
+  #fuel kbd { position: absolute; left: 2px; top: 1px; font-size: 9px; color: #c9d4df; }
+  #fuel b { position: absolute; right: 3px; bottom: 1px; font-size: 11px; color: #fff; }
+  .fuel-grid .gear .ic { width: 38px; height: 38px; display: block; margin-bottom: 6px; }
+  .fuel-grid .gear .ic svg { width: 100%; height: 100%; }
+</style>
+<style id="mobile-css">
+  /* ============================================================ mobile browsers
+     Classes on <html> come from src/mobile.js: is-touch, is-phone, is-ios, is-portrait, is-standalone. */
+  :root { --sat: env(safe-area-inset-top, 0px); --sar: env(safe-area-inset-right, 0px); --sab: env(safe-area-inset-bottom, 0px); --sal: env(safe-area-inset-left, 0px); }
+  html, body { height: 100%; height: 100dvh; overscroll-behavior: none; }
+  body { -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  input, textarea { user-select: text; -webkit-user-select: text; -webkit-touch-callout: default; }
+  html.is-touch { touch-action: pan-x pan-y; }
+  button, label, input { touch-action: manipulation; }
+  #stage, #stage canvas, #touch-layer { touch-action: none; }
+  .menu-home, .menu-card, .panel.create, .ach-list, #over .card { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+
+  /* hook for the touch controls: off on desktop, on (and clear of the notch) during play on touch devices.
+     It sits under #hud (z-index 2) so HUD buttons such as the #fuel bar stay tappable. On phones #fuel is a
+     row at top centre (about 120-180px down, between points only), so keep touch buttons in the lower corners. */
+  #touch-layer { display: none; position: fixed; inset: 0; z-index: 1; pointer-events: none;
+    padding: var(--sat) var(--sar) var(--sab) var(--sal); }
+  html.is-touch body:not(.menu-open) #touch-layer { display: block; }
+
+  /* fullscreen button (touch devices; desktops have F11) */
+  #btn-fs { position: fixed; z-index: 9; top: calc(18px + var(--sat)); right: calc(74px + var(--sar)); width: 44px; height: 44px; padding: 0;
+    display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--line); background: rgba(10, 16, 24, 0.6); color: #fff; cursor: pointer; }
+  #btn-fs[hidden], html:not(.is-touch) #btn-fs, body:not(.menu-open):not(.paused) #btn-fs { display: none; }
+  #btn-fs .fs-label, #btn-fs .exit, #btn-fs.on .enter { display: none; }
+  #btn-fs.on .exit { display: inline; }
+  .menu-open #btn-fs { top: calc(13px + var(--sat)); right: calc(70px + var(--sar)); border-radius: 0; border-color: rgba(244, 242, 226, 0.5); background: rgba(13, 31, 26, 0.35); color: #f0eddd; }
+
+  /* safe areas (notch / home indicator) on touch devices */
+  html.is-touch #scorebug { top: calc(22px + var(--sat)); left: calc(22px + var(--sal)); }
+  html.is-touch .replaying #scorebug { top: calc(9dvh + 18px); }
+  html.is-touch #servecall { left: calc(22px + var(--sal)); }
+  html.is-touch #feed { right: calc(24px + var(--sar)); }
+  html.is-touch #hint { right: calc(22px + var(--sar)); bottom: calc(18px + var(--sab)); }
+  html.is-touch #lower { left: calc(22px + var(--sal)); bottom: calc(64px + var(--sab)); }
+  html.is-touch #power { bottom: calc(26px + var(--sab)); }
+  html.is-touch #fuel { left: calc(24px + var(--sal)); }
+  html.is-touch #fuel kbd { display: none; }
+  html.is-touch #replay-tag { right: calc(28px + var(--sar)); }
+  html.is-touch #btn-mute { top: calc(18px + var(--sat)); right: calc(22px + var(--sar)); width: 44px; height: 44px; }
+  html.is-touch .menu-open #btn-mute { top: calc(13px + var(--sat)); right: calc(18px + var(--sar)); width: 44px; min-width: 0; height: 44px; padding: 0; }
+  html.is-touch .menu-open #btn-mute .mute-label { display: none; }
+  html.is-touch .topbar { padding-left: calc(22px + var(--sal)); padding-right: calc(130px + var(--sar)); padding-top: calc(12px + var(--sat)); }
+  html.is-touch .menu-home, html.is-touch .menu-card { padding-left: calc(22px + var(--sal)); padding-right: calc(22px + var(--sar)); padding-bottom: calc(24px + var(--sab)); }
+  html.is-touch #toast { bottom: calc(24px + var(--sab)); }
+
+  /* keyboard / mouse hints mean nothing on a touchscreen */
+  html.is-touch .menu-subhint, html.is-touch .menu-foot, html.is-touch #helpbar, html.is-touch #pause .sub { display: none; }
+
+  /* finger-sized targets */
+  html.is-touch .menu-formats button, html.is-touch .tabs button, html.is-touch .ghost, html.is-touch .modal button { min-height: 44px; }
+  html.is-touch .menu-formats button { padding: 0 14px; }
+  html.is-touch .menu-action.slim, html.is-touch .menu-action { min-height: 44px; }
+  html.is-touch .menu-card .back { min-height: 44px; display: flex; align-items: center; font-size: 13px; margin-bottom: 2px; }
+  html.is-touch .menu-toggle { min-height: 44px; margin: 2px 0; }
+  html.is-touch .menu-toggle input { width: 22px; height: 22px; }
+  html.is-touch .swatches { gap: 8px; }
+  html.is-touch .swatches button { width: 36px; height: 36px; }
+  html.is-touch .field input { height: 44px; }
+  html.is-touch .ld-start { min-height: 48px; }
+  html.is-touch .profile-chip { min-height: 44px; }
+
+  /* rotate-your-phone overlay: gameplay is landscape only (menus still work upright) */
+  #rotate { display: none; position: fixed; inset: 0; z-index: 40; place-items: center; padding: 24px; text-align: center;
+    background: radial-gradient(ellipse at 50% 40%, #17352b 0%, #0b1a16 55%, #05090c 100%); }
+  @media (orientation: portrait) {
+    html.is-touch body:not(.menu-open) #rotate { display: grid; }
+  }
+  .rot-phone { position: relative; width: 48px; height: 82px; margin: 0 auto 28px; border: 3px solid var(--ball); border-radius: 10px;
+    box-shadow: 0 0 30px rgba(217, 242, 58, 0.25); animation: rotPhone 2.4s cubic-bezier(0.6, 0, 0.3, 1) infinite; }
+  .rot-phone::before { content: ""; position: absolute; inset: 7px 4px 12px; border-radius: 3px; background: linear-gradient(180deg, #8fc3ee 0 45%, #285996 45%); opacity: 0.8; }
+  .rot-phone i { position: absolute; left: 50%; bottom: 4px; width: 14px; height: 3px; margin-left: -7px; border-radius: 2px; background: var(--ball); }
+  @keyframes pageFade { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes rotPhone { 0%, 18% { transform: rotate(0); } 48%, 82% { transform: rotate(-90deg); } 100% { transform: rotate(0); } }
+  #rotate b { display: block; color: #fff9e7; font-size: 26px; font-weight: 950; font-style: italic; letter-spacing: 0.06em; }
+  #rotate span { display: block; max-width: 270px; margin: 10px auto 0; color: #b9c9be; font-size: 14px; line-height: 1.5; }
+
+  /* iPhone: no Fullscreen API, so explain Add to Home Screen */
+  #a2hs { position: fixed; inset: 0; z-index: 41; display: none; align-items: flex-end; justify-content: center;
+    padding: 12px calc(12px + var(--sar)) calc(12px + var(--sab)) calc(12px + var(--sal)); background: rgba(4, 7, 11, 0.6); }
+  #a2hs.show { display: flex; }
+  .a2hs-card { width: min(470px, 100%); max-height: 100%; overflow-y: auto; padding: 16px 20px; border-top: 2px solid #dce86a;
+    background: rgba(13, 31, 26, 0.97); color: #e1e8dc; font-size: 13px; line-height: 1.5; box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.4); }
+  .a2hs-card > b { color: #dce86a; font-size: 12px; letter-spacing: 0.16em; }
+  .a2hs-card p { margin: 6px 0 0; }
+  .a2hs-card ol { margin: 8px 0 0; padding-left: 20px; }
+  .a2hs-card li { margin: 3px 0; }
+  .a2hs-card .menu-primary { margin-top: 12px; }
+  .ios-share { display: inline-block; width: 14px; height: 17px; vertical-align: -3px; background: no-repeat center / contain
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 17' fill='none' stroke='%23dce86a' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 1v10M3.5 4.5 7 1l3.5 3.5'/%3E%3Cpath d='M4.5 7H1.5v9h11V7h-3'/%3E%3C/svg%3E"); }
+
+  /* dynamic viewport height (the toolbar on phones comes and goes) */
+  .replaying .letterbox div { height: 9dvh; }
+  .replaying #scorebug { top: calc(9dvh + 18px); }
+  #replay-tag { top: calc(9dvh + 20px); }
+  #over .card { max-height: 96dvh; }
+  .panel.create { max-height: calc(100dvh - 100px); }
+
+  /* ------------------------------------------------------------ small screens: phones in landscape */
+  @media (max-height: 520px) {
+    /* HUD */
+    #scorebug, html.is-touch #scorebug { top: calc(10px + var(--sat)); left: calc(12px + var(--sal)); width: 236px; }
+    .sb-top { height: 18px; padding: 0 9px; font-size: 8.5px; }
+    .sb-row { grid-template-columns: 5px 16px 1fr 24px 40px; height: 28px; }
+    .sb-row .name { font-size: 13px; }
+    .sb-row .name small { margin-left: 5px; font-size: 8px; }
+    .sb-row .srv { width: 12px; height: 12px; font-size: 7px; }
+    .sb-row .sb-games { font-size: 11px; }
+    .sb-row .sb-pts { font-size: 18px; }
+    .replaying #scorebug, html.is-touch .replaying #scorebug { top: calc(9dvh + 8px); }
+    #servecall, html.is-touch #servecall { top: calc(92px + var(--sat)); left: calc(12px + var(--sal)); width: 250px; }
+    #servecall-score { padding: 5px 11px 6px; font-size: 20px; }
+    #servecall-score small { margin-bottom: 3px; font-size: 8px; }
+    #servecall-hint { padding: 6px 9px; font-size: 11px; line-height: 1.45; }
+    #callout { top: 8dvh; }
+    #callout-big { font-size: 38px; }
+    #callout-sub { margin-top: 6px; padding: 4px 12px; font-size: 11px; }
+    #feed, html.is-touch #feed { right: calc(12px + var(--sar)); top: 30%; gap: 5px; }
+    .fb { gap: 8px; padding: 5px 10px; border-left-width: 3px; }
+    .fb .t { font-size: 11px; }
+    .fb .q { font-size: 9px; }
+    .fb .mph { font-size: 15px; }
+    .fb .mph small { font-size: 8px; }
+    #indicators { top: 57%; gap: 6px; }
+    #indicators span { padding: 4px 10px; font-size: 10px; }
+    #flash { font-size: 16px; }
+    #hint, html.is-touch #hint { right: calc(12px + var(--sar)); bottom: calc(10px + var(--sab)); padding: 6px 11px; font-size: 11px; }
+    #helpbar { bottom: 10px; left: 12px; padding: 5px 10px; font-size: 10px; gap: 8px; }
+    #power, html.is-touch #power { bottom: calc(14px + var(--sab)); width: 190px; }
+    #power .pw-label { margin-bottom: 4px; font-size: 11px; }
+    #power.idle .pw-label { font-size: 10px; }
+    #power.cue .pw-label { font-size: 15px; }
+    #power .pw-track { height: 8px; }
+    #power .pw-scale { font-size: 8px; }
+    /* fuel: one row at top centre, below the callout and clear of the bottom corners where thumbs go */
+    #fuel, html.is-touch #fuel { top: calc(120px + var(--sat)); left: 50%; bottom: auto; flex-direction: row; gap: 6px; padding: 6px 8px; transform: translate(-50%, -8px); }
+    body.fuel-open #fuel { transform: translate(-50%, 0); }
+    #fuel .fu-label { max-width: 58px; font-size: 8.5px; }
+    #fuel button { width: 44px; height: 44px; padding: 5px; }
+    #lower, html.is-touch #lower { left: calc(12px + var(--sal)); bottom: calc(40px + var(--sab)); height: 34px; }
+    #lower .nm { padding: 0 12px; font-size: 17px; }
+    #lower .st { gap: 6px; padding: 0 12px; font-size: 10px; }
+    #lower .st b { font-size: 15px; }
+    #replay-tag { top: calc(9dvh + 10px); gap: 7px; font-size: 14px; }
+    html.is-touch #replay-tag { right: calc(80px + var(--sar)); }
+    #replay-tag small { font-size: 9px; }
+    #wipe i::after { font-size: 22px; }
+    #online-banner { top: calc(10px + var(--sat)); padding: 6px 10px; font-size: 9.5px; }
+    #btn-mute, html.is-touch #btn-mute { top: calc(10px + var(--sat)); right: calc(12px + var(--sar)); }
+    #btn-fs { top: calc(10px + var(--sat)); right: calc(64px + var(--sar)); }
+    html.is-touch .menu-open #btn-mute { top: calc(6px + var(--sat)); right: calc(12px + var(--sar)); }
+    .menu-open #btn-fs { top: calc(6px + var(--sat)); right: calc(64px + var(--sar)); }
+
+    /* overlays */
+    .vs-side { padding: 14px 20px; gap: 4px; }
+    .vs-side b { font-size: clamp(22px, 4vw, 32px); }
+    .vs-side small { font-size: 9px; }
+    .vs-side span { font-size: 11px; }
+    .vs-mid { padding: 0 10px; }
+    .vs-mid b { font-size: 42px; }
+    .vs-mid span { font-size: 9px; }
+    .travel-card b { margin: 6px 0 12px; font-size: 30px; }
+    .travel-card .bar { width: 220px; }
+    #toast, html.is-touch #toast { bottom: calc(14px + var(--sab)); padding: 9px 14px; font-size: 12px; }
+    .modal .card { min-width: 0; width: auto; max-width: calc(100vw - 24px - var(--sal) - var(--sar)); max-height: calc(100dvh - 16px); overflow-y: auto; padding: 16px 20px; }
+    .modal h2 { font-size: 28px; }
+    .modal .sub { margin: 4px 0 10px; font-size: 12px; }
+    .modal .row { flex-wrap: wrap; margin-top: 14px; }
+    .modal button { height: 44px; padding: 0 16px; font-size: 12px; }
+    #over .card { max-width: min(980px, calc(100vw - 16px - var(--sal) - var(--sar))); padding: 12px 18px 14px; }
+    #over-games { margin-bottom: 8px; }
+    #over-games span { padding: 4px 9px; font-size: 11px; }
+    #over-stats { font-size: 12px; }
+    #over-stats th { padding: 3px 8px; font-size: 10px; }
+    #over-stats td { padding: 3px 8px; }
+    .over-body { gap: 18px; }
+    .over-body:has(#over-rewards:not(:empty)) { grid-template-columns: minmax(260px, 1fr) minmax(300px, 1.1fr); }
+    .over-body:has(#over-rewards:not(:empty)) #over-stats td { padding: 2px 8px; }
+    .rw-pill { min-width: 90px; padding: 6px 10px; }
+    .rw-pill b { font-size: 17px; }
+    .rw-note { margin-top: 6px; padding: 6px 10px; font-size: 12px; }
+    .rw-items { margin-top: 8px; }
+    .rw-item { min-width: 130px; padding: 7px 10px; }
+
+    /* loading */
+    .ld-ball { width: 36px; height: 36px; margin-bottom: 12px; }
+    .ld-title { font-size: 40px; }
+    .ld-sub { font-size: 10px; }
+    .ld-bar { margin: 16px auto 8px; }
+    .ld-tip { margin-top: 10px; min-height: 0; font-size: 12px; }
+    .ld-start { margin-top: 14px; }
+
+    /* menus */
+    .topbar, html.is-touch .topbar { padding-top: calc(6px + var(--sat)); padding-left: calc(14px + var(--sal)); padding-right: calc(124px + var(--sar)); }
+    html:not(.is-touch) .topbar { padding-right: 120px; }
+    .topbar .brand b { font-size: 11px; }
+    .topbar .brand span { font-size: 8px; }
+    .profile-chip { gap: 9px; padding: 3px 10px 3px 3px; }
+    .pc-level { width: 32px; height: 32px; font-size: 14px; }
+    .pc-main { min-width: 96px; }
+    .pc-main b { font-size: 12px; }
+    .pc-main small { font-size: 9px; }
+    .pc-stat { padding-left: 9px; }
+    .pc-stat b { font-size: 13px; }
+    .menu-home, .menu-card { padding-top: 54px; padding-bottom: calc(14px + var(--sab)); }
+    html.is-touch .menu-home, html.is-touch .menu-card { padding-top: calc(54px + var(--sat)); padding-bottom: calc(14px + var(--sab)); }
+    .menu-card { justify-content: flex-start; }
+    /* the back link takes the brand's place in the top row */
+    .topbar .brand { display: none; }
+    .topbar { justify-content: flex-end; }
+    #menu:has(#menu-home:not([hidden])) .topbar { justify-content: space-between; }
+    #menu:has(#menu-home:not([hidden])) .topbar .brand { display: flex; }
+    /* pages scroll below the top bar, never under the profile chip */
+    .menu-card, html.is-touch .menu-card { height: calc(100% - 54px - var(--sat)); min-height: 0; margin-top: calc(54px + var(--sat)); padding-top: 0; }
+    /* a transform animation would make the card the containing block of the fixed back link: fade only */
+    @media (prefers-reduced-motion: no-preference) { .menu-card.menu-screen:not([hidden]) { animation-name: pageFade; } }
+    .menu-card .back, .menu-card .back.wide, html.is-touch .menu-card .back { position: fixed; z-index: 4; top: calc(6px + var(--sat)); left: calc(14px + var(--sal));
+      width: auto; min-height: 44px; margin: 0; padding: 0 14px 0 0; }
+    .menu-card .panel { padding: 12px 16px; }
+    .menu-card h2 { font-size: 23px; }
+    .menu-card .hint { margin: 3px 0 8px; font-size: 11.5px; }
+    .menu-section-label { margin: 10px 0 5px; }
+    .menu-choice { min-height: 50px; margin-top: 5px; padding: 7px 12px; }
+    .menu-primary { min-height: 46px; margin-top: 12px; }
+    .head-stat b { font-size: 21px; }
+
+    /* home: title on the left, actions on the right */
+    .menu-home .hero { display: grid; grid-template-columns: minmax(170px, 0.8fr) minmax(330px, 1.2fr); grid-template-rows: auto auto 1fr; column-gap: clamp(16px, 4vw, 40px);
+      width: min(820px, 100%); margin: 0; }
+    .menu-home .eyeline { grid-column: 1; grid-row: 1; align-self: end; font-size: 9px; }
+    .menu-home h1 { grid-column: 1; grid-row: 2; margin: 6px 0 4px; font-size: clamp(40px, 7.4vw, 60px); }
+    .menu-home .tagline { grid-column: 1; grid-row: 3; margin: 0; font-size: 12px; }
+    .menu-home .menu-actions { grid-column: 2; grid-row: 1 / span 3; gap: 5px; }
+    .menu-action { min-height: 44px; }
+    .menu-action.primary { min-height: 48px; font-size: 14px; }
+    .menu-action small { font-size: 10px; }
+    .menu-action.slim { min-height: 44px; }
+    .menu-tile { min-height: 48px; padding: 5px 10px; gap: 1px; }
+    .menu-foot { bottom: 6px; }
+
+    /* panels */
+    .tour { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 8px; margin-top: 8px; }
+    .ev-card { min-height: 104px; gap: 4px; padding: 10px 12px; }
+    .ev-card b { font-size: 15px; }
+    .bracket { gap: 8px; margin: 10px 0 4px; }
+    .rival { padding: 10px; }
+    .rival .nm { margin: 5px 0 2px; font-size: 14px; }
+    .rival .av { width: 28px; height: 28px; }
+    .ev-actions { margin-top: 10px; }
+    .arena-grid { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; }
+    .arena { min-height: 66px; padding: 8px; }
+    .arena b { font-size: 11px; }
+    .arena.locked .lock { margin-top: 4px; padding: 2px 6px; font-size: 10px; }
+    #btn-quick-go { position: sticky; bottom: 0; z-index: 2; box-shadow: 0 -10px 18px rgba(13, 31, 26, 0.95); }
+    .statbars { gap: 10px; margin: 8px 0 10px; }
+    .tabs { margin-bottom: 8px; }
+    .gear-grid { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; min-height: 0; }
+    .gear { padding: 10px; gap: 4px; }
+    .gear .sw { height: 42px; }
+    .gear .bl { min-height: 0; }
+    .box-offer { margin-top: 10px; padding: 10px; gap: 12px; }
+    .box-art { width: 44px; height: 44px; flex: 0 0 auto; }
+    .venue-grid { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px; }
+    .cabinet { gap: 6px; margin: 8px 0 10px; }
+    .trophy { padding: 8px 4px; font-size: 9px; }
+    .trophy i { width: 26px; height: 32px; }
+    .ach-list { max-height: none; }
+    .two-col { gap: 16px; }
+    .two-col-panel { gap: 18px; }
+    .daily { gap: 14px; margin-top: 8px; }
+    .daily .big { font-size: 22px; }
+    .panel.create, html.is-touch .panel.create { max-height: none; overflow: visible; }
+    .field { grid-template-columns: 78px 1fr; margin: 6px 0; }
+  }
+
+  /* ------------------------------------------------------------ small screens: phones upright (menus only) */
+  @media (max-width: 600px) {
+    .topbar, html.is-touch .topbar { padding-left: calc(14px + var(--sal)); padding-right: calc(120px + var(--sar)); }
+    html:not(.is-touch) .topbar { padding-right: 110px; }
+    .topbar .brand { display: none; }
+    .pc-stat b { white-space: nowrap; }
+    .profile-chip { min-width: 0; max-width: 100%; gap: 9px; padding-right: 10px; }
+    .pc-main { min-width: 0; overflow: hidden; }
+    .pc-main b, .pc-main small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .pc-stat { padding-left: 9px; }
+    /* pages scroll below the top bar */
+    .menu-card, html.is-touch .menu-card { justify-content: flex-start; height: calc(100% - 64px - var(--sat)); min-height: 0; margin-top: calc(64px + var(--sat)); padding-top: 6px; }
+    .tabs { overflow-x: auto; scrollbar-width: none; }
+    .tabs button { flex: 0 0 auto; padding: 9px 11px; }
+    .menu-home .hero { margin: 26px 0 0; width: 100%; }
+    .menu-home, html.is-touch .menu-home { padding-top: calc(66px + var(--sat)); }
+    .menu-card .panel.wide, .menu-card .back.wide, .menu-card .panel, .menu-card .back { width: 100%; }
+    .modal .card { min-width: 0; width: calc(100vw - 24px); padding: 20px 16px; }
+    .modal h2 { font-size: 32px; }
+    .modal .row { flex-wrap: wrap; }
+    .over-body:has(#over-rewards:not(:empty)) { grid-template-columns: 1fr; }
+    .cabinet { grid-template-columns: repeat(4, 1fr); }
+    .arena-grid { grid-template-columns: repeat(2, 1fr); }
+    .gear-grid, .venue-grid { grid-template-columns: 1fr; }
+    .box-offer { flex-wrap: wrap; }
+    .vs-side { padding: 18px 14px; }
+    .vs-mid b { font-size: 40px; }
+    .versus { grid-template-columns: 1fr; grid-template-rows: 1fr auto 1fr; }
+    .vs-side.you, .vs-side.them { align-items: center; text-align: center; }
+  }
+</style>
+<style id="polish-css">
+  /* ============================================================ polish: coin icon, menu motion, focus, accessibility swatches */
+  :root { --coin: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7.4' fill='%23c98f00'/%3E%3Ccircle cx='8' cy='7.6' r='6.7' fill='%23ffd23f'/%3E%3Ccircle cx='8' cy='7.6' r='4.5' fill='none' stroke='%23d99a00' stroke-width='1.2'/%3E%3Cpath d='M5.5 5.3a3.4 3.4 0 0 1 3-1.5' stroke='%23fff6c2' stroke-width='1.2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E"); }
+  .coin-ico { display: inline-block; width: 0.9em; height: 0.9em; margin-right: 0.28em; vertical-align: -0.1em; background: var(--coin) center / contain no-repeat; }
+  .swatch { display: inline-block; width: 10px; height: 10px; margin-right: 6px; vertical-align: -1px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35); }
+  .swatch + .swatch { margin-left: -9px; }
+  .menu-setting-row.a11y { grid-template-columns: auto 1fr; }
+  .menu-primary .coin-ico { filter: drop-shadow(0 0 0.7px rgba(21, 37, 31, 0.95)); }
+  @media (max-width: 560px) { .menu-setting-row.a11y { grid-template-columns: 1fr; } }
+
+  .menu-screen:not([hidden]) { animation: pageIn 200ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+  @keyframes pageIn { from { opacity: 0; transform: translateX(10px); } to { opacity: 1; transform: none; } }
+  .menu-action, .menu-choice, .menu-primary, .menu-tile, .menu-formats button, .modal button, .ev-card, .ghost, .profile-chip, .menu-card .back {
+    transition: background-color 0.16s, border-color 0.16s, color 0.16s, filter 0.16s, outline-color 0.16s, box-shadow 0.16s, transform 0.12s;
+  }
+  .menu-formats button:hover:not(.active):not(:disabled) { border-color: rgba(244, 242, 226, 0.7); background: rgba(255, 255, 255, 0.07); }
+  .menu-action:active:not(:disabled), .menu-choice:active:not(:disabled), .menu-tile:active:not(:disabled), .ev-card:active:not(:disabled),
+  .menu-formats button:active:not(:disabled), .modal button:active:not(:disabled), .ghost:active:not(:disabled) { transform: scale(0.98); }
+  .menu-primary:active:not(:disabled) { transform: scale(0.99); filter: brightness(0.94); }
+  .menu-formats button:focus-visible, .modal button:focus-visible, .menu-primary:focus-visible, .ghost:focus-visible,
+  .menu-card .back:focus-visible, .profile-chip:focus-visible, .menu-toggle input:focus-visible { outline: 3px solid var(--ball); outline-offset: 3px; }
+  /* gamepad navigation focuses programmatically: always show where focus is */
+  .pad-nav :focus { outline: 3px solid var(--ball) !important; outline-offset: 3px; }
+  @media (prefers-reduced-motion: reduce) {
+    .menu-screen:not([hidden]) { animation: none; }
+    .menu-action, .menu-choice, .menu-primary, .menu-tile, .menu-formats button, .modal button, .ev-card, .ghost, .profile-chip, .menu-card .back { transition: none; }
+    .menu-action:active, .menu-choice:active, .menu-tile:active, .ev-card:active, .menu-formats button:active, .modal button:active, .ghost:active, .menu-primary:active { transform: none !important; }
+  }
+  #power .pw-track, #power .pw-scale { display: none; }
+  /* the Academy: a slim progress bar up top, Coach Rae talking in the corner */
+  #tut { position: absolute; inset: 0; z-index: 6; pointer-events: none; opacity: 0; transition: opacity 0.25s; }
+  #tut.show { opacity: 1; }
+  #tut .tut-bar { position: absolute; top: calc(14px + var(--sat, 0px)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px;
+    padding: 6px 8px 6px 14px; border-radius: 999px; background: rgba(9, 24, 20, 0.82); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3); white-space: nowrap; }
+  #tut .tut-bar small { font-size: 11px; font-weight: 900; letter-spacing: 0.16em; color: #d9f23a; }
+  #tut .tut-bar .ghost { min-height: 26px; padding: 0 10px; font-size: 10px; pointer-events: auto; border-radius: 999px; }
+  #tut #tut-dots { display: flex; gap: 4px; }
+  #tut #tut-dots span { width: 6px; height: 6px; border-radius: 50%; background: rgba(255, 255, 255, 0.2); }
+  #tut #tut-dots span.on { background: #d9f23a; }
+  #tut #tut-dots span.done { background: #7dffa0; }
+  #tut #tut-goal { display: flex; align-items: center; gap: 4px; }
+  #tut #tut-goal:empty { display: none; }
+  #tut #tut-goal span { width: 16px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.18); }
+  #tut #tut-goal span.ok { background: #7dffa0; box-shadow: 0 0 8px rgba(125, 255, 160, 0.6); }
+  #tut #tut-goal em { margin-left: 3px; font-style: normal; font-size: 11px; font-weight: 800; color: #c9d4df; }
+  #tut .tut-coach { position: absolute; left: calc(18px + var(--sal, 0px)); bottom: 78px; display: flex; align-items: flex-end; gap: 10px; max-width: min(470px, 46vw); }
+  #tut .coach-face { flex: none; width: 74px; height: 74px; border-radius: 50%; border: 3px solid #d9f23a; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35); overflow: hidden;
+    animation: coachBob 3.2s ease-in-out infinite; }
+  #tut .coach-face svg { display: block; width: 100%; height: 100%; }
+  #tut .coach-face .mouth { transform-origin: 40px 45.5px; }
+  #tut.talking .coach-face .mouth { animation: coachTalk 0.18s ease-in-out infinite alternate; }
+  @keyframes coachTalk { from { transform: scale(1, 0.6); } to { transform: scale(0.85, 2.6); } }
+  @keyframes coachBob { 50% { transform: translateY(-3px); } }
+  #tut .coach-bubble { position: relative; margin-bottom: 18px; padding: 10px 14px 10px; border-radius: 16px 16px 16px 4px; background: rgba(250, 252, 247, 0.96); color: #10171d;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35); animation: bubbleIn 0.25s cubic-bezier(0.2, 0.9, 0.3, 1.3); }
+  #tut .coach-bubble::before { content: ''; position: absolute; left: -7px; bottom: 6px; border: 7px solid transparent; border-right-color: rgba(250, 252, 247, 0.96); border-left: 0; }
+  @keyframes bubbleIn { from { transform: scale(0.85) translateY(6px); opacity: 0; } }
+  #tut b#tut-title { display: block; font-size: 11px; font-weight: 900; letter-spacing: 0.14em; text-transform: uppercase; color: #1d6b45; }
+  #tut p { margin: 3px 0 0; font-size: 14px; line-height: 1.42; color: #10171d; }
+  #tut p kbd, #tut #tut-status kbd { font-size: 11px; color: #10171d; background: #e7ece4; border-color: #b9c3bb; }
+  #tut #tut-status { margin-top: 5px; font-size: 13px; font-weight: 800; color: #3b4a55; }
+  #tut #tut-status:empty { display: none; }
+  #tut #tut-status.ok { color: #148a4b; }
+  #tut #tut-status.bad { color: #c2391f; }
+  #tut #tut-next { margin-top: 8px; pointer-events: auto; min-height: 32px; font-size: 12px; }
+  #tut.pass .coach-bubble { box-shadow: 0 0 0 3px #7dffa0, 0 10px 26px rgba(0, 0, 0, 0.35); }
+  #tut.pass b#tut-title::after { content: '  ✓ NICE'; color: #148a4b; }
+  /* the hand that shows a swipe (phones) */
+  #tut-hand { position: absolute; inset: 0; z-index: 5; pointer-events: none; opacity: 0; transition: opacity 0.2s; }
+  #tut-hand.show { opacity: 1; }
+  #tut-hand .trail { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  #tut-hand .trail path { fill: none; stroke: rgba(217, 242, 58, 0.85); stroke-width: 6px; stroke-linecap: round; stroke-linejoin: round;
+    stroke-dashoffset: var(--len); filter: drop-shadow(0 0 4px rgba(217, 242, 58, 0.8)); }
+  #tut-hand.g-swipe .trail path { animation: handTrail var(--dur) ease-in-out infinite; }
+  #tut-hand .finger { position: absolute; left: var(--x0); top: var(--y0); width: 46px; height: 58px; margin: -6px 0 0 -18px; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.45)); }
+  #tut-hand .finger svg { width: 100%; height: 100%; }
+  #tut-hand.g-swipe .finger { animation: handSwipe var(--dur) ease-in-out infinite; }
+  #tut-hand.g-tap .finger { animation: handTap var(--dur) ease-in-out infinite; }
+  #tut-hand.g-tap::after { content: ''; position: absolute; left: var(--x0); top: var(--y0); width: 60px; height: 60px; margin: -30px 0 0 -30px; border-radius: 50%;
+    border: 3px solid #d9f23a; animation: handRipple var(--dur) ease-out infinite; }
+  #tut-hand b { position: absolute; left: var(--x1); top: var(--y1); transform: translate(-50%, -150%); font-size: 22px; font-weight: 950; font-style: italic; color: #7dffa0;
+    text-shadow: 0 3px 12px rgba(0, 0, 0, 0.8); }
+  #tut-hand.now .finger { animation-duration: calc(var(--dur) * 0.7); }
+  @keyframes handSwipe {
+    0% { left: var(--x0); top: var(--y0); opacity: 0; transform: scale(1.1); }
+    12% { opacity: 1; transform: scale(0.95); }
+    55% { left: var(--x1); top: var(--y1); transform: scale(0.95); }
+    75%, 85% { left: var(--x2); top: var(--y2); opacity: 1; transform: scale(1.1); }
+    100% { left: var(--x2); top: var(--y2); opacity: 0; }
+  }
+  @keyframes handTrail { 0%, 12% { stroke-dashoffset: var(--len); opacity: 1; } 55% { stroke-dashoffset: 0; opacity: 1; } 85% { opacity: 0.9; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+  @keyframes handTap { 0%, 100% { transform: translateY(-14px); opacity: 0.4; } 35%, 55% { transform: translateY(0) scale(0.92); opacity: 1; } }
+  @keyframes handRipple { 0%, 35% { transform: scale(0.3); opacity: 0; } 45% { opacity: 1; } 100% { transform: scale(1.4); opacity: 0; } }
+  /* the Academy's "press now" prompt, under the action */
+  #tut-prompt {
+    position: absolute; left: 50%; bottom: 17%; transform: translate(-50%, 10px); display: flex; flex-direction: column; align-items: center; gap: 6px;
+    opacity: 0; transition: opacity 0.15s, transform 0.15s; pointer-events: none; text-align: center;
+  }
+  #tut-prompt.show { opacity: 1; transform: translate(-50%, 0); }
+  #tut-prompt kbd {
+    min-width: 64px; padding: 10px 16px; font-size: 30px; font-weight: 900; border-radius: 12px; background: var(--ball); color: var(--ink);
+    box-shadow: 0 6px 0 rgba(0, 0, 0, 0.35), 0 0 0 4px rgba(10, 16, 24, 0.5);
+  }
+  #tut-prompt b { font-size: 14px; letter-spacing: 0.18em; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.8); }
+  #tut-prompt small { font-size: 12px; font-weight: 900; letter-spacing: 0.24em; color: #7dffa0; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.8); }
+  #tut-prompt.now kbd { animation: keyPulse 0.6s ease-in-out infinite; }
+  @keyframes keyPulse { 50% { transform: scale(1.12); box-shadow: 0 6px 0 rgba(0, 0, 0, 0.35), 0 0 0 8px rgba(125, 255, 160, 0.55); } }
+  @media (max-height: 500px) { #tut-prompt { bottom: 12%; } #tut-prompt kbd { font-size: 22px; padding: 6px 12px; } }
+  /* the Academy has no score to show */
+  body.tutorial #scorebug, body.tutorial #servecall { display: none; }
+  html.is-touch #tut-prompt { left: auto; right: calc(5% + var(--sar)); bottom: 26%; transform: translate(0, 10px); max-width: 40vw; }
+  html.is-touch #tut-prompt.show { transform: none; }
+  html.is-touch #tut-prompt b { font-size: 11px; letter-spacing: 0.12em; }
+  /* phones in landscape: small coach, one short line, nothing over the middle of the court */
+  @media (max-height: 500px) {
+    #tut .tut-bar { top: calc(6px + var(--sat, 0px)); gap: 8px; padding: 3px 4px 3px 10px; }
+    #tut .tut-bar small { font-size: 9.5px; letter-spacing: 0.1em; }
+    #tut #tut-dots { display: none; }
+    #tut .tut-bar .ghost { min-height: 22px; font-size: 9px; }
+    #tut .tut-coach { left: calc(8px + var(--sal, 0px)); bottom: calc(8px + var(--sab, 0px)); max-width: min(330px, 40vw); gap: 6px; }
+    #tut .coach-face { width: 44px; height: 44px; border-width: 2px; }
+    #tut .coach-bubble { margin-bottom: 8px; padding: 6px 10px 7px; border-radius: 12px 12px 12px 3px; }
+    #tut b#tut-title { font-size: 9px; }
+    #tut p { font-size: 11.5px; line-height: 1.32; }
+    #tut #tut-status { margin-top: 2px; font-size: 11.5px; }
+    #tut.has-status p { display: none; }
+    #tut #tut-next { margin-top: 5px; min-height: 26px; font-size: 10px; }
+  }
+  body.tutorial #servecall-hint { display: none; }
 </style>
 </head>
 <body class="menu-open">
@@ -372,7 +1173,7 @@
 
 <div id="hud">
   <div id="scorebug">
-    <div class="sb-top"><span class="ev">OAK HOLLOW OPEN</span><span id="sb-info">GAME TO 11</span></div>
+    <div class="sb-top"><span class="ev" id="sb-event">QUICK MATCH</span><span id="sb-info">GAME TO 11</span></div>
     <div class="sb-row" id="sb-near" style="--team: var(--near)">
       <i class="bar"></i><i class="srv"></i><span class="name"><span id="sb-near-name">YOU</span></span><span class="sb-games"></span><span class="sb-pts">0</span>
     </div>
@@ -384,20 +1185,25 @@
   <div id="servecall"><div id="servecall-score"></div><div id="servecall-hint"></div></div>
   <div id="feed"></div>
   <div id="flash"></div>
-  <div id="indicators"><span id="ind-bounce">LET IT BOUNCE</span><span id="ind-kitchen">IN THE KITCHEN</span></div>
+  <div id="indicators"><span id="ind-bounce">LET IT BOUNCE</span><span id="ind-kitchen">IN THE KITCHEN · NO VOLLEY</span></div>
   <div id="hint"></div>
-  <div id="replay-tag"><i></i>REPLAY <small>click or Enter to skip</small></div>
+  <div id="replay-tag"><i></i>REPLAY <small>Click / Enter to skip</small></div>
+  <button id="btn-clip" type="button" aria-label="Save this replay as a video clip"><i></i><span class="idle">SAVE CLIP <kbd>G</kbd></span><span class="rec">RECORDING…</span></button>
   <div id="lower"><span class="nm"></span><span class="st"></span></div>
   <div id="helpbar">
     <span id="help-move">Your player moves on their own</span>
     <span id="help-aim"><kbd>mouse</kbd> aim</span>
-    <span id="help-shot"><kbd>left</kbd> drive <kbd>right</kbd> slice <kbd>middle</kbd> lob</span>
-    <span id="help-hold"><kbd>hold</kbd> more power</span>
+    <span id="help-shot"><kbd>J</kbd> drive <kbd>K</kbd> soft <kbd>L</kbd> lob <kbd>I</kbd> chop</span>
+    <span id="help-hold"><kbd>Shift</kbd> + shot: attack</span>
     <span><kbd>C</kbd>camera</span>
     <span id="help-pause"><kbd>P</kbd> pause</span>
   </div>
+  <div id="shot-keys" aria-hidden="true"></div>
+  <div id="grade" aria-live="polite"><span class="g"></span><span class="n"></span></div>
   <div id="power"><span class="pw-label"></span><div class="pw-track"><i class="pw-fill"></i></div><div class="pw-scale"><span>SOFT</span><span>HARD</span></div></div>
 </div>
+<!-- Touch controls go here. Hidden on desktop; shown only with html.is-touch while a match is on screen (see src/mobile.js). -->
+<div id="touch-layer" aria-hidden="true"></div>
 <div class="letterbox"><div class="lt"></div><div class="lb"></div></div>
 <div id="wipe"><i></i></div>
 
@@ -409,187 +1215,353 @@
   </svg>
   <span class="mute-label">Sound on</span>
 </button>
+<button id="btn-fs" title="Full screen" aria-label="Full screen" hidden>
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+    <g class="enter"><path d="M4 9V4h5"/><path d="M20 9V4h-5"/><path d="M4 15v5h5"/><path d="M20 15v5h-5"/></g>
+    <g class="exit"><path d="M9 4v5H4"/><path d="M15 4v5h5"/><path d="M9 20v-5H4"/><path d="M15 20v-5h5"/></g>
+  </svg>
+  <span class="fs-label">Full screen</span>
+</button>
 
 <div id="menu">
+  <div class="topbar" id="topbar">
+    <div class="brand"><b>CENTER COURT</b><span>PICKLEBALL WORLD TOUR</span></div>
+    <button class="profile-chip" id="profile-chip" title="Your player">
+      <span class="pc-level" id="pc-level">1</span>
+      <span class="pc-main"><b id="pc-name">PLAYER</b><small id="pc-title">Rookie</small><i class="pc-xp"><i id="pc-xp"></i></i></span>
+      <span class="pc-stat"><small>RATING</small><b id="pc-rating">1000</b></span>
+      <span class="pc-stat coins"><small>COINS</small><b id="pc-coins">0</b></span>
+    </button>
+  </div>
+
   <section id="menu-home" class="menu-home menu-screen" data-menu-page="home">
-    <div class="menu-brand">OAK HOLLOW OPEN</div>
     <div class="hero">
-      <div class="eyeline">CENTER COURT</div>
-      <h1>PICKLEBALL</h1>
-      <p class="tagline">Your next match starts here</p>
+      <div class="eyeline" id="home-eyeline">SEASON 1 · WORLD TOUR</div>
+      <h1>CENTER<br>COURT</h1>
+      <p class="tagline" id="home-tagline">Seven events. Sixteen rivals. One world title.</p>
+      <p class="streak-chip" id="streak-chip" hidden></p>
       <div class="menu-actions">
-        <button class="menu-action primary" id="btn-play"><span>PLAY</span><span class="arrow">↵</span></button>
-        <button class="menu-action" id="btn-menu-settings"><span>SETTINGS</span><span class="arrow">›</span></button>
-        <button class="menu-action" id="btn-menu-help"><span>HOW TO PLAY</span><span class="arrow">›</span></button>
+        <button class="menu-action primary" id="btn-career"><span>CAREER <small id="career-hint">Start your tour</small></span><span class="arrow">↵</span></button>
+        <button class="menu-action" id="btn-play"><span>QUICK MATCH <small>Any arena, any rival</small></span><span class="arrow">›</span></button>
+        <button class="menu-action" id="btn-daily"><span>DAILY CHALLENGE <small id="daily-hint">New rival every day</small></span><span class="arrow">›</span></button>
+        <button class="menu-action" data-play-path="online"><span>ONLINE <small>Play a real opponent</small></span><span class="arrow">›</span></button>
+        <div class="menu-row3">
+          <button class="menu-tile" id="btn-locker"><b>LOCKER</b><small>Gear &amp; look</small></button>
+          <button class="menu-tile" id="btn-shop"><b>PRO SHOP</b><small id="shop-hint">New stock daily</small></button>
+          <button class="menu-tile" id="btn-trophies"><b>TROPHIES</b><small id="trophy-hint">0 / 7</small></button>
+        </div>
+        <div class="menu-row2">
+          <button class="menu-action slim" id="btn-menu-settings"><span>SETTINGS</span><span class="arrow">›</span></button>
+          <button class="menu-action slim" id="btn-menu-help"><span>HOW TO PLAY</span><span class="arrow">›</span></button>
+        </div>
       </div>
       <div class="menu-subhint"><span>↑ ↓ Choose</span><span>Enter Select</span></div>
     </div>
-    <div class="menu-foot"><span>Static court view · no video loop</span><span>Esc Back</span></div>
+    <div class="menu-foot"><span id="home-foot">Progress saves automatically on this device</span><span>Esc Back</span></div>
+  </section>
+
+  <section class="menu-card menu-screen side" id="menu-create" data-menu-page="create" hidden>
+    <div class="panel create">
+      <h2 id="create-title">Create your player</h2>
+      <p class="hint">This is who walks onto court. You can change it any time in the Locker.</p>
+      <label class="field"><span>Name</span><input id="cr-name" maxlength="12" autocomplete="off" spellcheck="false" placeholder="YOUR NAME"></label>
+      <div class="field"><span>Plays</span><div class="menu-formats left" id="cr-hand"></div></div>
+      <div class="field"><span>Skin tone</span><div class="swatches" id="cr-skin"></div></div>
+      <div class="field"><span>Hair</span><div class="menu-formats left" id="cr-hair"></div></div>
+      <div class="field"><span>Hair color</span><div class="swatches" id="cr-haircolor"></div></div>
+      <div class="field"><span>Headwear</span><div class="menu-formats left" id="cr-headwear"></div></div>
+      <div class="field"><span>Height</span><div class="menu-formats left" id="cr-height"></div></div>
+      <div class="field"><span>Build</span><div class="menu-formats left" id="cr-build"></div></div>
+      <div class="field"><span>Shirt</span><div class="swatches" id="cr-top"></div></div>
+      <div class="field"><span>Shorts</span><div class="swatches" id="cr-shorts"></div></div>
+      <div class="field"><span>Paddle</span><div class="swatches" id="cr-paddle"></div></div>
+      <label class="menu-toggle"><input type="checkbox" id="cr-glasses"> Sunglasses</label>
+      <p class="hint small">Equipped gear (kits, shoes, paddles) is worn over these colours.</p>
+      <button class="menu-primary" id="btn-create-done">TAKE THE COURT</button>
+    </div>
+  </section>
+
+  <section class="menu-card menu-screen" id="menu-career" data-menu-page="career" hidden>
+    <button class="back wide" data-menu-back="home">‹ Main menu</button>
+    <div class="panel wide">
+      <div class="panel-head"><div><h2>World Tour</h2><p class="hint">Win an event to unlock the next one. A title at a locked venue unlocks it for quick matches. Lose and you can enter again.</p></div><div class="head-stat"><small>TITLES</small><b id="career-titles">0</b></div></div>
+      <div class="tour" id="tour-list"></div>
+    </div>
+  </section>
+
+  <section class="menu-card menu-screen" id="menu-event" data-menu-page="event" hidden>
+    <button class="back wide" data-menu-back="career">‹ World Tour</button>
+    <div class="panel wide" id="event-panel"></div>
   </section>
 
   <section class="menu-card menu-screen" id="menu-setup" data-menu-page="setup" hidden>
-    <div class="menu-brand">OAK HOLLOW OPEN</div>
-    <button class="back" id="btn-setup-back">‹ Back to Play</button>
-    <div class="panel">
-      <h2>Choose your match</h2>
-      <p class="hint">Pick how you want to play. More choices come next.</p>
-      <button class="menu-choice selected" data-play-path="solo">
-        <span><strong>Play solo</strong><small>Singles or doubles with a court partner</small></span><span class="go">SELECT</span>
-      </button>
-      <button class="menu-choice" data-play-path="together">
-        <span><strong>Play together</strong><small>You and a friend share one court</small></span><span class="go">SELECT</span>
-      </button>
-      <button class="menu-choice" data-play-path="online">
-        <span><strong>Play online</strong><small>Find a match or bring your own teammate</small></span><span class="go">SELECT</span>
-      </button>
+    <button class="back wide" id="btn-setup-back">‹ Main menu</button>
+    <div class="panel wide">
+      <h2>Quick match</h2>
+      <p class="hint">Pick where, who and how long. Wins still earn XP, coins and gear.</p>
+      <div class="menu-section-label">Arena</div>
+      <div class="arena-grid" id="arena-grid"></div>
+      <div class="menu-section-label">Opponent</div>
+      <div class="menu-formats left" role="group" aria-label="Rival level">
+        <button data-diff="easy">Easy</button><button data-diff="medium">Medium</button>
+        <button data-diff="hard">Hard</button><button data-diff="pro">Pro</button>
+      </div>
+      <p class="hint" id="diff-desc"></p>
+      <div class="menu-section-label">Format</div>
+      <div class="menu-formats left" role="group" aria-label="Format">
+        <button data-qformat="singles">Singles</button><button data-qformat="doubles">Doubles with a partner</button>
+      </div>
       <div class="menu-section-label">Match length</div>
-      <div class="menu-formats" role="group" aria-label="Match length">
+      <div class="menu-formats left" role="group" aria-label="Match length">
         <button data-format="1">One game to 11</button>
         <button data-format="3">Best of 3</button>
       </div>
+      <button class="menu-primary" id="btn-quick-go">PLAY</button>
     </div>
-    <div class="menu-foot"><span>↑ ↓ Choose</span><span>Enter Continue</span></div>
+  </section>
+
+  <section class="menu-card menu-screen" id="menu-daily" data-menu-page="daily" hidden>
+    <button class="back wide" data-menu-back="home">‹ Main menu</button>
+    <div class="panel wide" id="daily-panel"></div>
+  </section>
+
+  <section class="menu-card menu-screen" id="menu-locker" data-menu-page="locker" hidden>
+    <button class="back wide" data-menu-back="home">‹ Main menu</button>
+    <div class="panel wide">
+      <div class="panel-head"><div><h2>Locker</h2><p class="hint">Gear manages fatigue and strain. It never adds power or accuracy. Online is always level.</p></div><button class="ghost" id="btn-edit-look">EDIT LOOK</button></div>
+      <div class="statbars" id="locker-stats"></div>
+      <div class="tabs" id="locker-tabs">
+        <button data-slot="paddle" class="active">Paddles</button><button data-slot="shoes">Shoes</button><button data-slot="kit">Apparel</button><button data-slot="band">Supports</button>
+      </div>
+      <div class="gear-grid" id="locker-grid"></div>
+    </div>
+  </section>
+
+  <section class="menu-card menu-screen" id="menu-shop" data-menu-page="shop" hidden>
+    <button class="back wide" data-menu-back="home">‹ Main menu</button>
+    <div class="panel wide">
+      <div class="panel-head"><div><h2>Pro Shop</h2><p class="hint" id="shop-sub">Today's stock. New items every day at midnight.</p></div><div class="head-stat coins"><small>COINS</small><b id="shop-coins">0</b></div></div>
+      <div class="gear-grid" id="shop-grid"></div>
+      <div class="box-offer">
+        <div class="box-art"><i></i></div>
+        <div><b>Gear Box</b><p>One random item. Mostly common, sometimes rare, rarely epic, very rarely legendary.</p></div>
+        <button class="menu-primary inline" id="btn-buy-box">OPEN <span class="coin-ico" aria-hidden="true"></span><span id="box-price">400</span></button>
+      </div>
+      <div class="menu-section-label">Fuel &amp; First Aid</div>
+      <p class="hint">Carried into offline matches. Use up to 3 per match between points (keys 1–4).</p>
+      <div class="gear-grid fuel-grid" id="fuel-grid"></div>
+      <div class="menu-section-label">Venues</div>
+      <div class="venue-grid" id="venue-grid"></div>
+    </div>
+  </section>
+
+  <section class="menu-card menu-screen" id="menu-trophies" data-menu-page="trophies" hidden>
+    <button class="back wide" data-menu-back="home">‹ Main menu</button>
+    <div class="panel wide">
+      <h2>Trophy Room</h2>
+      <div class="cabinet" id="trophy-cabinet"></div>
+      <div class="two-col">
+        <div><div class="menu-section-label">Career stats</div><table class="stat-table" id="career-stats"></table></div>
+        <div><div class="menu-section-label">Achievements <span id="ach-count"></span></div><div class="ach-list" id="ach-list"></div></div>
+      </div>
+    </div>
   </section>
 
   <section class="menu-card menu-screen" id="menu-solo" data-menu-page="solo" hidden>
-    <div class="menu-brand">OAK HOLLOW OPEN</div>
-    <button class="back" data-menu-back="setup">‹ Back to your match</button>
+    <button class="back" data-menu-back="setup">‹ Back</button>
     <div class="panel">
       <h2>Play solo</h2>
-      <p class="hint">Choose a game against a pair of rivals or one rival.</p>
-      <button class="menu-choice" data-game-mode="singles">
-        <span><strong>Singles</strong><small>One player against one rival</small></span><span class="go">PLAY</span>
-      </button>
-      <button class="menu-choice" data-game-mode="doubles">
-        <span><strong>Solo doubles</strong><small>You and a court partner against a pair</small></span><span class="go">PLAY</span>
-      </button>
+      <button class="menu-choice" data-game-mode="singles"><span><strong>Singles</strong><small>One player against one rival</small></span><span class="go">PLAY</span></button>
+      <button class="menu-choice" data-game-mode="doubles"><span><strong>Solo doubles</strong><small>You and a court partner against a pair</small></span><span class="go">PLAY</span></button>
     </div>
-    <div class="menu-foot"><span>↑ ↓ Choose</span><span>Enter Play</span></div>
   </section>
 
   <section class="menu-card menu-screen" id="menu-doubles-start" data-menu-page="doubles-start" hidden>
-    <div class="menu-brand">OAK HOLLOW OPEN</div>
-    <button class="back" data-menu-back="solo">‹ Back to Play Solo</button>
+    <button class="back" data-menu-back="setup">‹ Back to quick match</button>
     <div class="panel">
       <h2>Who starts on the right?</h2>
       <p class="hint">The right-side player serves first if your team serves first; otherwise they receive on the right.</p>
-      <button class="menu-choice" data-starting-player="0">
-        <span><strong>You start on the right</strong><small>Partner starts on the left</small></span><span class="go">PLAY</span>
-      </button>
-      <button class="menu-choice" data-starting-player="1">
-        <span><strong>Partner starts on the right</strong><small>You start on the left</small></span><span class="go">PLAY</span>
-      </button>
+      <button class="menu-choice" data-starting-player="0"><span><strong>You start on the right</strong><small>Partner starts on the left</small></span><span class="go">PLAY</span></button>
+      <button class="menu-choice" data-starting-player="1"><span><strong>Partner starts on the right</strong><small>You start on the left</small></span><span class="go">PLAY</span></button>
     </div>
-    <div class="menu-foot"><span>↑ ↓ Choose</span><span>Enter Play</span></div>
   </section>
 
   <section class="menu-card menu-screen" id="menu-online" data-menu-page="online" hidden>
-    <div class="menu-brand">OAK HOLLOW OPEN</div>
-    <button class="back" data-menu-back="setup">‹ Back to your match</button>
+    <button class="back" data-menu-back="home">‹ Main menu</button>
     <div class="panel">
       <h2>Play online</h2>
-      <p class="hint">Find another player for an unranked match.</p>
-      <button class="menu-choice" id="btn-online">
-        <span><strong>Online singles</strong><small>One player on each side</small></span><span class="go">FIND</span>
-      </button>
-      <button class="menu-choice" id="btn-online-partner">
-        <span><strong>Partner match</strong><small>You each play with a court partner</small></span><span class="go">SET UP</span>
-      </button>
+      <p class="hint">Real players on a level court: gear and food are off online. Unranked.</p>
+      <div class="menu-section-label">Match length</div>
+      <div class="menu-formats" role="group" aria-label="Online match length">
+        <button data-olen="1">Game to 5 · Win by 2</button>
+        <button data-olen="3">Best of 3 · Games to 5</button>
+      </div>
+      <div class="menu-section-label">Quick play</div>
+      <button class="menu-choice" id="btn-online"><span><strong>Singles</strong><small>1 vs 1 · Matchmade</small></span><span class="go">FIND</span></button>
+      <button class="menu-choice" id="btn-online-partner"><span><strong>Doubles: AI Partner</strong><small>You + an AI partner vs a matchmade opponent and their AI partner</small></span><span class="go">SET UP</span></button>
+      <div class="menu-section-label">Private invite</div>
+      <button class="menu-choice" data-play-path="friend"><span><strong>Play a Friend</strong><small>Create a room and share the code, or join with one</small></span><span class="go">SET UP</span></button>
     </div>
-    <div class="menu-foot"><span>Anonymous · unranked</span><span>Esc Back</span></div>
+    <div class="menu-foot"><span>Unranked · 30 s warm-up</span><span>Esc Back</span></div>
   </section>
 
   <section class="menu-card menu-screen" id="menu-online-partner" data-menu-page="online-partner" hidden>
-    <div class="menu-brand">OAK HOLLOW OPEN</div>
-    <button class="back" id="btn-online-partner-back">‹ Back</button>
+    <button class="back" id="btn-online-partner-back">‹ Back to online</button>
     <div class="panel">
-      <h2>Partner match</h2>
-      <p class="hint">Choose the side you want to play. Your partner will rotate into position automatically.</p>
+      <h2>Doubles: AI Partner</h2>
+      <p class="hint">You + an AI partner vs a matchmade opponent and their AI partner. Choose your side; your partner takes the other.</p>
       <div class="menu-section-label">Preferred doubles side</div>
       <div class="menu-formats" role="group" aria-label="Preferred doubles side">
         <button data-stack-side="left">Left side</button>
         <button data-stack-side="right">Right side</button>
       </div>
-      <button class="menu-primary" id="btn-find-online-partner">FIND A PARTNER MATCH</button>
+      <button class="menu-primary" id="btn-find-online-partner">FIND A MATCH</button>
     </div>
-    <div class="menu-foot"><span>Anonymous · unranked</span><span>Esc Back</span></div>
   </section>
 
-  <section class="menu-card menu-screen" id="menu-together" data-menu-page="together" hidden>
-    <div class="menu-brand">OAK HOLLOW OPEN</div>
-    <button class="back" data-menu-back="setup">‹ Back to your match</button>
+  <section class="menu-card menu-screen" id="menu-friend" data-menu-page="friend" hidden>
+    <button class="back" data-menu-back="online">‹ Back to online</button>
     <div class="panel">
-      <h2>Play together</h2>
-      <p class="hint">Bring a friend on another device and play on the same team.</p>
-      <div class="menu-message">Private teammate invites are not ready yet. You can play an online partner match while we finish team invites.</div>
-      <button class="menu-primary" id="btn-together-partner">SET UP PARTNER MATCH</button>
+      <h2>Play a Friend</h2>
+      <p class="hint">Private invite. Create a room and send your friend the code, or enter the code they sent you.</p>
+      <div class="menu-section-label">Format</div>
+      <div class="menu-formats" role="group" aria-label="Friend match format">
+        <button data-ofmt="singles">Singles</button>
+        <button data-ofmt="partner">Doubles · Friend Match</button>
+        <button data-ofmt="team">Doubles · Team Up</button>
+        <button data-ofmt="full">Doubles · Full Court</button>
+      </div>
+      <div class="menu-section-label">Match length</div>
+      <div class="menu-formats" role="group" aria-label="Friend match length">
+        <button data-olen="1">Game to 5 · Win by 2</button>
+        <button data-olen="3">Best of 3 · Games to 5</button>
+      </div>
+      <p class="hint small" id="friend-format-hint">Friend Match: you vs a friend, each with an AI partner · Team Up: you and a friend as partners vs an AI pair · Full Court: four players, four devices (the first friend to join is your partner).</p>
+      <button class="menu-primary" id="btn-create-room">CREATE ROOM</button>
+      <div class="menu-section-label">Have a code?</div>
+      <label class="field"><span>Room code</span><input id="friend-code" maxlength="5" autocomplete="off" spellcheck="false" placeholder="ABCDE" style="text-transform:uppercase;letter-spacing:0.3em"></label>
+      <button class="menu-primary" id="btn-friend-join">JOIN WITH CODE</button>
+      <p class="hint small" id="friend-msg" aria-live="polite"></p>
     </div>
-    <div class="menu-foot"><span>Two devices, one team</span><span>Esc Back</span></div>
   </section>
 
   <section class="menu-card menu-screen" id="menu-settings" data-menu-page="settings" hidden>
-    <div class="menu-brand">OAK HOLLOW OPEN</div>
-    <button class="back" data-menu-back="home">‹ Back to Play</button>
-    <div class="panel">
-      <h2>Settings</h2>
-      <p class="hint">Adjust your game before you step on court.</p>
-      <div class="menu-section-label">Rival level</div>
-      <div class="menu-formats" role="group" aria-label="Rival level">
-        <button data-diff="easy">Easy</button><button data-diff="medium">Medium</button>
-        <button data-diff="hard">Hard</button><button data-diff="pro">Pro</button>
-      </div>
-      <p class="hint" id="diff-desc"></p>
-      <div class="menu-section-label">Controls</div>
-      <div class="menu-formats" role="group" aria-label="Control preset">
-        <button data-preset="casual">Casual</button><button data-preset="standard">Standard</button><button data-preset="pro">Pro</button>
-      </div>
-      <p class="hint" id="ctl-desc"></p>
-      <div class="menu-setting-row"><span>Movement</span><div class="menu-formats">
-        <button data-ctl="movement" data-v="auto">Auto</button><button data-ctl="movement" data-v="hybrid">Hybrid</button><button data-ctl="movement" data-v="manual">Manual</button>
-      </div></div>
-      <div class="menu-setting-row"><span>Swing timing</span><div class="menu-formats">
-        <button data-ctl="timing" data-v="auto">Auto</button><button data-ctl="timing" data-v="manual">You time it</button>
-      </div></div>
-      <div class="menu-setting-row"><span>Net safety</span><div class="menu-formats">
-        <button data-ctl="safe" data-v="true">On</button><button data-ctl="safe" data-v="false">Off</button>
-      </div></div>
-      <div id="local-stack-settings" hidden>
-        <div class="menu-section-label">Pro doubles positioning</div>
-        <p class="hint">Choose your preferred side. After serving from the other side, you cross while staying back; your partner holds their position.</p>
-        <div class="menu-formats" role="group" aria-label="Preferred doubles side">
-          <button data-stack-side="left">Left side</button>
-          <button data-stack-side="right">Right side</button>
+    <button class="back wide" data-menu-back="home">‹ Main menu</button>
+    <div class="panel wide two-col-panel">
+      <div>
+        <h2>Settings</h2>
+        <div class="menu-section-label">Graphics</div>
+        <div class="menu-formats left" role="group" aria-label="Graphics quality">
+          <button data-gfx="auto">Auto</button><button data-gfx="low">Low</button><button data-gfx="medium">Medium</button><button data-gfx="high">High</button>
+        </div>
+        <p class="hint" id="gfx-desc"></p>
+        <div class="menu-section-label">Controls</div>
+        <div class="menu-formats left" role="group" aria-label="Control preset">
+          <button data-preset="casual">Casual</button><button data-preset="standard">Standard</button><button data-preset="pro">Pro</button>
+        </div>
+        <p class="hint" id="ctl-desc"></p>
+        <div class="menu-setting-row"><span>Movement</span><div class="menu-formats">
+          <button data-ctl="movement" data-v="auto">Auto</button><button data-ctl="movement" data-v="hybrid">Hybrid</button><button data-ctl="movement" data-v="manual">Manual</button>
+        </div></div>
+        <div class="menu-setting-row"><span>Timing window</span><div class="menu-formats">
+          <button data-ctl="window" data-v="wide">Wide</button><button data-ctl="window" data-v="normal">Normal</button><button data-ctl="window" data-v="tight">Tight</button>
+        </div></div>
+        <div class="menu-setting-row"><span>Error assist</span><div class="menu-formats">
+          <button data-ctl="safe" data-v="true">On</button><button data-ctl="safe" data-v="false">Off</button>
+        </div></div>
+        <div id="local-stack-settings" hidden>
+          <div class="menu-section-label">Pro doubles positioning</div>
+          <div class="menu-formats" role="group" aria-label="Preferred doubles side">
+            <button data-stack-side="left">Left side</button>
+            <button data-stack-side="right">Right side</button>
+          </div>
         </div>
       </div>
-      <div class="menu-section-label">Game assists</div>
-      <label class="menu-toggle"><input type="checkbox" id="opt-voice"> Referee voice calls</label>
-      <label class="menu-toggle"><input type="checkbox" id="opt-assist"> Show where the ball will land</label>
-      <label class="menu-toggle"><input type="checkbox" id="opt-replays"> Slow-motion replays of long rallies</label>
+      <div>
+        <div class="menu-section-label">Game assists</div>
+        <label class="menu-toggle"><input type="checkbox" id="opt-voice"> Referee voice calls</label>
+        <label class="menu-toggle"><input type="checkbox" id="opt-assist"> Show where the ball will land</label>
+        <label class="menu-toggle"><input type="checkbox" id="opt-replays"> Slow-motion replays of long rallies</label>
+        <label class="menu-toggle"><input type="checkbox" id="opt-fps"> Show frame rate</label>
+        <div class="menu-section-label">Accessibility</div>
+        <div class="menu-setting-row a11y"><span>Ball colour</span><div class="menu-formats" role="group" aria-label="Ball colour">
+          <button data-ball="optic"><i class="swatch" style="--c: #d8ee2b"></i>Optic</button><button data-ball="white"><i class="swatch" style="--c: #f2f2ec"></i>White</button><button data-ball="orange"><i class="swatch" style="--c: #ff7417"></i>Orange</button><button data-ball="pink"><i class="swatch" style="--c: #ff4fa3"></i>Pink</button>
+        </div></div>
+        <div class="menu-setting-row a11y"><span>Team colours</span><div class="menu-formats" role="group" aria-label="Team colours">
+          <button data-palette="classic"><i class="swatch" style="--c: #e2432a"></i><i class="swatch" style="--c: #14a39a"></i>Red / teal</button><button data-palette="cvd"><i class="swatch" style="--c: #f08a24"></i><i class="swatch" style="--c: #2f7fe0"></i>Orange / blue</button>
+        </div></div>
+        <label class="menu-toggle"><input type="checkbox" id="opt-hilines"> High-contrast court lines</label>
+        <p class="hint">Orange / blue stays distinct with red-green colour blindness (deuteranopia, protanopia).</p>
+        <div class="menu-section-label">Your save</div>
+        <p class="hint">Progress is saved on this device. Copy a backup code to move it to another browser.</p>
+        <div class="save-row">
+          <button class="ghost" id="btn-export">COPY BACKUP CODE</button>
+          <button class="ghost" id="btn-import">RESTORE FROM CODE</button>
+          <button class="ghost danger" id="btn-reset">RESET PROGRESS</button>
+        </div>
+        <textarea id="save-code" rows="3" spellcheck="false" placeholder="Backup code appears here, or paste one to restore" hidden></textarea>
+        <p class="hint" id="save-msg"></p>
+      </div>
     </div>
-    <div class="menu-foot"><span>↑ ↓ Choose</span><span>Esc Back</span></div>
   </section>
 
   <section class="menu-card menu-screen" id="menu-help" data-menu-page="help" hidden>
-    <div class="menu-brand">OAK HOLLOW OPEN</div>
-    <button class="back" data-menu-back="home">‹ Back to Play</button>
+    <button class="back" data-menu-back="home">‹ Main menu</button>
     <div class="panel">
       <h2>How to play</h2>
-      <p class="hint">Aim, choose a shot, then release to hit.</p>
+      <p class="hint">One press per shot: the key picks the shot, the moment you press is your timing (press as the ring closes on the ball), and your aim locks at the press. Your player runs to the ball for you.</p>
+      <button class="menu-primary inline" id="btn-tutorial">PLAY THE ACADEMY</button>
       <div class="controls">
         <dl>
-          <dt><kbd>Mouse</kbd></dt><dd>Point where the ball should land</dd>
-          <dt><kbd>Left</kbd> click</dt><dd>Topspin drive</dd>
-          <dt><kbd>Right</kbd> click</dt><dd>Slice for dinks, drops, or blocks</dd>
-          <dt><kbd>Middle</kbd> click</dt><dd>Lob over the opponent</dd>
-          <dt><kbd>Shift</kbd>+click</dt><dd>Flat shot</dd>
-          <dt><kbd>Arrows</kbd></dt><dd>Move your aim; WASD moves your player</dd>
-          <dt><kbd>J</kbd> / <kbd>Space</kbd></dt><dd>Drive · <kbd>K</kbd> slice · <kbd>L</kbd> lob · <kbd>I</kbd> flat</dd>
+          <dt><kbd>Mouse</kbd> / <kbd>arrows</kbd></dt><dd>Aim: point where the ball should land</dd>
+          <dt><kbd>J</kbd> or <kbd>Space</kbd></dt><dd>Drive family: drive, speed-up, punch or roll volley, counter, overhead</dd>
+          <dt><kbd>K</kbd> or <kbd>E</kbd></dt><dd>Soft family: third-shot drop, reset, dink, drop volley, block</dd>
+          <dt><kbd>L</kbd> or <kbd>Q</kbd></dt><dd>Lob (with Shift: a lower, offensive lob)</dd>
+          <dt><kbd>I</kbd> or <kbd>R</kbd></dt><dd>Chop: chip return, slice drop, chop dink · spin serve</dd>
+          <dt><kbd>Shift</kbd></dt><dd>Hold while you press a shot to attack. Safe off a high ball, risky off a low one.</dd>
+          <dt><kbd>WASD</kbd></dt><dd>Where you wait between shots (or run yourself on the Pro preset)</dd>
+          <dt><kbd>G</kbd></dt><dd>During a replay: save it as a vertical video clip</dd>
+          <dt>Gamepad</dt><dd>Right stick aims · A drive · B soft · X chop · Y lob · RB attack</dd>
+          <dt><kbd>1</kbd>–<kbd>4</kbd></dt><dd>Fuel between points: banana, drink, shake, tape</dd>
+          <dt><kbd>V</kbd> · <kbd>C</kbd> · <kbd>P</kbd> · <kbd>M</kbd></dt><dd>Replay · camera · pause · sound</dd>
+          <dt>Phone</dt><dd>One swipe per shot: where it ends is the target, lifting your finger is the timing, a fast swipe attacks. Short into the kitchen: soft · slow and deep: lob · pull down at the end: chop · curve it on the serve: spin serve. Slide back to cancel. Tap your half to choose where you wait.</dd>
         </dl>
-        <p>Your return and the third shot must bounce. Stay out of the kitchen when volleying.</p>
+        <p>Serve diagonally. The return and the third shot must bounce (two-bounce rule). You can't volley in the non-volley zone (NVZ, "the kitchen"), and if a volley's momentum carries you into it, that's a fault too. Only the serving side scores. Games go to 11, win by 2. In doubles, both partners serve before a side out, except at the start of the game (0-0-2).</p>
       </div>
     </div>
-    <div class="menu-foot"><span>Learn as you play</span><span>Esc Back</span></div>
   </section>
+</div>
+
+<div id="travel" class="travel"><div class="travel-card"><small id="travel-kicker">TRAVELING TO</small><b id="travel-name">OAK HOLLOW PARK</b><i class="bar"><i id="travel-bar"></i></i></div></div>
+
+<div id="versus" class="versus">
+  <div class="vs-side you"><small id="vs-you-tag">YOU</small><b id="vs-you">PLAYER</b><span id="vs-you-sub">Level 1 · Rookie</span></div>
+  <div class="vs-mid"><span id="vs-event">QUICK MATCH</span><b>VS</b><span id="vs-round"></span></div>
+  <div class="vs-side them"><small id="vs-them-tag">OPPONENT</small><b id="vs-them">OPPONENT</b><span id="vs-them-sub"></span></div>
+</div>
+
+<div id="fps" hidden></div>
+<div id="toast"></div>
+
+<div id="rotate" aria-live="polite">
+  <div class="rot-inner">
+    <div class="rot-phone"><i></i></div>
+    <b>TURN YOUR PHONE</b>
+    <span>Center Court plays in landscape. Rotate to keep playing.</span>
+  </div>
+</div>
+
+<div id="a2hs" role="dialog" aria-label="Play full screen">
+  <div class="a2hs-card">
+    <b>PLAY FULL SCREEN</b>
+    <p>Safari on iPhone can't hide its toolbars for web games. Add Center Court to your Home Screen and it opens full screen, like an app:</p>
+    <ol>
+      <li>Tap <span class="ios-share" aria-label="Share"></span> <b>Share</b> in the Safari toolbar.</li>
+      <li>Choose <b>Add to Home Screen</b>.</li>
+      <li>Open <b>Center Court</b> from your Home Screen.</li>
+    </ol>
+    <button class="menu-primary">GOT IT</button>
+  </div>
 </div>
 
 <div id="pause" class="modal">
@@ -608,26 +1580,49 @@
   <div class="card">
     <h2>ONLINE MATCH</h2>
     <div class="sub" id="net-status-text">Connecting…</div>
+    <div id="net-code" hidden style="font-size:46px;font-weight:900;font-style:italic;letter-spacing:0.28em;color:var(--ball);margin:6px 0 14px;user-select:all"></div>
     <div class="row"><button id="btn-online-cancel">CANCEL</button></div>
   </div>
 </div>
 
 <div id="online-banner"></div>
 
+<div id="confirm" class="modal" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+  <div class="card">
+    <h2 id="confirm-title">CONFIRM</h2>
+    <div class="sub" id="confirm-text"></div>
+    <div class="row">
+      <button class="primary" id="confirm-ok">OK</button>
+      <button id="confirm-cancel">CANCEL</button>
+    </div>
+  </div>
+</div>
+
 <div id="over" class="modal">
   <div class="card">
     <h2 id="over-title">YOU WIN</h2>
     <div class="sub" id="over-sub"></div>
     <div id="over-games"></div>
-    <table id="over-stats"></table>
+    <div class="over-body"><table id="over-stats"></table><div id="over-rewards"></div></div>
     <div class="row">
+      <button class="primary" id="btn-next" hidden>NEXT MATCH</button>
       <button class="primary" id="btn-rematch">REMATCH</button>
       <button id="btn-menu">MAIN MENU</button>
     </div>
   </div>
 </div>
 
-<div id="loading"><div class="t">LOADING COURT…</div></div>
+<div id="loading">
+  <div class="ld-inner">
+    <div class="ld-ball"></div>
+    <div class="ld-title">CENTER COURT</div>
+    <div class="ld-sub">PICKLEBALL WORLD TOUR</div>
+    <div class="ld-bar"><i id="ld-bar"></i></div>
+    <div class="ld-status" id="ld-status">Preparing the court…</div>
+    <div class="ld-tip" id="ld-tip"></div>
+    <span class="ld-start" id="ld-start" hidden aria-hidden="true"></span>
+  </div>
+</div>
 
 <script src="dist/game.js"></script>
 </body>

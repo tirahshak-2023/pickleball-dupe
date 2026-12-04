@@ -1,5 +1,100 @@
+import { KITS } from './athlete.js';
+
 const quantize = (value) => Math.round(value * 1e6) / 1e6;
 const vector = (value) => value ? [quantize(value.x), quantize(value.y), quantize(value.z)] : null;
+
+// ------------------------------------------------------------------ online match setup
+// Shared by the server and every client so all of them build the same match.
+// singles · partner = doubles, each human with an AI partner · team = two friends as partners vs an AI pair
+// · full = four players online. team / full are private rooms (a code).
+export const ONLINE_FORMATS = ['singles', 'partner', 'team', 'full'];
+export const PRIVATE_ONLY = ['team', 'full'];
+// Room slot ('near0') <-> Game control key ('near'); partners are near1 / far1.
+export const slotKey = (slot) => (slot.endsWith('0') ? slot.slice(0, -1) : slot);
+export const keySlot = (key) => (key.endsWith('1') ? key : `${key}0`);
+export const sideOfKey = (key) => (key.startsWith('near') ? 'near' : 'far');
+// Which slots are people, by format (join order for private rooms: host first).
+export const HUMAN_SLOTS = { singles: ['near0', 'far0'], partner: ['near0', 'far0'], team: ['near0', 'near1'], full: ['near0', 'near1', 'far0', 'far1'] };
+export const ONLINE_LENGTHS = [1, 3]; // one game, or best of 3
+export const ONLINE_TARGET = 5; // every online game is to 5, win by 2 (side-out scoring)
+export const ONLINE_WIN_BY = 2;
+export const SLOT_IDS = ['near0', 'near1', 'far0', 'far1'];
+
+export function startOnlineMatch(game, { seed, localSide = 'near', localKey = null, practice = false, format = 'singles', bestOf = 1, stackSides = { near: 'right', far: 'right' }, slots = null }) {
+  const doubles = format !== 'singles';
+  const humans = (HUMAN_SLOTS[format] || HUMAN_SLOTS.singles).map(slotKey);
+  game.autoplay = false;
+  game.assist = false;
+  game.autoReplay = false;
+  // everyone online plays the same way: your player runs the ball down (WASD / a tap sets where you
+  // wait), you choose the shot and time it with the press. Phones and keyboards are on equal terms.
+  game.controls = { movement: 'hybrid', timing: 'manual', safe: false };
+  game.newMatch({ bestOf, seed, online: true, localSide, localKey: localKey || localSide, humans, practice, doubles, stackSides, stackingEnabled: doubles });
+  // handedness changes where players stand, so every machine takes it from the same slots
+  for (const id of SLOT_IDS) { const a = game[SLOT_ATHLETE[id]]; if (a) a.hs = slots?.[id]?.kit?.lefty ? -1 : 1; }
+  game.match.target = ONLINE_TARGET;
+  game.match.winBy = ONLINE_WIN_BY;
+  // calls name the team in doubles ("Point · ANNA / BEN")
+  const team = (side) => [slots?.[`${side}0`]?.name, doubles ? slots?.[`${side}1`]?.name : null].filter(Boolean).join(' / ');
+  if (slots) game.names = { near: team('near') || 'Near', far: team('far') || 'Far' };
+}
+
+// What the server holds for a side before that player sends any input.
+export function initialOnlineState(game, key) {
+  return { move: { x: 0, z: 0 }, aim: game.clampAim(game.aims[key], sideOfKey(key)) };
+}
+// Starting move/aim for every person in the match, by control key.
+export function initialOnlineStates(game) {
+  return Object.fromEntries(game.humanKeys.map((key) => [key, initialOnlineState(game, key)]));
+}
+
+// Display names: 1–12 characters, A–Z 0–9 space . - ', upper case.
+export function sanitizeName(name) {
+  const clean = String(name ?? '').toUpperCase().replace(/[^A-Z0-9 .'-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12).trim();
+  return clean || null;
+}
+
+const HEX = /^#[0-9a-f]{6}$/i;
+const KIT_COLORS = ['skin', 'shirt', 'accent', 'shorts', 'shoe', 'sole', 'sock', 'hair', 'hat', 'paddleA', 'paddleB'];
+
+// Kits are cosmetic only: colours, hair and headwear. Anything unexpected falls back to the default kit.
+export function sanitizeKit(kit, name, fallback = KITS.near) {
+  const source = kit && typeof kit === 'object' ? kit : {};
+  const out = {
+    name: sanitizeName(name) || fallback.name,
+    number: typeof source.number === 'string' && /^\d{1,2}$/.test(source.number) ? source.number : fallback.number,
+    brand: (typeof source.brand === 'string' && sanitizeName(source.brand)?.replace(/[^A-Z]/g, '').slice(0, 8)) || fallback.brand,
+  };
+  for (const field of KIT_COLORS) out[field] = typeof source[field] === 'string' && HEX.test(source[field]) ? source[field].toLowerCase() : fallback[field];
+  out.headwear = ['cap', 'visor', 'none'].includes(source.headwear) ? source.headwear : fallback.headwear;
+  out.glasses = source.glasses === true;
+  out.ponytail = source.ponytail === true;
+  out.lefty = source.lefty === true;
+  out.height = ['short', 'tall'].includes(source.height) ? source.height : 'medium';
+  out.build = ['slim', 'strong'].includes(source.build) ? source.build : 'athletic';
+  return out;
+}
+
+// A press / release as it appears in a tick frame (server and client prediction
+// build it the same way). New-style presses carry attack, the locked aim and
+// the tick they were stamped for.
+export function onlineAction(input, side, stamp) {
+  const action = { type: input.kind, side };
+  if (input.style) action.style = input.style;
+  if (input.attack !== undefined) action.attack = input.attack;
+  if (input.aim) action.aim = { x: input.aim.x, z: input.aim.z };
+  if (input.kind === 'press' && (input.attack !== undefined || input.aim)) action.tick = stamp;
+  return action;
+}
+
+// Slot id ('near0') -> the athlete key Game.setKits understands.
+export const SLOT_ATHLETE = { near0: 'near', near1: 'nearPartner', far0: 'far', far1: 'farPartner' };
+
+export function kitsFromSlots(slots) {
+  const kits = {};
+  for (const id of SLOT_IDS) if (slots?.[id]?.kit) kits[SLOT_ATHLETE[id]] = { ...slots[id].kit, name: slots[id].name };
+  return kits;
+}
 
 function swingState(swing) {
   if (!swing) return null;
@@ -24,6 +119,9 @@ function athleteState(athlete) {
     manualMove: athlete.manualMove, speed: quantize(athlete.speed), runW: quantize(athlete.runW),
     phase: quantize(athlete.phase), stepPhase: quantize(athlete.stepPhase),
     lastHitT: quantize(athlete.lastHitT), lastVolleyT: quantize(athlete.lastVolleyT),
+    energy: athlete.energy === undefined ? undefined : quantize(athlete.energy),
+    strain: athlete.strain === undefined ? undefined : quantize(athlete.strain),
+    tweaked: athlete.tweaked,
     swing: swingState(athlete.swing),
   };
 }
@@ -84,7 +182,7 @@ export function onlineState(game) {
     charges: ['near', 'far'].map((side) => ({ ...game.charges[side] })),
     aims: ['near', 'far'].map((side) => game.aims[side]),
     moves: ['near', 'far'].map((side) => game.moveInputs[side]),
-    homeBias: game.homeBias,
+    homeBiases: game.homeBiases,
     rallyShots: game.rallyShots,
     between: between && {
       phase: between.phase, winner: between.winner, loser: between.loser,
@@ -93,7 +191,7 @@ export function onlineState(game) {
       gaveBall: between.gaveBall, walkT: between.walkT,
       targets: between.targets?.map(([athlete, x, z]) => [athlete.side, athlete.teamIndex, x, z]),
       held: between.held ? [between.held.side, between.held.teamIndex] : null, routine: between.routine,
-      tapT: between.tapT, tapped: between.tapped,
+      tapT: between.tapT, tapped: between.tapped, momentumChecked: between.momentumChecked,
     },
   };
 }

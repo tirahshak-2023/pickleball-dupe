@@ -1,25 +1,48 @@
-import { COURT, clamp, rand, gauss, isInCourt, otherSide, sideSign } from './constants.js';
+import { COURT, PACE, clamp, rand, gauss, isInCourt, otherSide, sideSign } from './constants.js';
 import { predictPath, Path } from './physics.js';
 import { planContact, standPos, chooseStroke } from './shots.js';
+import { erneSpot, erneReachable, aroundPost, isTweener } from './moves.js';
 
 export const DIFFICULTY = {
   easy: {
     name: 'Easy', speed: 3.9, accel: 16, react: [0.28, 0.38], aim: 0.46, angle: 1.25, pace: 0.058,
-    read: 0.65, err: 0.04, drop: 0.5, power: 0.86, attack: 0.3, margin: 0.68,
+    read: 0.65, err: 0.04, drop: 0.5, power: 0.86, attack: 0.3, margin: 0.68, erne: 0.03, atp: 0.2, dive: 0.15,
   },
   medium: {
     name: 'Medium', speed: 4.47, accel: 18.3, react: [0.187, 0.273], aim: 0.333, angle: 0.84, pace: 0.036,
-    read: 0.85, err: 0.0187, drop: 0.667, power: 0.933, attack: 0.48, margin: 0.533,
+    read: 0.85, err: 0.0187, drop: 0.667, power: 0.933, attack: 0.48, margin: 0.533, erne: 0.1, atp: 0.4, dive: 0.35,
   },
   hard: {
     name: 'Hard', speed: 4.8, accel: 20, react: [0.15, 0.22], aim: 0.27, angle: 0.68, pace: 0.029,
-    read: 0.91, err: 0.013, drop: 0.72, power: 0.96, attack: 0.56, margin: 0.48,
+    read: 0.91, err: 0.013, drop: 0.72, power: 0.96, attack: 0.56, margin: 0.48, erne: 0.22, atp: 0.6, dive: 0.55,
   },
   pro: {
     name: 'Pro', speed: 5.1, accel: 23, react: [0.12, 0.18], aim: 0.21, angle: 0.52, pace: 0.022,
-    read: 0.96, err: 0.008, drop: 0.78, power: 0.99, attack: 0.66, margin: 0.42,
+    read: 0.96, err: 0.008, drop: 0.78, power: 0.99, attack: 0.66, margin: 0.42, erne: 0.4, atp: 0.8, dive: 0.7,
   },
 };
+for (const d of Object.values(DIFFICULTY)) { d.speed *= PACE; d.accel *= PACE; }
+
+// How a rival's play style shifts their shot choices (career mode).
+const STYLE_MODS = {
+  allround: {},
+  banger: { drop: -0.25, attack: 0.18, power: 0.03, lob: 0.02, lobBack: 0.06, erne: 0.15 },
+  dinker: { drop: 0.16, attack: -0.12, lob: 0.03, lobBack: 0.08, aim: -0.03, atp: 0.1 },
+  lobber: { drop: -0.12, lob: 0.16, lobBack: 0.3, hangBack: 0.7 },
+  counter: { reactK: 0.85, attack: 0.06, angle: -0.06, dive: 0.15 },
+};
+
+export function rivalProfile(level, style = 'allround') {
+  const d = { ...DIFFICULTY[level] };
+  const m = STYLE_MODS[style] || {};
+  for (const k of ['drop', 'attack', 'power', 'aim', 'angle', 'erne', 'atp', 'dive']) if (m[k]) d[k] = clamp(d[k] + m[k], 0.01, 0.99);
+  d.hangBack = m.hangBack || 0;
+  d.lob = m.lob ?? 0.04;
+  d.lobBack = m.lobBack ?? 0.12;
+  if (m.reactK) d.react = d.react.map((x) => x * m.reactK);
+  d.style = style;
+  return d;
+}
 
 export class BotBrain {
   constructor(ath, game, diff, random = Math.random) {
@@ -45,7 +68,7 @@ export class BotBrain {
     this.dodge = null;
     this.lastSpec = null;
     this.lastTargetX = 0;
-    this.serveAt = now + rand(1.0, 1.5, this.random);
+    this.serveAt = now + rand(0.5, 0.8, this.random);
   }
 
   onOpponentHit(now) {
@@ -109,9 +132,16 @@ export class BotBrain {
         return;
       }
     }
-    const plan = planContact(ath, path, now, { needBounce: g.ref.needBounce, reactUntil: now });
+    const plan = planContact(ath, path, now, { needBounce: g.ref.needBounce, reactUntil: now, bounced: g.ref.bounces, noKitchenUntil: (ath.lastVolleyT ?? -9) + 0.9 });
     if (!plan) { this.letGo = true; return; }
+    // a ball by the sideline at the kitchen: go for the erne (by level and style)
+    if (plan.b === 0 && !g.ref.needBounce && this.random() < (this.d.erne ?? 0)) {
+      const e = erneReachable(ath, plan, now);
+      if (e) { plan.ideal = e; plan.erne = true; }
+    }
     this.engage(plan, now);
+    const sw = ath.swing;
+    if (sw && sw.commitT === now) { sw.erne = !!plan.erne; sw.tweener = plan.b > 0 && isTweener(ath, plan.C, true); }
   }
 
   // Step out of the way of a ball that's sailing out.
@@ -142,7 +172,7 @@ export class BotBrain {
     let depth;
     if (g.match.server === ath.side && ref.hits < 3) depth = COURT.halfL + 0.3;
     else if (this.lastSpec === 'drive' && ath.depth > 4.5) depth = 4.3;
-    else depth = COURT.nvz + 0.25;
+    else depth = COURT.nvz + 0.25 + (this.d.hangBack || 0); // lobbers wait a step back
     const sideOffset = g.doubles
       ? g.stackingEnabled
         ? (g.stackSides[ath.side] === 'right' ? 1 : -1) * sideSign(ath.side) * (ath.teamIndex === 0 ? 0.85 : -0.85)
@@ -169,8 +199,21 @@ export class BotBrain {
       z: osgn * clamp(depth, 0.5, COURT.halfL - m),
     });
     const away = () => (opp.pos.x > 0 ? -1 : 1) * rand(1.4, 2.5, this.random);
+    // 0 for an easy player, 1 for a pro: better players punish balls that sit up a little
+    const skill = clamp((d.attack - 0.3) / 0.36, 0, 1);
+    // patience runs out: the longer the dink rally, the lower the ball anyone will speed up
+    const itch = clamp(g.rallyShots / 14, 0, 1);
+    const attackHeight = 0.95 - 0.27 * skill - 0.12 * itch;
     let spec, tgt;
 
+    if (plan.erne) {
+      // the erne: put it away down the line
+      return { spec: 'drive', target: T(Math.sign(C.x) * rand(0.6, 1.8, this.random), rand(2.4, 4.6, this.random)), errMode: null };
+    }
+    if (aroundPost(C, ath, plan.b > 0) && this.random() < (d.atp ?? 0.4)) {
+      // pulled out past the post: low around it, to the far sideline
+      return { spec: 'drive', target: T(Math.sign(C.x) * rand(1.6, 2.6, this.random), rand(1.8, 4.2, this.random)), errMode: null };
+    }
     if (hits === 1) {
       spec = r < 0.75 ? 'return' : 'drive';
       tgt = T(r < 0.55 ? bhX * rand(0.6, 2.0, this.random) : rand(-1, 1, this.random), rand(4.9, 6.0, this.random));
@@ -189,12 +232,16 @@ export class BotBrain {
         : T(away() * 1.1, rand(3.5, 5.5, this.random));
     } else if (myDepth < 3.4) {
       if (oppAtNet) {
-        if (C.y > 0.8 && this.random() < d.attack) {
+        if (C.y > attackHeight && this.random() < d.attack * (1 + 0.8 * itch)) {
           spec = 'drive';
           tgt = T(opp.pos.x + bhX * 0.25 + gauss(this.random) * 0.25, oppDepth + rand(1.5, 3, this.random));
-        } else if (r < 0.04) {
+        } else if (r < (d.lob ?? 0.04)) {
           spec = 'lob';
           tgt = T(away(), rand(5.3, 6.1, this.random));
+        } else if (!g.doubles && C.y > 0.5 && r < 0.3 + 0.15 * skill) {
+          // singles: one player can't cover the whole kitchen, so go for the pass
+          spec = 'drive';
+          tgt = T(away() * 1.2, rand(4.2, 5.8, this.random));
         } else {
           spec = 'dink';
           tgt = T(this.random() < 0.6 ? -C.x * 0.8 + gauss(this.random) * 0.4 : bhX * rand(0.6, 2.0, this.random), rand(0.8, 1.8, this.random));
@@ -210,7 +257,7 @@ export class BotBrain {
       if (r < d.drop) {
         spec = myDepth < 5 ? 'reset' : 'drop';
         tgt = T(rand(-1.6, 1.6, this.random), rand(0.7, 1.7, this.random));
-      } else if (r < d.drop + 0.12) {
+      } else if (r < d.drop + (d.lobBack ?? 0.12)) {
         spec = 'lob';
         tgt = T(away(), rand(5.2, 6.1, this.random));
       } else {
@@ -226,7 +273,9 @@ export class BotBrain {
     }
 
     let errMode = null;
-    if (this.random() < d.err) errMode = this.random() < 0.55 ? 'net' : 'long';
+    // long rallies wear on concentration, less so for better players
+    const pressure = 1 + (g.rallyShots / 9) * (1.5 - 0.6 * skill);
+    if (this.random() < d.err * pressure) errMode = this.random() < 0.55 ? 'net' : 'long';
     this.lastSpec = spec;
     this.lastTargetX = tgt.x;
     return { spec, target: tgt, errMode };
@@ -281,17 +330,28 @@ export class Pilot extends BotBrain {
   }
 
   chaseTo(now) {
-    const ideal = this.game.idealContact(now);
-    if (ideal) this.ath.moveTarget = { x: ideal.ideal.x, z: ideal.ideal.z, urgency: 1 };
+    const ideal = this.game.idealContact(now, this.ath.teamIndex ? `${this.ath.side}1` : this.ath.side);
+    if (!ideal) return;
+    // a ball by the sideline at the kitchen that you can get outside of: set up the erne
+    const e = !this.game.ref.needBounce && (this.erneFor === this.game.ref.lastHitT || erneReachable(this.ath, ideal, now));
+    if (e) { this.erneFor = this.game.ref.lastHitT; this.ath.moveTarget = { ...erneSpot(this.ath, ideal) || this.ath.moveTarget, urgency: 1 }; return; }
+    this.ath.moveTarget = this.legalSpot(ideal);
+  }
+
+  // where to run for the ball: never into the kitchen for a volley
+  legalSpot(plan) {
+    const minD = COURT.nvz + 0.25, s = this.ath.sgn;
+    const z = plan.b === 0 && plan.ideal.z * s < minD ? minD * s : plan.ideal.z;
+    return { x: plan.ideal.x, z, urgency: 1 };
   }
 
   engage(plan, now) {
     if (this.game.controls.timing === 'manual') {
-      const ideal = this.game.idealContact(now) || plan;
+      const ideal = this.game.idealContact(now, this.ath.teamIndex ? `${this.ath.side}1` : this.ath.side) || plan;
       this.chase = true;
       this.chaseAt = now;
       this.chaseT = ideal.t;
-      this.ath.moveTarget = { x: ideal.ideal.x, z: ideal.ideal.z, urgency: 1 };
+      this.ath.moveTarget = this.legalSpot(ideal);
       return;
     }
     this.ath.commitSwing(plan, this.chooseShot(plan), now);
@@ -302,7 +362,7 @@ export class Pilot extends BotBrain {
   // Hybrid: you decide where to wait between shots; the pilot still runs the ball down.
   homeTarget() {
     const h = super.homeTarget();
-    const b = this.game.homeBias;
+    const b = this.game.homeBiases?.[this.ath.teamIndex ? `${this.ath.side}1` : this.ath.side] || this.game.homeBias;
     if (this.game.controls.movement !== 'hybrid' || !b) return h;
     if (b.depth !== null) h.z = b.depth * this.ath.sgn;
     if (b.x !== null) h.x = b.x;
@@ -310,7 +370,7 @@ export class Pilot extends BotBrain {
   }
 
   chooseShot() {
-    return { type: 'user', spec: 'reset', target: this.game.clampAim(this.game.aim) };
+    return { type: 'user', spec: 'reset', target: this.game.clampAim(this.game.aims[this.ath.teamIndex ? `${this.ath.side}1` : this.ath.side], this.ath.side) };
   }
 
   noteShot(spec, targetX) {

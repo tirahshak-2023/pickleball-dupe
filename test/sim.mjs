@@ -30,7 +30,7 @@ for (const d of list) {
     }
   }
   const fmt = (o) => Object.entries(o).map(([k, v]) => `${k}=${k === 'fastest' ? (v / n * 2.237).toFixed(0) + 'mph' : v}`).join(' ');
-  console.log(`\n=== CPU ${d} vs autoplayer(hard) x${n}: games near ${nearGames} / far ${farGames}, rallies ${rallies}, longest ${longest}, avg match ${(seconds / n / 60).toFixed(1)} min, timeouts ${timeouts}`);
+  console.log(`\n=== CPU ${d} vs autoplayer(hard) x${n}: CPU won ${farGames} / autoplayer won ${nearGames} games, rallies ${rallies}, longest ${longest}, avg match ${(seconds / n / 60).toFixed(1)} min, timeouts ${timeouts}`);
   console.log('  near:', fmt(agg.near));
   console.log('  far: ', fmt(agg.far));
   console.log('  calls:', Object.entries(calls).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k}:${v}`).join(', '));

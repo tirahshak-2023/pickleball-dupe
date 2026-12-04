@@ -1,4 +1,4 @@
-import { BALL, PHYS, COURT, netHeight, clamp } from './constants.js';
+import { BALL, PHYS, COURT, PACE, netHeight, clamp } from './constants.js';
 
 const AREA = Math.PI * BALL.r * BALL.r;
 const K_DRAG = (0.5 * PHYS.rho * PHYS.cd * AREA) / BALL.m;
@@ -217,7 +217,8 @@ function flight(p0, vx, vy, vz, w) {
     if ((oz > 0) !== (s.pz > 0)) {
       const f = oz / (oz - s.pz);
       const cx = ox + (s.px - ox) * f, cy = oy + (s.py - oy) * f;
-      clearance = cy - BALL.r - netHeight(cx);
+      // outside the posts there is no net to clear: around the post
+      clearance = Math.abs(cx) > COURT.postX + BALL.r ? Infinity : cy - BALL.r - netHeight(cx);
     }
     if (s.py <= BALL.r && s.vy < 0) {
       const f = (oy - BALL.r) / (oy - s.py);
@@ -277,6 +278,7 @@ function shotFrame(p0, target, spin, side, vcap, iters = 20) {
 const DEG = Math.PI / 180;
 
 export function solveShot(p0, target, spec) {
+  spec = { ...spec, vmax: spec.vmax * PACE };
   const { speedFor, toSolution } = shotFrame(p0, target, spec.spin, spec.side, spec.vmax * 1.7);
   let best = null;
 
@@ -323,7 +325,8 @@ export function solveShot(p0, target, spec) {
  * @param spec {spin, vmax, minClear}
  */
 export function solvePaced(p0, target, pace, spec) {
-  const { speedFor, toSolution } = shotFrame(p0, target, spec.spin, 0, spec.vmax * 1.25, 16);
+  spec = { ...spec, vmax: spec.vmax * PACE };
+  const { speedFor, toSolution } = shotFrame(p0, target, spec.spin, spec.side || 0, spec.vmax * 1.25, 16);
   const minClear = spec.minClear ?? 0.12;
   const ok = (r) => r && r.speed <= spec.vmax && r.clearance >= minClear;
 

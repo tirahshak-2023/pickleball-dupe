@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { Game } from '../src/game.js';
-import { onlineStateHash } from '../src/online-state.js';
+import { onlineStateHash, startOnlineMatch } from '../src/online-state.js';
 import { ONLINE_SIMULATION_VERSION } from '../src/constants.js';
 import { createGameServer } from '../server/index.js';
 
@@ -61,11 +61,7 @@ try {
 
   const games = matches.map((match) => {
     const game = new Game();
-    game.controls = { movement: 'manual', timing: 'manual', safe: false };
-    game.newMatch({
-      bestOf: 1, seed: match.seed, online: true, localSide: match.side,
-      practice: true, doubles: true, stackSides: match.stackSides, stackingEnabled: true,
-    });
+    startOnlineMatch(game, { seed: match.seed, localSide: match.side, practice: true, format: 'partner', stackSides: match.stackSides });
     game.onlineTick = match.tick;
     assert.equal(game.activeAthletes().length, 4);
     assert.equal(game.stackingEnabled, true);

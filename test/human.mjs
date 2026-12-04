@@ -1,10 +1,11 @@
 // Headless check of the human control path: a simple scripted "human" plays
-// through the real inputs (aim + press/hold/release) against each CPU level.
+// through the real inputs (one press: family + attack + locked aim) against each CPU level.
 // Usage: node test/human.mjs [difficulty ...] [--n=3]
 import { Game } from '../src/game.js';
 import { rand, isInCourt } from '../src/constants.js';
 import { predictPath, Path } from '../src/physics.js';
 import { planContact } from '../src/shots.js';
+import { gearEffects } from '../src/gear.js';
 
 const args = process.argv.slice(2);
 const n = Number((args.find((a) => a.startsWith('--n=')) || '--n=3').slice(4));
@@ -18,22 +19,32 @@ const PRESETS = {
 };
 const diffs = args.filter((a) => !a.startsWith('--'));
 const list = diffs.length ? diffs : ['easy', 'medium', 'hard', 'pro'];
-const CHARGE_T = 0.8;
 const path = new Path();
 
-// Picks a shot for the incoming ball; returns null to let it go.
+const reckless = args.includes('--reckless');
+
+// Picks a shot family for the incoming ball like a sensible player would; null = let it go.
+// --reckless attacks everything, to check that pace off low balls is punished.
 function plan(g) {
   const me = g.near;
-  const fb = predictPath(g.ball, path).firstBounce;
+  const pp = predictPath(g.ball, path);
+  const fb = pp.firstBounce;
   if (fb && fb.z > 0 && !isInCourt(fb.x, fb.z) && Math.random() < 0.85) return null;
+  const c = planContact(me, pp, g.time, { needBounce: g.ref.needBounce, reactUntil: g.time });
+  const high = c && c.C.y > 1.0;
   const r = Math.random();
+  if (reckless) return { aim: { x: rand(-2, 2), z: -rand(4.0, 5.8) }, style: 'drive', attack: true };
   if (me.depth < 3.6) {
-    if (r < 0.75) return { aim: { x: rand(-2.2, 2.2), z: -rand(1.0, 2.0) }, power: rand(0.05, 0.3), style: 'slice' };
-    return { aim: { x: rand(-2.0, 2.0), z: -rand(4.0, 5.8) }, power: rand(0, 1), style: 'drive' };
+    if (high && r < 0.85) return { aim: { x: rand(-1.8, 1.8), z: -rand(3.0, 5.0) }, style: 'drive', attack: true };
+    if (r < 0.8) return { aim: { x: rand(-2.2, 2.2), z: -rand(1.0, 2.0) }, style: 'soft' };
+    if (r < 0.95) return { aim: { x: rand(-2.0, 2.0), z: -rand(4.0, 5.8) }, style: 'drive' };
+    return { aim: { x: rand(-2, 2), z: -rand(5.0, 6.0) }, style: 'lob', attack: true };
   }
-  if (r < 0.5) return { aim: { x: rand(-2.1, 2.1), z: -rand(4.4, 5.9) }, power: rand(0, 1), style: 'drive' };
-  if (r < 0.9) return { aim: { x: rand(-1.8, 1.8), z: -rand(1.0, 1.9) }, power: rand(0.05, 0.35), style: 'slice' };
-  return { aim: { x: rand(-2, 2), z: -rand(5.0, 6.0) }, power: rand(0, 0.3), style: 'lob' };
+  if (high && r < 0.6) return { aim: { x: rand(-2.0, 2.0), z: -rand(4.0, 5.8) }, style: 'drive', attack: true };
+  if (r < 0.45) return { aim: { x: rand(-2.1, 2.1), z: -rand(4.4, 5.9) }, style: 'drive' };
+  if (r < 0.85) return { aim: { x: rand(-1.8, 1.8), z: -rand(1.0, 1.9) }, style: 'soft' };
+  if (r < 0.93) return { aim: { x: rand(-2, 2), z: -rand(4.5, 5.8) }, style: 'chop' };
+  return { aim: { x: rand(-2, 2), z: -rand(5.0, 6.0) }, style: 'lob' };
 }
 
 // Runs the player like a keyboard would (manual movement): toward the ball's contact spot, else home.
@@ -50,18 +61,17 @@ function steer(g) {
   g.moveInput.z = d > 0.12 ? dz / d : 0;
 }
 
+// One press per shot: the family, attack or not, and the aim at that moment.
 function pilot(g, st) {
   const ref = g.ref;
   if (g.controls.movement === 'manual') steer(g);
   if (g.state === 'preServe' && g.match.server === 'near') {
-    if (!st.serveAt) st.serveAt = g.time + rand(1.0, 1.5);
-    if (g.time >= st.serveAt && !g.charge.holding) {
+    if (!st.serveAt) st.serveAt = g.time + rand(0.5, 1.0);
+    if (g.time >= st.serveAt) {
       const sx = g.match.serverX();
-      g.aim = { x: -sx * rand(0.8, 2.2), z: -rand(4.4, 5.9) };
-      st.releaseAt = g.time + rand(0.3, 0.75) * CHARGE_T;
-      g.pressShot();
-    } else if (g.charge.holding && g.time >= st.releaseAt) {
-      g.releaseShot();
+      const aim = { x: -sx * rand(0.8, 2.2), z: -rand(4.4, 5.9) };
+      const r = Math.random();
+      g.pressShot(r < 0.6 ? 'drive' : r < 0.85 ? 'chop' : 'soft', 'near', false, { aim, attack: r < 0.2 });
       st.serveAt = 0;
     }
     return;
@@ -70,23 +80,21 @@ function pilot(g, st) {
   if (ref.lastHitter === 'far') {
     if (st.hitT !== ref.lastHitT) {
       st.hitT = ref.lastHitT;
-      st.decideAt = ref.lastHitT + rand(0.2, 0.38);
+      st.decideAt = ref.lastHitT + rand(0.1, 0.22);
       st.shot = undefined;
+      st.pressed = false;
     }
     if (st.shot === undefined && g.time >= st.decideAt) {
       st.shot = plan(g);
-      if (st.shot) {
-        g.aim = st.shot.aim;
-        st.releaseAt = g.time + st.shot.power * CHARGE_T;
-        st.jit = rand(-0.04, 0.04);
-        g.pressShot(st.shot.style);
-      }
+      st.jit = rand(-0.05, 0.05);
     }
-    if (st.shot && g.charge.holding) {
-      if (g.controls.timing === 'manual') {
-        const p = g.idealContact(g.time);
-        if (!p || g.time >= p.t - 0.2 + st.jit) g.releaseShot();
-      } else if (g.time >= st.releaseAt) g.releaseShot();
+    if (st.shot && !st.pressed) {
+      let go = g.controls.timing !== 'manual';
+      if (!go) { const p = g.idealContact(g.time); go = !!p && g.time >= p.t - 0.2 + st.jit; }
+      if (go) {
+        st.pressed = true;
+        g.pressShot(st.shot.style, 'near', false, { aim: st.shot.aim, attack: !!st.shot.attack });
+      }
     }
   }
 }
@@ -106,7 +114,7 @@ for (const d of list) {
     });
     const g = new Game({ hud });
     g.controls = { ...PRESETS[preset] };
-    g.newMatch({ difficulty: d, bestOf: 1 });
+    g.newMatch({ difficulty: d, bestOf: 1, gear: args.includes('--gear') ? gearEffects({ endurance: 10, recovery: 10, support: 10, grip: 10 }) : null });
     const st = {};
     let t = 0;
     while (g.state !== 'over' && t < 3600) {

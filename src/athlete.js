@@ -37,12 +37,12 @@ const STROKES = {
     fh: {
       back: { rel: 'cy', hand: [-0.6, 0.1, -0.42], axis: [-0.45, 0.4, -0.8], normal: [-0.95, 0.1, -0.25] },
       follow: { hand: [0.26, 1.42, 0.24], axis: [0.55, 0.55, -0.62], normal: [0.55, 0.3, 0.78] },
-      twist: [-0.8, 0.05, 0.85], offBack: [0.32, 1.2, 0.38], offFollow: [0.3, 0.95, -0.1],
+      twist: [-1.15, 0.05, 1.0], offBack: [0.06, 1.06, 0.46], offFollow: [0.3, 0.98, -0.04],
     },
     bh: {
       back: { rel: 'cy', hand: [0.4, 0.12, -0.22], axis: [0.55, 0.5, -0.65], normal: [0.95, 0.05, -0.3] },
       follow: { hand: [-0.52, 1.42, 0.3], axis: [-0.55, 0.6, -0.45], normal: [-0.55, 0.3, 0.78] },
-      twist: [0.85, 0.0, -0.55], offBack: [0.22, 1.05, 0.22], offFollow: [0.5, 1.1, -0.38],
+      twist: [1.1, 0.0, -0.72], offBack: [0.22, 1.05, 0.22], offFollow: [0.5, 1.1, -0.38],
     },
   },
   volley: {
@@ -60,11 +60,11 @@ const STROKES = {
     fwd: 0.28, follow: 0.32,
     fh: {
       back: { rel: 'contact', hand: [-0.04, 0.03, -0.24] }, follow: { rel: 'contact', hand: [0.0, 0.22, 0.3] },
-      twist: [-0.25, 0, 0.1], offBack: [0.3, 0.95, 0.3], offFollow: [0.32, 1.0, 0.25],
+      twist: [-0.42, 0, 0.14], offBack: [0.26, 0.92, 0.34], offFollow: [0.3, 0.96, 0.28],
     },
     bh: {
       back: { rel: 'contact', hand: [0.04, 0.03, -0.22] }, follow: { rel: 'contact', hand: [0.0, 0.22, 0.3] },
-      twist: [0.25, 0, -0.1], offBack: [0.3, 0.95, 0.2], offFollow: [0.4, 1.0, 0.05],
+      twist: [0.42, 0, -0.14], offBack: [0.3, 0.95, 0.2], offFollow: [0.4, 1.0, 0.05],
     },
   },
   oh: {
@@ -72,7 +72,7 @@ const STROKES = {
     fh: {
       back: { hand: [-0.22, 1.85, -0.28], axis: [0.0, -0.55, -0.85], normal: [-0.2, 0.75, -0.6] },
       follow: { hand: [0.28, 0.92, 0.36], axis: [0.35, -0.55, 0.75], normal: [0.0, -0.7, 0.7] },
-      twist: [-0.9, 0.15, 0.8], offBack: [0.22, 1.95, 0.38], offFollow: [0.25, 1.0, 0.1],
+      twist: [-1.3, 0.15, 0.9], offBack: [0.18, 2.0, 0.42], offFollow: [0.25, 1.0, 0.1],
     },
   },
   serve: {
@@ -80,10 +80,34 @@ const STROKES = {
     fh: {
       back: { hand: [-0.42, 0.52, -0.45], axis: [-0.15, -0.75, -0.6], normal: [-0.1, -0.35, -0.95] },
       follow: { hand: [-0.08, 1.55, 0.48], axis: [0.1, 0.7, 0.7], normal: [0.0, 0.65, 0.76] },
-      twist: [-0.45, 0.1, 0.35], offBack: [-0.24, 0.98, 0.44], offFollow: [0.3, 1.1, 0.25],
+      twist: [-0.45, 0.1, 0.35], offBack: [-0.16, 1.08, 0.5], offFollow: [0.3, 1.1, 0.25],
     },
   },
 };
+// Shot-specific shapes on top of the base strokes (x is mirrored for the backhand).
+const mirror = (k, h) => (h > 0 ? k : { ...k, hand: [-k.hand[0], k.hand[1], k.hand[2]], ...(k.axis ? { axis: [-k.axis[0], k.axis[1], k.axis[2]] } : {}), ...(k.normal ? { normal: [-k.normal[0], k.normal[1], k.normal[2]] } : {}) });
+const VARIANTS = {
+  // high to low under the ball: heavy backspin
+  chop: {
+    back: { rel: 'cy', hand: [-0.5, 0.48, -0.3], axis: [-0.35, 0.75, -0.55], normal: [-0.7, 0.45, -0.55] },
+    follow: { hand: [0.12, 0.62, 0.52], axis: [0.55, 0.15, 0.82], normal: [0.15, 0.75, 0.65] },
+  },
+  // open face, lifting high through the finish
+  lob: {
+    back: { rel: 'cy', hand: [-0.5, -0.05, -0.36], axis: [-0.45, 0.35, -0.82], normal: [-0.8, 0.45, -0.35] },
+    follow: { hand: [0.12, 1.78, 0.42], axis: [0.35, 0.8, -0.45], normal: [0.3, 0.7, 0.62] },
+  },
+  // speed-up / flick off a low ball at the kitchen: short loop, wrist snaps up
+  flick: { fwd: 0.13, follow: { rel: 'contact', hand: [0.06, 0.42, 0.26] } },
+  // soft block or reset: barely any swing
+  block: { back: { rel: 'contact', hand: [-0.03, 0.02, -0.1] }, follow: { rel: 'contact', hand: [0.0, 0.05, 0.12] } },
+};
+
+// The serve toss: a small lift out of the hand, struck below the waist on the way down.
+export const SERVE_TOSS_V = 1.5;
+const SERVE_CONTACT_Y = 0.62;
+const STROKE_POWER = { ground: 1, dink: 0.85, volley: 0.45, oh: 0.6, serve: 0.6 };
+
 const READY = { hand: [-0.2, 1.04, 0.36], axis: [0.12, 0.85, 0.5], normal: [0, -0.1, 1], off: [0.15, 1.0, 0.3] };
 const SERVE_READY = { hand: [-0.36, 0.74, 0.1], axis: [-0.05, -0.75, 0.55], normal: [0, 0.55, 0.8], off: [-0.24, 0.98, 0.44] };
 const CHEER = { hand: [-0.28, 1.98, 0.12], axis: [0.0, 1.0, 0.15], normal: [0, -0.1, 1], off: [0.3, 1.92, 0.16] };
@@ -93,7 +117,9 @@ const RELAX = { hand: [-0.25, 0.9, 0.12], axis: [0.02, -0.45, 0.89], normal: [-1
 const BOUNCE = { hand: [-0.27, 0.92, 0.1], axis: [0.02, -0.45, 0.89], normal: [-1, 0, 0], off: [0.05, 1.0, 0.36] };
 // Fist pump: fist up in front of the shoulder, then yanked down to the hip.
 const PUMP_UP = [0.15, 1.36, 0.3], PUMP_DOWN = [0.22, 1.0, 0.14];
-const REACT_DUR = { pump: 1.15, shake: 1.45, celebrate: 2.6 };
+const REACT_DUR = { pump: 1.15, shake: 1.45, celebrate: 2.6, flip: 2.2 };
+// Coin toss: the coin sits on the bent forefinger in front of the chest, then the thumb flicks it up.
+const FLIP_HOLD = [0.1, 1.08, 0.3], FLIP_UP = [0.1, 1.24, 0.34];
 const bump = (t, c, w) => Math.exp(-(((t - c) / w) ** 2));
 const TAU = Math.PI * 2;
 
@@ -585,7 +611,7 @@ const easeIn = (u) => u * u * (1.6 - 0.6 * u);
 const easeOut = (u) => 1 - (1 - u) * (1 - u);
 
 function mkFoot(s) {
-  return { s, pos: new V3(), from: new V3(), disp: new V3(), t: 1, dur: 0.2, lead: 0.05, lift: 0, dispLift: 0, yaw: 0, pitch: 0, lastStep: -1 };
+  return { s, pos: new V3(), from: new V3(), disp: new V3(), t: 1, dur: 0.2, lead: 0.05, lift: 0, dispLift: 0, yaw: 0, pitch: 0, lastStep: -1, goal: null };
 }
 const _tapHand = new V3(), _tapN = new V3(), _tapQ = new THREE.Quaternion();
 
@@ -635,9 +661,19 @@ export class Athlete {
     this.crouch = 0.06;
     this.lean = 0.1;
     this.twist = 0;
+    this.hipTwist = 0;
+    this.shift?.set(0, 0, 0);
+    this.plantUntil = -1;
+    for (const f of this.feet || []) f.goal = null;
     this.roll = 0;
     this.bob = 0;
     this.lunge = new V3();
+    this.shift = new V3(); // weight transfer: back on the load, forward through the ball
+    this.hs = 1; // +1 right-handed, -1 left-handed
+    this.stance = { crouch: 0, lean: 0, bounce: 1 }; // a rival's style in the ready position
+    this.dive = null; // { t0, dir } while diving for a ball and getting up
+    this.bodyScale = 1; this.buildScale = 1; // look only: height and build
+    this.hipTwist = 0; // the hips turn ahead of the shoulders on the swing
     this.hand = new V3();
     this.paddleQ = new THREE.Quaternion();
     this.offHand = new V3();
@@ -671,6 +707,26 @@ export class Athlete {
     this.partList = [];
     this.build();
     this.placeAt(0, this.sgn * 7.2);
+  }
+
+  // New clothes, hair or paddle: rebuild the meshes (the pose is re-applied every frame).
+  // handedness and body shape come with the kit
+  applyBody(kit = this.kit) {
+    this.hs = kit?.lefty ? -1 : 1;
+    this.bodyScale = { short: 0.95, tall: 1.05 }[kit?.height] || 1;
+    this.buildScale = { slim: 0.9, strong: 1.12 }[kit?.build] || 1;
+  }
+
+  setKit(kit) {
+    const disposeMat = (m) => { if (!m) return; for (const x of Array.isArray(m) ? m : [m]) { x.map?.dispose(); x.dispose(); } };
+    this.group.traverse((o) => { if (o.isMesh) disposeMat(o.material); });
+    this.group.clear();
+    this.kit = kit;
+    this.parts = {};
+    this.partList = [];
+    this.tail = null;
+    this.build(); // visuals only: position, velocity and stride state are untouched (online play hashes them)
+    this.applyBody(kit);
   }
 
   defaultYaw() { return this.side === 'near' ? Math.PI : 0; }
@@ -776,7 +832,7 @@ export class Athlete {
       mk(G.capButton, M.hat, head, [0, 0.136, -0.004], false);
       const brim = mk(G.brim, M.hat, head, [0, 0.053, faceZ(0, 0.05) * 1.09 - 0.032]);
       brim.rotation.x = 0.16;
-    } else {
+    } else if (k.headwear !== 'none') {
       mk(G.visorBand, M.hat, head, [0, 0.046, -0.002]);
       const brim = mk(G.brim, M.hat, head, [0, 0.05, 0.045]);
       brim.rotation.x = 0.1;
@@ -845,6 +901,10 @@ export class Athlete {
     this.swing = null;
     this.lunge.set(0, 0, 0);
     this.twist = 0;
+    this.hipTwist = 0;
+    this.shift?.set(0, 0, 0);
+    this.plantUntil = -1;
+    for (const f of this.feet || []) f.goal = null;
     this.reaction = null;
     this.dip = null;
     this.fist = false;
@@ -885,6 +945,10 @@ export class Athlete {
     this.crouch = 0.06;
     this.lean = 0.1;
     this.twist = 0;
+    this.hipTwist = 0;
+    this.shift?.set(0, 0, 0);
+    this.plantUntil = -1;
+    for (const f of this.feet || []) f.goal = null;
     this.roll = 0;
     this.bob = 0;
     this.phase = 0;
@@ -905,14 +969,15 @@ export class Athlete {
   }
 
   // ----------------------------------------------------------------- helpers
+  // body space is written for a right-hander; hs = -1 mirrors it for a lefty
   localToWorld(l, out, y = l[1]) {
-    return out.set(this.pos.x, y, this.pos.z).addScaledVector(this.left, l[0]).addScaledVector(this.fwd, l[2]);
+    return out.set(this.pos.x, y, this.pos.z).addScaledVector(this.left, l[0] * this.hs).addScaledVector(this.fwd, l[2]);
   }
   dirToWorld(l, out) {
-    return out.set(0, l[1], 0).addScaledVector(this.left, l[0]).addScaledVector(this.fwd, l[2]).normalize();
+    return out.set(0, l[1], 0).addScaledVector(this.left, l[0] * this.hs).addScaledVector(this.fwd, l[2]).normalize();
   }
   offsetToWorld(l, out) {
-    return out.set(0, l[1], 0).addScaledVector(this.left, l[0]).addScaledVector(this.fwd, l[2]);
+    return out.set(0, l[1], 0).addScaledVector(this.left, l[0] * this.hs).addScaledVector(this.fwd, l[2]);
   }
 
   computeKey(key, outHand, outQ, outOff) {
@@ -964,6 +1029,7 @@ export class Athlete {
     };
     this.setSwingTiming(sw, now);
     this.swing = sw;
+    if (shot.type !== 'user') this.setVariant(sw, { style: shot.style, spec: shot.spec, attack: shot.spec === 'drive' || shot.spec === 'smash' });
     return sw;
   }
 
@@ -988,6 +1054,7 @@ export class Athlete {
     }) === 'double';
     sw.def = STROKES[kind];
     sw.side = sw.def[sw.hand > 0 ? 'fh' : 'bh'] || sw.def.fh;
+    sw.variant = null;
     sw.fwdDur = Math.max(0.07, Math.min(sw.def.fwd, sw.contactT - sw.commitT));
     sw.fwdStart = sw.contactT - sw.fwdDur;
     sw.endT = sw.contactT + sw.def.follow;
@@ -1000,10 +1067,12 @@ export class Athlete {
     const release = this.localToWorld(def.fh.offBack, new V3());
     release.addScaledVector(this.fwd, 0.02);
     const releaseT = now + 0.3;
-    const contactT = now + 0.64;
-    const dtFall = contactT - releaseT;
+    // time from the toss until it drops to contact height
+    const drop = Math.max(0.05, release.y - SERVE_CONTACT_Y);
+    const dtFall = (SERVE_TOSS_V + Math.sqrt(SERVE_TOSS_V * SERVE_TOSS_V + 2 * 9.81 * drop)) / 9.81;
+    const contactT = releaseT + dtFall;
     const C = release.clone();
-    C.y += 0.5 * dtFall - 0.5 * 9.81 * dtFall * dtFall;
+    C.y += SERVE_TOSS_V * dtFall - 0.5 * 9.81 * dtFall * dtFall;
     const sw = {
       kind: 'serve', baseKind: 'serve', hand: 1, def, side: def.fh, commitT: now, contactT, releaseT, released: false,
       releasePos: release, C, ideal: { x: this.pos.x, z: this.pos.z }, b: 0, shot,
@@ -1033,6 +1102,11 @@ export class Athlete {
   }
 
   react(kind, t0) { this.reaction = { kind, t0, dur: REACT_DUR[kind] }; }
+  // how much of their form a tired player keeps (1 = fresh)
+  formFit() { return 0.6 + 0.4 * clamp(this.energy ?? 1, 0, 1); }
+  // dive for a ball out of reach: down for about a second, then back up
+  startDive(now, dir) { this.dive = { t0: now, dir: { x: dir.x, z: dir.z } }; }
+  get diving() { return !!this.dive; }
   splitStep(now) { this.splitT = now; }
 
   // ----------------------------------------------------------------- movement
@@ -1042,24 +1116,38 @@ export class Athlete {
     let dx = 0, dz = 0;
     const footwork = sw && !sw.hit && !sw.cancelled && sw.kind !== 'serve' &&
       (!this.manualMove || Math.hypot(sw.ideal.x - this.pos.x, sw.ideal.z - this.pos.z) < 0.9);
+    const dv = this.dive;
+    if (dv) {
+      const t = now - dv.t0;
+      if (t > 1.15) this.dive = null;
+      else {
+        // slide out along the dive, then lie still and get up
+        const k = t < 0.22 ? 3.2 * (1 - t / 0.22) : 0;
+        this.vel.set(dv.dir.x * k, 0, dv.dir.z * k);
+        this.pos.x += this.vel.x * dt;
+        this.pos.z += this.vel.z * dt;
+        this.updateBasis();
+        return;
+      }
+    }
     if (this.locked) {
       // standing (serving / dead ball)
     } else if (footwork) {
       const ex = sw.ideal.x - this.pos.x, ez = sw.ideal.z - this.pos.z;
       const d = Math.hypot(ex, ez);
       if (d > 0.02) {
-        const s = Math.min(this.maxSpeed, Math.sqrt(2 * this.accel * 1.2 * d));
+        const s = Math.min(this.maxSpeed * (this.fatigueMul ?? 1), Math.sqrt(2 * this.accel * 1.2 * d));
         dx = (ex / d) * s; dz = (ez / d) * s;
       }
     } else if (this.input) {
-      dx = this.input.x * this.maxSpeed;
-      dz = this.input.z * this.maxSpeed;
+      dx = this.input.x * this.maxSpeed * (this.fatigueMul ?? 1);
+      dz = this.input.z * this.maxSpeed * (this.fatigueMul ?? 1);
     } else if (this.moveTarget) {
       const mt = this.moveTarget;
       const ex = mt.x - this.pos.x, ez = mt.z - this.pos.z;
       const d = Math.hypot(ex, ez);
       if (d > 0.04) {
-        const cap = mt.speed ?? this.maxSpeed * (mt.urgency ?? 0.85);
+        const cap = mt.speed ?? this.maxSpeed * (this.fatigueMul ?? 1) * (mt.urgency ?? 0.85);
         const s = Math.min(cap, Math.sqrt(2 * (mt.accel ?? this.accel) * d));
         dx = (ex / d) * s; dz = (ez / d) * s;
       }
@@ -1094,6 +1182,10 @@ export class Athlete {
       const h = Math.atan2(this._estDir.x, this._estDir.z);
       want += clamp(wrapAngle(h - want), -0.7, 0.7) * 0.45;
     }
+    // running hard back for a lob: turn and run, then turn back when slowing
+    const back = -(this.vel.x * this.fwd.x + this.vel.z * this.fwd.z);
+    if (back > 2.8 && !(sw && sw.started)) { want = Math.atan2(this.vel.x, this.vel.z); turn = 9; }
+    else if (sw && sw.tweener && !sw.hit) { want = this.yaw; turn = 0; } // back to the net, ball between the legs
     this.yaw += clamp(wrapAngle(want - this.yaw), -turn * dt, turn * dt);
     this.updateBasis();
   }
@@ -1117,10 +1209,10 @@ export class Athlete {
     for (const f of this.feet) {
       if (f.t < 1) {
         f.t = Math.min(1, f.t + dt / f.dur);
-        const target = this.footHome(f, stance, f.dur * (1 - f.t) + f.lead, tmp);
+        const target = f.goal || this.footHome(f, stance, f.dur * (1 - f.t) + f.lead, tmp);
         f.pos.lerpVectors(f.from, target, smoothstep(0, 1, f.t));
         f.lift = Math.sin(Math.PI * f.t) * (walking ? 0.045 : 0.05 + 0.02 * speed);
-        if (f.t < 1) stepping = f;
+        if (f.t < 1) stepping = f; else f.goal = null;
       } else f.lift = 0;
     }
     this.stepPhase = stepping ? stepping.t : 1;
@@ -1141,7 +1233,9 @@ export class Athlete {
         const err = Math.hypot(h.x - f.pos.x, h.z - f.pos.z);
         if (err > bestErr) { bestErr = err; best = f; }
       }
-      const thr = speed > 0.25 ? 0.06 + 0.045 * speed : 0.085;
+      // feet stay planted through the stroke unless the body has really moved off them
+      const planted = this.time < (this.plantUntil ?? -1);
+      const thr = planted ? 0.42 : speed > 0.25 ? 0.06 + 0.045 * speed : 0.085;
       if (best && bestErr > thr && this.time - best.lastStep > 0.08) {
         this.startStep(best, clamp(0.25 - 0.028 * speed, 0.12, 0.25), 0.05);
       }
@@ -1199,12 +1293,32 @@ export class Athlete {
     this.speed = speed;
   }
 
-  startStep(f, dur, lead) {
+  startStep(f, dur, lead, goal = null) {
     f.from.copy(f.pos);
     f.t = 0;
     f.dur = dur;
     f.lead = lead;
     f.lastStep = this.time;
+    f.goal = goal ? (f.goal || new V3()).copy(goal) : null;
+  }
+
+  // The stroke's shape for this shot (chop, lob, flick, block) on top of the base stroke.
+  setVariant(sw, { style = null, spec = null, attack = false } = {}) {
+    if (!sw || sw.started || sw.kind === 'serve' || sw.kind === 'oh') return;
+    const base = sw.def[sw.hand > 0 ? 'fh' : 'bh'] || sw.def.fh;
+    let v = null;
+    if (sw.kind === 'ground' && style === 'chop') v = 'chop';
+    else if (sw.kind === 'ground' && (style === 'lob' || spec === 'lob')) v = 'lob';
+    else if (sw.kind === 'dink' && attack) v = 'flick';
+    else if (sw.kind === 'volley' && (spec === 'reset' || style === 'slice') && !attack) v = 'block';
+    if (v === sw.variant) return;
+    sw.variant = v;
+    const fwd = v && VARIANTS[v].fwd ? VARIANTS[v].fwd : sw.def.fwd;
+    sw.fwdDur = Math.max(0.07, Math.min(fwd, sw.contactT - sw.commitT));
+    sw.fwdStart = sw.contactT - sw.fwdDur;
+    if (!v) { sw.side = base; return; }
+    const V = VARIANTS[v];
+    sw.side = { ...base, ...(V.back ? { back: mirror(V.back, sw.hand) } : {}), ...(V.follow ? { follow: mirror(V.follow, sw.hand) } : {}) };
   }
 
   // ----------------------------------------------------------------- pose
@@ -1232,15 +1346,22 @@ export class Athlete {
   }
 
   computeFrames() {
-    this._pelvis.set(this.pos.x, BODY.hipH - this.crouch + this.bob, this.pos.z).add(this.lunge).addScaledVector(this.left, this.sway);
-    this._e.set(this.lean * 0.3, this.yaw + this.twist * 0.35, this.roll * 0.5, 'YXZ');
+    this._pelvis.set(this.pos.x, BODY.hipH - this.crouch + this.bob, this.pos.z).add(this.lunge).add(this.shift).addScaledVector(this.left, this.sway);
+    this._e.set(this.lean * 0.3, this.yaw + this.hipTwist, this.roll * 0.5, 'YXZ');
     this._pelvisQ.setFromEuler(this._e);
     this._waist.set(0, BODY.waistY, 0).applyQuaternion(this._pelvisQ).add(this._pelvis);
     this._e.set(this.lean, this.yaw + this.twist, this.roll, 'YXZ');
     this._chestQ.setFromEuler(this._e);
     const b = this.breath;
-    this._shL.set(BODY.shoulderX, BODY.shoulderY + b, -0.01).applyQuaternion(this._chestQ).add(this._waist);
-    this._shR.set(-BODY.shoulderX, BODY.shoulderY + b, -0.01).applyQuaternion(this._chestQ).add(this._waist);
+    // _shR is the paddle shoulder, _shL the free one (mirrored for a lefty); the
+    // paddle shoulder shrugs up on high balls and reaches forward on a stretch
+    const reachY = clamp((this.hand.y - (BODY.hipH + BODY.waistY + BODY.shoulderY) - 0.15) * 0.1, 0, 0.045);
+    this._shL.set(BODY.shoulderX * this.hs, BODY.shoulderY + b, -0.01).applyQuaternion(this._chestQ).add(this._waist);
+    this._shR.set(-BODY.shoulderX * this.hs, BODY.shoulderY + b + reachY, -0.01).applyQuaternion(this._chestQ).add(this._waist);
+    const reach = this._tmp4 || (this._tmp4 = new V3());
+    reach.subVectors(this.hand, this._shR);
+    const over = reach.length() - ARM * 0.9;
+    if (over > 0) this._shR.addScaledVector(reach.normalize(), Math.min(0.05, over * 0.5));
     this._neck.set(0, BODY.neckY - 0.03 + b * 0.8, -0.005).applyQuaternion(this._chestQ).add(this._waist);
     this._hipL.set(BODY.hipHalf, 0, 0).applyQuaternion(this._pelvisQ).add(this._pelvis);
     this._hipR.set(-BODY.hipHalf, 0, 0).applyQuaternion(this._pelvisQ).add(this._pelvis);
@@ -1253,8 +1374,9 @@ export class Athlete {
 
     // ---- posture targets
     const ready = this.readyStance && !this.locked;
-    let crouchT = ready ? 0.055 : 0.022;
-    let leanT = ready ? 0.2 : 0.06;
+    const st0 = this.stance, fit = this.formFit();
+    let crouchT = ready ? (0.055 + st0.crouch) * fit : 0.022;
+    let leanT = ready ? 0.2 + st0.lean : 0.06;
     let twistT = 0;
     let phase = 'idle';
     if (sw && !sw.cancelled) {
@@ -1265,9 +1387,23 @@ export class Athlete {
       else { this.swing = null; phase = 'idle'; }
       if (phase !== 'idle' && phase !== 'recover') {
         const cy = sw.C.y;
-        crouchT = sw.kind === 'oh' ? 0.015 : clamp((0.95 - cy) * 0.3, 0, 0.15) + 0.045;
+        const readyC = crouchT, readyL = leanT;
+        crouchT = sw.kind === 'oh' ? 0.015 : clamp((0.95 - cy) * 0.26, 0, 0.11) + 0.042;
         leanT = sw.kind === 'oh' ? (phase === 'follow' ? 0.3 : -0.05) : 0.16 + clamp((1.0 - cy) * 0.6, 0, 0.5);
         if (sw.kind === 'serve') { crouchT = 0.06; leanT = 0.2; }
+        // sit into the legs on the backswing, then drive up through the ball
+        const pw = (STROKE_POWER[sw.kind] ?? 0.6) * this.formFit();
+        if (phase === 'prep') {
+          crouchT += 0.04 * pw;
+          // the load comes late: until the last moments you stay in an athletic ready position
+          if (sw.kind !== 'serve') {
+            const w = smoothstep(sw.fwdStart - 0.45, sw.fwdStart - 0.1, now);
+            crouchT = lerp(Math.max(readyC, 0.05), crouchT, w);
+            leanT = lerp(Math.max(readyL, 0.14), leanT, w);
+          }
+        }
+        if (sw.lunge > 0.1 && phase !== 'prep') crouchT += 0.16 * sw.lunge;
+        else if (phase === 'follow') { crouchT -= 0.02 * pw; leanT += 0.08 * pw; }
       }
     } else if (sw && sw.cancelled) {
       this.swing = null;
@@ -1304,6 +1440,10 @@ export class Athlete {
       leanT += 0.12 * e;
       this.headYawOff = 0.3 * Math.sin((rt - 0.05) * Math.PI * 2 * 2.4) * e;
       this.headPitchOff = 0.38 * smoothstep(0, 0.35, rt) * (1 - smoothstep(1.05, 1.45, rt));
+    } else if (rk === 'flip') {
+      // eyes follow the coin up and back down to the court
+      this.headPitchOff = -0.45 * bump(rt, 0.75, 0.25) + 0.35 * smoothstep(1.0, 1.4, rt);
+      leanT += 0.08 * smoothstep(1.0, 1.4, rt);
     } else if (rk === 'celebrate') {
       crouchT = 0.015;
       leanT = -0.05;
@@ -1324,12 +1464,25 @@ export class Athlete {
     const vf = this.vel.x * this.fwd.x + this.vel.z * this.fwd.z;
     const al = this.acc.x * this.left.x + this.acc.z * this.left.z;
     const af = this.acc.x * this.fwd.x + this.acc.z * this.fwd.z;
-    leanT += runW * 0.06 + clamp(vf * 0.012, -0.06, 0.06) + clamp(af * 0.009, -0.14, 0.12);
+    leanT += runW * 0.1 + clamp(vf * 0.014, -0.06, 0.07) + clamp(af * 0.009, -0.14, 0.12);
     crouchT += clamp(Math.hypot(this.acc.x, this.acc.z) * 0.0016, 0, 0.035);
-    this.crouch += (crouchT - this.crouch) * damp(9, dt);
-    this.lean += (leanT - this.lean) * damp(8, dt);
-    const rollT = clamp(-vl * 0.02 - al * 0.008, -0.2, 0.2);
-    this.roll += (rollT - this.roll) * damp(8, dt);
+    // a low, wide ball: bend sideways at the waist toward it
+    let rollT = clamp(-vl * 0.02 - al * 0.008, -0.2, 0.2);
+    if (sw && !sw.cancelled && (phase === 'prep' || phase === 'fwd') && sw.C.y < 0.6 && sw.kind !== 'serve') rollT += sw.hand * this.hs * 0.12 * (0.6 - sw.C.y) / 0.6;
+    // diving: laid out along the dive, then pushing back up
+    let fast = 1;
+    if (this.dive) {
+      const t = now - this.dive.t0, d = this.dive.dir;
+      const down = smoothstep(0, 0.16, t) * (1 - smoothstep(0.72, 1.12, t));
+      const f = d.x * this.fwd.x + d.z * this.fwd.z, l = d.x * this.left.x + d.z * this.left.z;
+      crouchT = lerp(crouchT, 0.66, down);
+      leanT = lerp(leanT, 0.35 + 0.9 * Math.max(0, f), down);
+      rollT = lerp(rollT, -l * 1.05, down);
+      fast = 2.4;
+    }
+    this.crouch += (crouchT - this.crouch) * damp(9 * fast, dt);
+    this.lean += (leanT - this.lean) * damp(8 * fast, dt);
+    this.roll += (rollT - this.roll) * damp(8 * fast, dt);
 
     // breathing: deeper and faster after hard running
     this.exertion = clamp(this.exertion + (this.speed > 2 ? (this.speed / this.maxSpeed) * 0.05 : -0.012) * dt, 0, 1);
@@ -1344,9 +1497,54 @@ export class Athlete {
     const st = now - this.splitT;
     if (st >= 0 && st < 0.34) bob += Math.sin((st / 0.34) * Math.PI * 2) * 0.045 * (1 - st / 0.34);
     const still = 1 - smoothstep(0.2, 0.8, this.speed);
-    if (ready && !sw) bob += (Math.sin(now * Math.PI * 2 * 1.7 + this.sgn) * 0.5 + 0.5) * -0.009 * still;
+    if (ready && !sw) bob += (Math.sin(now * Math.PI * 2 * (1.4 + 0.4 * this.stance.bounce) + this.sgn) * 0.5 + 0.5) * -0.009 * this.stance.bounce * still;
+    // split step: a small hop that lands as the opponent strikes the ball
+    if (st >= 0 && st < 0.3 && ready) bob += Math.sin((st / 0.3) * Math.PI) * 0.035 * fit;
+    // a tweaked leg: a dip on every step onto it
+    if (this.tweaked && this.speed > 0.4) bob -= 0.022 * Math.max(0, Math.sin(this.phase + Math.PI * 0.5));
+    // an erne: a leap across the corner of the kitchen
+    if (sw && sw.erne && !sw.cancelled && now < sw.contactT + 0.12) {
+      const u = clamp((now - (sw.contactT - 0.45)) / 0.55, 0, 1);
+      bob += Math.sin(u * Math.PI) * 0.22;
+    }
     this.bob = bob;
     this.sway += ((ready || sw ? 0 : Math.sin(now * 1.1 + this.sgn * 2) * 0.012 * still) - this.sway) * damp(4, dt);
+
+    // step into the ball: the front foot (left on a forehand, right on a backhand)
+    // lands just before the forward swing, then both feet stay planted
+    const swingOn = sw && !sw.cancelled && phase !== 'idle' && phase !== 'recover';
+    if (swingOn && !sw.stepped && sw.kind !== 'serve' && sw.kind !== 'oh') {
+      const STEP = sw.kind === 'volley' ? 0.12 : 0.17;
+      if (now >= sw.fwdStart - STEP) {
+        sw.stepped = true;
+        const f = this.feet.find((x) => x.s === (sw.hand > 0 ? 1 : -1) * this.hs);
+        if (f && this.speed < 2.4 && !sw.erne && !sw.tweener) {
+          // a ball out wide: the step becomes a lunge toward it
+          // the gap left once the feet have done what they can in the time remaining
+          const need = this._tmp2.set(sw.ideal.x - this.pos.x, 0, sw.ideal.z - this.pos.z);
+          const cover = this.maxSpeed * Math.max(0, sw.contactT - now) * 0.55;
+          sw.lunge = clamp(need.length() - cover - 0.12, 0, 0.5);
+          const fit = this.formFit();
+          const len = (sw.kind === 'ground' ? 0.3 : sw.kind === 'dink' ? 0.26 : 0.14) * fit + sw.lunge;
+          const g = this._tmp3.copy(f.pos).addScaledVector(this.fwd, len * (sw.lunge > 0.1 ? 0.55 : 1)).addScaledVector(this.left, -sw.hand * this.hs * 0.04);
+          if (sw.lunge > 0.1) g.addScaledVector(need.normalize(), sw.lunge * 0.9);
+          g.y = 0;
+          this.startStep(f, STEP, 0, g);
+        }
+        this.plantUntil = sw.endT;
+      }
+    }
+    const pwS = swingOn ? (STROKE_POWER[sw.kind] ?? 0.6) : 0;
+    const shiftT = this._tmp2.set(0, 0, 0);
+    if (swingOn) shiftT.copy(this.fwd).multiplyScalar(phase === 'prep' ? -0.035 * pwS : 0.075 * pwS);
+    this.shift.lerp(shiftT, damp(phase === 'fwd' ? 16 : 7, dt));
+    // hips: lead the shoulders into the ball, then the shoulders whip past them
+    let hipT = this.twist * 0.35;
+    if (swingOn) {
+      const tw = sw.side.twist.map((v) => v * this.hs);
+      hipT = phase === 'prep' ? tw[0] * 0.5 : phase === 'fwd' ? tw[1] * 0.6 + tw[2] * 0.25 : tw[2] * 0.55;
+    }
+    this.hipTwist += (hipT - this.hipTwist) * damp(swingOn && phase === 'fwd' ? 22 : 9, dt);
 
     this.computeFrames();
 
@@ -1356,7 +1554,7 @@ export class Athlete {
       estimateLaunchDir(sw.C, aim, sw.spec, this._estDir);
       this.contactPose(sw, this._shR, this._contactHand, this._contactQ);
       const S = sw.side;
-      const tw = S.twist;
+      const tw = S.twist.map((v) => v * this.hs);
       if (phase === 'prep') {
         this.strokeKey(sw, S.back, this._keyHand, this._keyQ);
         const rate = clamp(1.2 / Math.max(0.04, sw.fwdStart - now), 7, 30);
@@ -1383,7 +1581,8 @@ export class Athlete {
         const a1 = this._tmp3.lerpVectors(sw.startHand, ctrl, e);
         const a2 = this._tmp.lerpVectors(ctrl, this._contactHand, e);
         this.hand.lerpVectors(a1, a2, e);
-        this.paddleQ.slerpQuaternions(sw.startQ, this._contactQ, e);
+        // the wrist lags, then the face snaps square at contact
+        this.paddleQ.slerpQuaternions(sw.startQ, this._contactQ, Math.pow(e, 1.7));
         this.twist = lerp(sw.startTwist, tw[1], e);
         this.localToWorld(S.offBack, this._keyOff);
       } else if (phase === 'follow') {
@@ -1398,9 +1597,17 @@ export class Athlete {
         this.paddleQ.slerpQuaternions(this._contactQ, this._keyQ, e);
         this.twist = lerp(tw[1], tw[2], e);
         this.localToWorld(S.offFollow, this._keyOff);
+        // already sprinting away (to the net after a drive): cut the finish short, paddle up in front
+        const off = runW * smoothstep(0.3, 0.75, u);
+        if (off > 0.01) {
+          this.computeKey(READY, this._keyHand, this._keyQ, this._keyOff);
+          this.hand.lerp(this._keyHand, off);
+          this.paddleQ.slerp(this._keyQ, off);
+          this.twist = lerp(this.twist, 0, off);
+        }
       } else {
         this.computeKey(READY, this._keyHand, this._keyQ, this._keyOff);
-        const a = damp(6, dt);
+        const a = damp(6 + 8 * runW, dt);
         this.hand.lerp(this._keyHand, a);
         this.paddleQ.slerp(this._keyQ, a);
         this.twist += (0 - this.twist) * damp(6, dt);
@@ -1414,6 +1621,11 @@ export class Athlete {
         const drop = this.crouch * 0.8, o = this._tmp2;
         o.fromArray(RELAX.off).lerp(this._tmp.fromArray(PUMP_UP), up).lerp(this._tmp.fromArray(PUMP_DOWN), pull);
         this.localToWorld([o.x, o.y, o.z], this._keyOff, o.y - drop);
+      }
+      if (rk === 'flip') {
+        const o = this._tmp2, hold = smoothstep(0, 0.3, rt) * (1 - smoothstep(0.75, 1.1, rt));
+        o.fromArray(RELAX.off).lerp(this._tmp.fromArray(FLIP_HOLD), hold).lerp(this._tmp.fromArray(FLIP_UP), bump(rt, 0.52, 0.06) * hold);
+        this.localToWorld([o.x, o.y, o.z], this._keyOff, o.y - this.crouch * 0.8);
       }
       if (this.pose === 'bounce') this._keyOff.y -= 0.2 * dip;
       const walkSwing = this.gait === 'walk' && !rk ? 0.6 : 0;
@@ -1434,7 +1646,7 @@ export class Athlete {
       this.paddleQ.slerp(this._keyQ, a);
       this.twist += (0 - this.twist) * damp(7, dt);
     }
-    this.offHand.lerp(this._keyOff, damp(rk === 'pump' ? 26 : this.pose === 'bounce' ? 16 : 10, dt));
+    this.offHand.lerp(this._keyOff, damp(rk === 'pump' || rk === 'flip' ? 26 : this.pose === 'bounce' ? 16 : 10, dt));
     if (sw?.twoHanded && (phase === 'prep' || phase === 'fwd' || phase === 'follow')) {
       const paddleAxis = this._tmp3.set(0, 1, 0).applyQuaternion(this.paddleQ);
       this._twoHandTarget.copy(this.hand).addScaledVector(paddleAxis, -0.085);
@@ -1484,7 +1696,7 @@ export class Athlete {
     if (P.ponytail) this.updateTail(dt);
 
     // paddle arm (right)
-    const right = this._tmp3.copy(this.left).multiplyScalar(-1);
+    const right = this._tmp3.copy(this.left).multiplyScalar(-this.hs);
     const high = this.hand.y > this._shR.y + 0.05;
     this._pole.copy(this._shR).addScaledVector(right, 0.55).addScaledVector(fwd, -0.25);
     this._pole.y += high ? 0.3 : -0.65;
@@ -1498,7 +1710,7 @@ export class Athlete {
     P.handR.quaternion.copy(this.paddleQ);
 
     // off arm
-    this._pole.copy(this._shL).addScaledVector(this.left, 0.55).addScaledVector(fwd, -0.2);
+    this._pole.copy(this._shL).addScaledVector(this.left, 0.55 * this.hs).addScaledVector(fwd, -0.2);
     this._pole.y -= 0.65;
     ik2(this._shL, this.offHand, BODY.upper, BODY.fore, this._pole, this._elbow, this._wrist);
     placeSeg(P.upperL, this._shL, this._elbow, fwd);
@@ -1531,6 +1743,17 @@ export class Athlete {
 
     P.blob.position.set(this.pos.x, 0.004, this.pos.z);
     P.blob.scale.setScalar(1.15);
+    // look only: a taller or shorter player is the same rig scaled about the feet,
+    // and build changes how thick the torso and limbs are
+    const k = this.bodyScale, bk = this.buildScale;
+    if (k !== 1 || bk !== 1) {
+      for (const part of this.partList) {
+        if (part === P.blob) continue;
+        part.position.set(this.pos.x + (part.position.x - this.pos.x) * k, part.position.y * k, this.pos.z + (part.position.z - this.pos.z) * k);
+        const thick = part === P.torso || part === P.pelvis || part === P.upperR || part === P.upperL || part === P.thighL || part === P.thighR || part === P.foreR || part === P.foreL || part === P.shinL || part === P.shinR;
+        part.scale.set(k * (thick ? bk : 1), k, k * (thick ? bk : 1));
+      }
+    }
   }
 
   // Ponytail: a pendulum hung from the back of the head that swings with
