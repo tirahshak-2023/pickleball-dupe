@@ -2,6 +2,7 @@
 // and career progress. Pure functions on the profile so they can be tested
 // headless and later run on a server.
 import { BY_ID, PRICE, rollItem, dayKey, seeded, gearStats } from './gear.js';
+import { applyLifeResult, train } from './career-life.js';
 import { EVENTS, EVENT_BY_ID, RIVALS, ARENAS, ARENA_ORDER, FREE_ARENAS, ARENA_PRICE, currentMatch } from './career.js';
 
 export const LEVEL_CAP = 50;
@@ -34,6 +35,8 @@ export const ACHIEVEMENTS = [
   { id: 'level-10', name: 'Contender', desc: 'Reach level 10.', coins: 300 },
   { id: 'daily-3', name: 'Regular', desc: 'Complete 3 daily challenges.', coins: 200 },
   { id: 'all-arenas', name: 'Globetrotter', desc: 'Unlock every arena.', coins: 400 },
+  { id: 'league-champ', name: 'League Champions', desc: 'Finish a league season in first place.', coins: 400 },
+  { id: 'first-cap', name: 'Capped', desc: 'Play a match for your national team.', coins: 300 },
 ];
 export const ACH_BY_ID = Object.fromEntries(ACHIEVEMENTS.map((a) => [a.id, a]));
 
@@ -201,6 +204,14 @@ export function applyResult(profile, result) {
     }
   }
 
+  // career life: Purse, club pay, league table and the national team (src/career-life.js)
+  const lf = applyLifeResult(profile, result, { eventId: out.career?.ev?.id, champion: out.career?.kind === 'champion', first: out.career?.first }, +new Date(result.now || Date.now()));
+  out.purse = lf.purse;
+  out.life = lf;
+  out.notes.push(...lf.notes);
+  if (lf.league?.champion) unlock(profile, 'league-champ', out.achievements);
+  if (lf.national) unlock(profile, 'first-cap', out.achievements);
+
   // achievements from this match
   if (result.won) unlock(profile, 'first-win', out.achievements);
   if (result.stats.aces > 0) unlock(profile, 'ace', out.achievements);
@@ -244,6 +255,13 @@ export function applyResult(profile, result) {
   checkCollection(profile, out.achievements);
   if (profile.level >= 10) unlock(profile, 'level-10', out.achievements);
   return out;
+}
+
+// A coached training session: Purse and energy in, XP out (career-life.js sets the rules).
+export function trainWithCoach(profile, now = Date.now()) {
+  const r = train(profile, now);
+  if (!r.ok) return r;
+  return { ok: true, xp: r.xp, levelUps: addXp(profile, r.xp) };
 }
 
 // ---------------------------------------------------------------- arenas

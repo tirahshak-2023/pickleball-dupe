@@ -217,7 +217,7 @@ export class Game {
 
   newCharge() { return { holding: false, start: 0, power: 0, locked: null, pressT: -9, style: 'drive', family: 'drive', attack: false, aim: null }; }
 
-  newMatch({ difficulty = 'medium', bestOf = 1, seed = (Math.random() * 0x100000000) >>> 0, online = false, localSide = 'near', practice = false, doubles = false, stackSides = { near: 'right', far: 'right' }, stackingEnabled = online && doubles, startingRightPlayer = 0, names = null, diffProfile = null, gear = null, fuel = null, humans = null, localKey = null } = {}) {
+  newMatch({ difficulty = 'medium', bestOf = 1, seed = (Math.random() * 0x100000000) >>> 0, online = false, localSide = 'near', practice = false, doubles = false, stackSides = { near: 'right', far: 'right' }, stackingEnabled = online && doubles, startingRightPlayer = 0, names = null, diffProfile = null, gear = null, fuel = null, humans = null, localKey = null, startEnergy = 1 } = {}) {
     if (online) {
       this.time = 0;
       this.clock = 0;
@@ -277,6 +277,8 @@ export class Game {
       const mine = athlete === this.near && !online;
       const fit = online ? 1 : athlete.side === 'far' ? rivalFit : athlete === this.near && !this.autoplay ? FITNESS.human : FITNESS.hard;
       initStamina(athlete, fit, mine && this.gear ? this.gear : NEUTRAL);
+      // career life: playing on low energy starts the match tired (offline only; career-life.js decides how tired)
+      if (mine && !this.autoplay && startEnergy < 1) { athlete.energy = Math.max(0.3, startEnergy); athlete.spent = (1 - startEnergy) * 1.2; }
     }
     for (const a of this.allAthletes()) a.stance = NO_STANCE;
     if (!online && d.style) for (const a of this.athletesFor('far')) a.stance = STANCES[d.style] || NO_STANCE;

@@ -43,6 +43,33 @@ arenas, take on a daily challenge, or play a real opponent online.
 - **Arenas:** Oak Hollow Park, Riverside Racquet Club (indoor), Harbor Courts
   (sunset), Palm Cove (beach), Metro Night Courts (rooftop, floodlights) and
   Center Court Stadium.
+- **Crews:** player groups. Join an open crew, request to join, or be invited.
+  Six roles (Captain, Vice Captain, Treasurer, Coach, Analyst, Member), and one
+  person can hold several. Captain recruits, edits the banner and approves
+  allotments; Vice Captain and Captain remove members; Treasurer runs gear
+  loans and practice courts; Coach sets match windows, picks the lineup and
+  runs the training week; Analyst sets the scouting focus. Anyone can leave and
+  the Captain or a Vice Captain can remove someone; leavers keep what they
+  earned and the treasury stays with the crew. The treasury is in-game coins
+  only and pays for banner and kit colours, crew practice courts (daily bonus
+  XP), a training week (+20% XP for a week), gear loans and extra slots. An
+  allotment to a member is raised by the Treasurer and approved by the Captain,
+  who must be two different people. There is no travel fund and no prize
+  bonus. Crew battles, tournaments (three or more crews) and doubles sessions
+  are agreed as time windows of at least an hour, never one exact time; the
+  agreed time is the overlap of every side's windows. No chat.
+- **Friends (Follow):** send a follow with a friend code. If the player
+  accepts you can see their profile card (character, level, rating, titles,
+  gear, chests, crew); accepting offers to follow back.
+- **Career Office:** energy (100, refills 10 an hour of real time; career,
+  league and national matches cost 20 to 25 and play on low energy starts the
+  match tired), food (capped at 24 energy a day, diminishing), coaches
+  (suggest, never force; hired weekly for a salary), clubs and an eight-club
+  league season, the national team (a committee picks, you may decline), career
+  stats, and **Purse**, the career currency: earned in career matches, paid
+  out as club pay, league prizes and national fees, spent on entry fees, coach
+  salary, club dues and training. It is never bought and never converted to or
+  from coins.
 - **Saving:** progress saves on the device automatically. Settings can copy a
   backup code and restore it in another browser.
 - **Graphics:** Auto / Low / Medium / High presets.
@@ -82,6 +109,22 @@ Open `http://localhost:8080` in two browser windows to test online play:
 To let another person join, run the server on a host both players can reach
 and share that host's address. The game has no accounts, ranked matchmaking,
 chat, or production hosting configuration.
+
+
+### Crews on the server
+
+Shared crews live behind `POST /api/crew` (one JSON endpoint: `{ id, key, op, args }`).
+There are no accounts: the browser makes a random player id and secret key, and
+the first request with an id claims it; keys are stored hashed. State is kept in
+server memory and saved to a JSON file in the system temp folder (set
+`CREW_DATA_FILE` to move it). On Render's free plan the disk is wiped on every
+deploy or restart, so crews last as long as the instance does; put the file on
+a persistent disk, or swap `server/crews.js` for a database, to keep them. The
+same rules (`src/crew-service.js`) also run inside the browser, so opening the
+page from a file (or against a server without the endpoint) gives a local-only
+crew mode with a few computer-run crews to join. Coins deposited into a
+treasury and payouts are trusted from the client, because the player profile
+itself is saved on the device.
 
 ## Deploy a free playtest on Render
 

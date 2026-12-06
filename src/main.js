@@ -14,9 +14,11 @@ import { RARITY, PRICE, BOX_PRICE, rollItem, gearEffects, dayKey } from './gear.
 import { FUEL } from './stamina.js';
 import { updateStaminaHud } from './stamina-hud.js';
 import { ARENAS, STYLES, RIVALS, startEvent, currentMatch } from './career.js';
+import * as Life from './career-life.js';
+import { LifeScreen, lifeHeader } from './ui-life.js';
 import { CrewClient } from './crew-client.js';
 import { CrewScreen, FriendsScreen } from './ui-crew.js';
-import { applyResult, equippedIds, grantItem, dailyChallenge, profileGear, checkCollection, titleFor, buyArena, arenaPrice } from './progress.js';
+import { applyResult, trainWithCoach, equippedIds, grantItem, dailyChallenge, profileGear, checkCollection, titleFor, buyArena, arenaPrice } from './progress.js';
 import { kitFromLook, rivalKit, avoidClash } from './looks.js';
 import * as UI from './ui.js';
 import { LOOKS } from './arenas.js';
@@ -71,6 +73,14 @@ const crewCtx = {
     return true;
   },
 };
+const lifeScreen = new LifeScreen({
+  profile: () => store.profile,
+  commit: () => { store.save(); UI.renderChip(store.profile); },
+  toast: (html, ms) => UI.toast(html, ms),
+  confirm: (o) => UI.confirmBox(o),
+  trainWithCoach: () => trainWithCoach(store.profile),
+  play: (kind) => startMatch(kind === 'league' ? leagueConfig() : nationalConfig()),
+});
 const crewScreen = new CrewScreen(crewCtx);
 const friendsScreen = new FriendsScreen(crewCtx);
 let crewSyncAt = 0;
@@ -371,8 +381,19 @@ function startAttract(page = 'home') {
 }
 
 // Everything a match needs, from the career, the daily challenge or quick play.
+// Career, league and national matches cost energy (career-life.js). Quick matches, daily and practice are free.
+function payEnergy(cfg) {
+  if (!['career', 'league', 'national'].includes(cfg.kind)) { cfg.startEnergy = 1; return true; }
+  const g = Life.spendEnergy(profile(), cfg.kind);
+  if (!g.ok) { UI.toast(UI.esc(g.message), 4200); return false; }
+  cfg.startEnergy = g.start;
+  commit();
+  return true;
+}
+
 async function startMatch(cfg = session) {
   if (!cfg) return;
+  if (!payEnergy(cfg)) return;
   document.activeElement?.blur?.();
   leaveOnline();
   unlockAudio();
@@ -409,6 +430,7 @@ async function startMatch(cfg = session) {
     gear: gearOn ? gearEffects(profileGear(p)) : null,
     fuel: gearOn ? p.bag : null,
     practice: !!cfg.practice,
+    startEnergy: cfg.startEnergy ?? 1,
   });
   dressPlayers({ rival: cfg.rival });
   deficit = { game: 1, max: 0 };
@@ -462,6 +484,27 @@ function careerConfig() {
     kind: 'career', arena: cm.ev.arena, light: cm.ev.night ? 'night' : null, difficulty: cm.rival.level, bestOf: cm.bestOf,
     rival: cm.rival, rivalId: cm.rivalId, farTag: cm.rival.level.toUpperCase(), styleName: cm.rival.style,
     eventName: cm.ev.name, roundName: cm.roundName, evId: cm.ev.id,
+  };
+}
+
+function leagueConfig() {
+  const p = profile();
+  const fx = Life.nextFixture(p);
+  if (!fx) return null;
+  const club = Life.CLUBS[Life.life(p).club.id];
+  return {
+    kind: 'league', arena: ['park', 'club', 'harbor', 'beach'][fx.round % 4], difficulty: fx.rival.level, bestOf: 1, rival: fx.rival, rivalId: fx.rivalId,
+    farTag: fx.rival.level.toUpperCase(), eventName: Life.LEAGUES[club.league].name, roundName: `Round ${fx.round + 1} · ${fx.oppClub.name}`,
+  };
+}
+
+function nationalConfig() {
+  const p = profile();
+  const t = Life.nextTie(p);
+  if (!t) return null;
+  return {
+    kind: 'national', arena: 'stadium', light: 'night', difficulty: t.rival.level, bestOf: 1, rival: t.rival, rivalId: t.rivalId,
+    farTag: t.country.toUpperCase(), eventName: `${t.nation} v ${t.country}`, roundName: `Nations Cup · tie ${t.tie + 1}`,
   };
 }
 
@@ -527,6 +570,7 @@ game.onMatchOver = (g) => {
     score, games: m.history, target: m.target, maxDeficit: deficit.max,
     stats: { aces: s.near.aces, winners: s.near.winners, fastestMph: s.near.fastest * 2.237, longest: s.longest },
     xpBonus: p.crew?.xpUntil > Date.now() ? 0.2 : 0,
+    rivalId: session.rivalId || null,
   };
   // the crew practice court pays a little XP once a day
   if (session.kind === 'crew-practice' && p.crew.practiceDay !== dayKey()) { result.practiceXp = (p.crew.court || 0) * 60; p.crew.practiceDay = dayKey(); }
@@ -537,7 +581,7 @@ game.onMatchOver = (g) => {
   $('btn-next').hidden = !next;
   if (next) $('btn-next').textContent = `NEXT: ${next.roundName.toUpperCase()}`;
   $('btn-rematch').hidden = session.kind !== 'quick';
-  $('btn-menu').textContent = session.kind === 'career' ? 'WORLD TOUR' : 'MAIN MENU';
+  $('btn-menu').textContent = session.kind === 'career' ? 'WORLD TOUR' : ['league', 'national'].includes(session.kind) ? 'CAREER OFFICE' : 'MAIN MENU';
 };
 
 // ---------------------------------------------------------------- menus
@@ -557,7 +601,14 @@ function renderPage(page) {
   else if (page === 'career') UI.renderTour(p, (ev) => { currentEvent = ev; showMenuPage('event'); });
   else if (page === 'event' && currentEvent) {
     UI.renderEvent(p, currentEvent, {
-      onEnter: () => { startEvent(p, currentEvent.id); commit(); startMatch(careerConfig()); },
+      onEnter: () => {
+        const ev = currentEvent, fee = Life.entryFee(ev);
+        const g = Life.canPlay(p, 'career');
+        if (!g.ok) { UI.toast(UI.esc(g.message), 4200); return; }
+        const paid = Life.spend(p, fee, `${ev.name} entry fee`);
+        if (!paid.ok) { UI.toast(UI.esc(paid.message), 4200); return; }
+        startEvent(p, ev.id); commit(); startMatch(careerConfig());
+      },
       onPlay: () => startMatch(careerConfig()),
       onAbandon: () => {
         const rec = p.career.events[currentEvent.id] || (p.career.events[currentEvent.id] = { best: -1, won: false, plays: 0 });
@@ -584,6 +635,7 @@ function renderPage(page) {
   }
   else if (page === 'trophies') UI.renderTrophies(p);
   else if (page === 'create') openCreator();
+  else if (page === 'life') lifeScreen.open();
   else if (page === 'crew') crewScreen.open();
   else if (page === 'friends') friendsScreen.open();
 }
@@ -849,6 +901,7 @@ $('btn-locker').addEventListener('click', () => showMenuPage('locker'));
 $('btn-shop').addEventListener('click', () => showMenuPage('shop'));
 $('btn-trophies').addEventListener('click', () => showMenuPage('trophies'));
 $('btn-crew').addEventListener('click', () => showMenuPage('crew'));
+$('btn-life').addEventListener('click', () => showMenuPage('life'));
 $('btn-friends').addEventListener('click', () => showMenuPage('friends'));
 $('btn-edit-look').addEventListener('click', () => showMenuPage('create'));
 $('profile-chip').addEventListener('click', () => { if (mode === 'menu') showMenuPage('trophies'); });
@@ -890,7 +943,7 @@ $('btn-menu').addEventListener('click', () => {
     onlineClient.voteRematch(false);
     return;
   }
-  const back = session?.kind === 'career' ? 'career' : 'home';
+  const back = session?.kind === 'career' ? 'career' : ['league', 'national'].includes(session?.kind) ? 'life' : 'home';
   startAttract(back);
 });
 $('btn-mute').addEventListener('click', actions.mute);

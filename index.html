@@ -590,6 +590,43 @@
   .crew-tile b::after { content: ""; }
   @media (max-width: 640px) { .crew-head { flex-wrap: wrap; } .ch-treasury { align-items: flex-start; } .use { flex-direction: column; align-items: flex-start; } .pc-grid { grid-template-columns: repeat(3, auto); } }
 
+
+  /* ------------------------------------------------------------ career office */
+  .purse-ico { display: inline-block; width: 13px; height: 13px; margin-right: 5px; vertical-align: -1px; border-radius: 3px; background: linear-gradient(135deg, #8fd3c4, #2c8f7e); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.3); transform: rotate(45deg) scale(0.85); }
+  .life-strip { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 10px 14px; margin-bottom: 4px; background: rgba(0, 0, 0, 0.22); border-left: 3px solid #8fd3c4; }
+  .life-strip small { font-size: 9px; letter-spacing: 0.2em; color: #9fb2a7; }
+  .life-strip b { font-size: 18px; font-weight: 900; }
+  .life-strip .energy { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; }
+  .life-strip .purse { display: flex; align-items: center; gap: 8px; }
+  .meter { position: relative; display: block; flex: 1; max-width: 220px; height: 8px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+  .meter > i { position: absolute; inset: 0 auto 0 0; background: #7dffa0; transition: width 0.4s; } .meter.mid > i { background: #ffd23f; } .meter.low > i { background: #ff7a45; }
+  .meter.big { max-width: none; height: 10px; margin: 10px 0 6px; } .meter.big > i { background: #dce86a; }
+  .office-link { display: flex; align-items: center; justify-content: space-between; width: 100%; margin: 12px 0 2px; padding: 12px 16px; border: 1px solid rgba(143, 211, 196, 0.45); border-left: 4px solid #8fd3c4; background: rgba(143, 211, 196, 0.07); color: #f1efdf; font: inherit; text-align: left; cursor: pointer; }
+  .office-link span:first-child { display: flex; flex-direction: column; gap: 3px; } .office-link b { font-size: 13px; letter-spacing: 0.1em; } .office-link small { font-size: 11px; color: #b9c9be; }
+  .office-link:hover, .office-link:focus-visible { background: rgba(143, 211, 196, 0.15); outline: none; }
+  .food-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .food { display: grid; gap: 3px; justify-items: start; padding: 10px 12px; border: 1px solid rgba(255, 255, 255, 0.14); background: rgba(255, 255, 255, 0.05); color: #f1efdf; font: inherit; cursor: pointer; text-align: left; }
+  .food:hover:not(:disabled) { border-color: #dce86a; } .food:disabled { opacity: 0.4; cursor: not-allowed; } .food b { font-size: 12px; } .food small { font-size: 10.5px; color: #a9bbaf; } .food .fi { height: 22px; }
+  .coach-note { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; margin: 8px 0; padding: 10px 14px; border-left: 4px solid #8fb4ff; background: rgba(143, 180, 255, 0.07); }
+  .coach-note.rest { border-left-color: #ffd23f; background: rgba(255, 210, 63, 0.07); } .coach-note.info { border-left-color: #5a6e63; background: rgba(255, 255, 255, 0.04); }
+  .coach-note small { font-size: 9px; letter-spacing: 0.18em; color: #a9bbaf; } .coach-note b { display: block; margin: 3px 0; font-size: 13px; } .coach-note p { margin: 0; font-size: 12px; line-height: 1.5; color: #d6e0da; }
+  .coach-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+  .coach-card { display: flex; flex-direction: column; gap: 6px; padding: 14px; border: 1px solid rgba(255, 255, 255, 0.12); background: rgba(0, 0, 0, 0.2); }
+  .coach-card.mine { border-color: #dce86a; background: rgba(220, 232, 106, 0.07); } .coach-card .rar { font-size: 9px; letter-spacing: 0.2em; color: #dce86a; font-weight: 900; }
+  .coach-card b { font-size: 16px; } .coach-card p { margin: 0; font-size: 12px; color: #c5d2c9; line-height: 1.45; } .coach-card ul { margin: 2px 0 6px; padding-left: 16px; font-size: 11.5px; color: #dfe7da; line-height: 1.6; }
+  .club-head { margin-bottom: 8px; }
+  .fixture { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 14px; border-left: 4px solid #dce86a; background: rgba(255, 255, 255, 0.06); }
+  .fixture small { font-size: 9px; letter-spacing: 0.18em; color: #a9bbaf; } .fixture b { display: block; font-size: 15px; margin: 2px 0; } .fixture span { font-size: 12px; color: #c5d2c9; }
+  .league td { padding: 5px 10px; font-size: 12.5px; } .league tr.me td { background: rgba(220, 232, 106, 0.12); font-weight: 800; } .stat-table tr.hd td { font-size: 9px; letter-spacing: 0.16em; color: #9fb2a7; }
+  .callup { padding: 16px; border: 1px solid rgba(255, 255, 255, 0.14); border-left: 4px solid #ff8c42; background: rgba(255, 140, 66, 0.07); margin: 10px 0; }
+  .callup.quiet { border-left-color: #5a6e63; background: rgba(255, 255, 255, 0.04); } .callup small { font-size: 9px; letter-spacing: 0.2em; color: #c5d2c9; } .callup > b { display: block; margin: 4px 0; font-size: 17px; } .callup p { margin: 6px 0 10px; font-size: 12.5px; line-height: 1.5; color: #dfe7da; }
+  .chip.won { border-color: #7dffa0; color: #7dffa0; } .chip.lost { border-color: #ff9a8a; color: #ff9a8a; }
+  .stat-row { display: flex; gap: 26px; margin: 12px 0; } .stat-row span { display: flex; flex-direction: column; font-size: 9px; letter-spacing: 0.18em; color: #9fb2a7; } .stat-row b { font-size: 22px; color: #fff; }
+  .form { display: flex; gap: 5px; margin: 4px 0 8px; } .dot { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; font-size: 10px; font-style: normal; font-weight: 900; color: #10261d; } .dot.w { background: #7dffa0; } .dot.l { background: #ff9a8a; }
+  .ev-life { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 14px 0 4px; font-size: 10px; letter-spacing: 0.14em; color: #9fb2a7; } .ev-life b { color: #fff; font-size: 13px; } .ev-life .warn { color: #ffb36b; font-weight: 800; }
+  .rw-pill.purse b { color: #8fd3c4; }
+  @media (max-width: 640px) { .food-row { grid-template-columns: 1fr; } .fixture { flex-direction: column; align-items: flex-start; } .life-strip { flex-direction: column; align-items: flex-start; } }
+
   /* career */
   .tour { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; margin-top: 14px; }
   .ev-card { position: relative; display: flex; flex-direction: column; gap: 6px; min-height: 132px; padding: 14px; border: 1px solid rgba(255, 255, 255, 0.1);
@@ -1359,6 +1396,8 @@
     <button class="back wide" data-menu-back="home">‹ Main menu</button>
     <div class="panel wide">
       <div class="panel-head"><div><h2>World Tour</h2><p class="hint">Win an event to unlock the next one. A title at a locked venue unlocks it for quick matches. Lose and you can enter again.</p></div><div class="head-stat"><small>TITLES</small><b id="career-titles">0</b></div></div>
+      <div id="career-strip"></div>
+      <button class="office-link" id="btn-life"><span><b>CAREER OFFICE</b><small>Energy and food, coach, club and league, national team, stats</small></span><span class="arrow">›</span></button>
       <div class="tour" id="tour-list"></div>
     </div>
   </section>
@@ -1439,6 +1478,11 @@
         <div><div class="menu-section-label">Achievements <span id="ach-count"></span></div><div class="ach-list" id="ach-list"></div></div>
       </div>
     </div>
+  </section>
+
+  <section class="menu-card menu-screen" id="menu-life" data-menu-page="life" hidden>
+    <button class="back wide" data-menu-back="career">‹ World Tour</button>
+    <div class="panel wide crew-panel"><div class="panel-head"><div><h2>Career Office</h2><p class="hint">Rest, eat, train and choose where you play. Nothing here makes you better on court; it decides when and where you play.</p></div></div><div id="life-root"></div></div>
   </section>
 
   <section class="menu-card menu-screen" id="menu-crew" data-menu-page="crew" hidden>

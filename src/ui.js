@@ -6,6 +6,8 @@ import { FUEL_ICONS } from './stamina-hud.js';
 import { CATALOG, BY_ID, RARITY, SLOTS, STAT_NAMES, STAT_HELP, PRICE, BOX_PRICE, shopStock, dayKey, gearStats } from './gear.js';
 import { EVENTS, ARENAS, ARENA_ORDER, ARENA_PRICE, RIVALS, STYLES, ROUND_NAMES, eventUnlocked, currentMatch } from './career.js';
 import { xpToNext, titleFor, ACHIEVEMENTS, dailyChallenge, equippedIds, loanedIds } from './progress.js';
+import { lifeHeader, PURSE } from './ui-life.js';
+import { entryFee, energyOf, ENERGY, msUntilEnergy, fmtWait, purseOf, coachNotes, activeCoach, COACHES } from './career-life.js';
 import { SKIN_TONES, HAIR_COLORS, HAIR_STYLES, HEADWEAR, KIT_COLORS, PADDLE_COLORS } from './looks.js';
 
 const $ = (id) => document.getElementById(id);
@@ -82,6 +84,7 @@ export function renderHomeHints(p) {
 // ---------------------------------------------------------------- career
 export function renderTour(p, onPick) {
   $('career-titles').textContent = p.career.trophies.length;
+  $('career-strip').innerHTML = lifeHeader(p);
   const list = $('tour-list');
   list.innerHTML = '';
   const cur = p.career.current;
@@ -133,6 +136,7 @@ export function renderEvent(p, ev, { onEnter, onPlay, onAbandon }) {
       <h2>${esc(ev.name)}</h2><p class="hint">${esc(ARENAS[ev.arena].blurb)} Three rounds. Win them all to lift the trophy.</p></div>
       <div class="head-stat"><small>${rec?.won ? 'CHAMPION' : 'PRIZE'}</small><b style="color:#ffd23f">${COIN}${fmt(rw.coins)}</b><small>${fmt(rw.xp)} XP · ${RARITY[rw.floor].name}+ gear</small></div></div>
     <div class="bracket">${cards}</div>
+    ${eventLife(p, ev, cur)}
     <div class="ev-actions" id="ev-actions"></div>`;
   const act = $('ev-actions');
   if (cur) {
@@ -155,6 +159,16 @@ export function renderEvent(p, ev, { onEnter, onPlay, onAbandon }) {
     enter.addEventListener('click', onEnter);
     act.append(enter);
   }
+}
+
+// entry fee, energy and the coach's note for the next opponent; all of it advice or cost, never a lock on how you play
+function eventLife(p, ev, cur) {
+  const fee = entryFee(ev);
+  const e = Math.round(energyOf(p));
+  const cm = cur ? currentMatch(p) : null;
+  const note = coachNotes(p, { rivalId: cm ? cm.rivalId : ev.rounds[0] }).find((n) => n.tone === 'plan');
+  const costs = `<div class="ev-life"><span>ENERGY <b>${e}</b> / ${ENERGY.cost.career} per match</span>${!cur && fee ? `<span>ENTRY FEE <b>${PURSE}${fee}</b> <small>you have ${PURSE}${purseOf(p)}</small></span>` : ''}${e < ENERGY.cost.career ? `<span class="warn">Rest ${fmtWait(msUntilEnergy(p, ENERGY.cost.career))} or eat to play</span>` : ''}</div>`;
+  return costs + (note ? `<div class="coach-note"><div><small>${esc(COACHES[activeCoach(p).id].name.toUpperCase())} · SUGGESTION</small><b>${esc(note.title)}</b><p>${esc(note.text)}</p></div></div>` : '');
 }
 
 // ---------------------------------------------------------------- quick match arenas
@@ -395,6 +409,7 @@ export function renderRewards(p, rw, before) {
   el.innerHTML = `<div class="rw-row">
       <div class="rw-pill"><small>XP EARNED</small><b>+${fmt(rw.xp)}</b></div>
       <div class="rw-pill coins"><small>COINS</small><b>+${fmt(rw.coins)}</b></div>
+      ${rw.purse > 0 ? `<div class="rw-pill purse"><small>PURSE</small><b>+${fmt(rw.purse)}</b></div>` : ''}
       <div class="rw-pill ${rCls}"><small>RATING</small><b>${rw.rating > 0 ? '+' : ''}${rw.rating} <span style="font-size:13px;color:#93a4b5">${fmt(p.rating)}</span></b></div>
     </div>
     <div class="rw-xp"><span>LEVEL ${p.level} · ${esc(titleFor(p.level).toUpperCase())}</span><span>${fmt(p.xp)} / ${fmt(xpToNext(p.level))} XP</span></div>
