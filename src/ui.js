@@ -5,7 +5,7 @@ import { FUEL, FUEL_ORDER } from './stamina.js';
 import { FUEL_ICONS } from './stamina-hud.js';
 import { CATALOG, BY_ID, RARITY, SLOTS, STAT_NAMES, STAT_HELP, PRICE, BOX_PRICE, shopStock, dayKey, gearStats } from './gear.js';
 import { EVENTS, ARENAS, ARENA_ORDER, ARENA_PRICE, RIVALS, STYLES, ROUND_NAMES, eventUnlocked, currentMatch } from './career.js';
-import { xpToNext, titleFor, ACHIEVEMENTS, dailyChallenge, equippedIds } from './progress.js';
+import { xpToNext, titleFor, ACHIEVEMENTS, dailyChallenge, equippedIds, loanedIds } from './progress.js';
 import { SKIN_TONES, HAIR_COLORS, HAIR_STYLES, HEADWEAR, KIT_COLORS, PADDLE_COLORS } from './looks.js';
 
 const $ = (id) => document.getElementById(id);
@@ -62,6 +62,8 @@ export function renderHomeHints(p) {
   $('daily-hint').textContent = done ? 'Done for today. Back tomorrow.' : `${dc.rival.name} · ${ARENAS[dc.arena].short}`;
   $('btn-daily').classList.toggle('badge', !done);
   $('trophy-hint').textContent = `${titles} / ${EVENTS.length} titles`;
+  const ck = p.crew?.kit;
+  $('crew-hint').textContent = ck ? `${ck.name} · ${ck.tag}` : 'Join or found one';
   const bought = p.shop.day === dayKey() ? p.shop.bought.length : 0;
   $('shop-hint').textContent = bought >= 4 ? 'Sold out until tomorrow' : 'New stock daily';
   const ps = p.playStreak;
@@ -253,7 +255,8 @@ export function renderLocker(p, slot, onEquip) {
   grid.innerHTML = '';
   const counts = {};
   for (const it of p.inventory) counts[it.id] = (counts[it.id] || 0) + 1;
-  const owned = Object.keys(counts).map((id) => BY_ID[id]).filter((g) => g && g.slot === slot)
+  const loans = loanedIds(p).filter((id) => !counts[id]);
+  const owned = [...Object.keys(counts), ...loans].map((id) => BY_ID[id]).filter((g) => g && g.slot === slot)
     .sort((a, b) => Object.keys(RARITY).indexOf(b.rarity) - Object.keys(RARITY).indexOf(a.rarity));
   if (!owned.length) {
     grid.innerHTML = `<div class="empty-note">No ${SLOTS[slot].name.toLowerCase()} yet. Win matches or visit the Pro Shop.</div>`;
@@ -264,7 +267,7 @@ export function renderLocker(p, slot, onEquip) {
     const d = document.createElement('div');
     d.className = 'gear' + (on ? ' equipped' : '');
     d.style.setProperty('--rar', RARITY[g.rarity].color);
-    d.innerHTML = gearCard(g, `${on ? '<span class="eq">EQUIPPED</span>' : counts[g.id] > 1 ? `<span class="count">×${counts[g.id]}</span>` : ''}<button class="ghost">${on ? 'UNEQUIP' : 'EQUIP'}</button>`);
+    d.innerHTML = gearCard(g, `${on ? '<span class="eq">EQUIPPED</span>' : !counts[g.id] ? '<span class="count">CREW LOAN</span>' : counts[g.id] > 1 ? `<span class="count">×${counts[g.id]}</span>` : ''}<button class="ghost">${on ? 'UNEQUIP' : 'EQUIP'}</button>`);
     d.querySelector('button').addEventListener('click', () => onEquip(slot, on ? null : g.id));
     grid.appendChild(d);
   }

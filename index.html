@@ -520,6 +520,76 @@
   .menu-primary.inline { width: auto; margin: 0; padding: 0 22px; }
   .menu-primary:disabled { opacity: 0.45; cursor: not-allowed; }
 
+
+  /* ------------------------------------------------------------ crews */
+  .crew-panel { max-height: calc(100vh - 120px); overflow-y: auto; }
+  .crew-note { margin: 0 0 10px; padding: 8px 12px; border-left: 3px solid #ffd23f; background: rgba(255, 210, 63, 0.08); color: #f3e7b5; font-size: 11.5px; line-height: 1.45; }
+  .crew-head { display: flex; align-items: center; gap: 16px; padding: 14px 16px; border: 1px solid rgba(255, 255, 255, 0.1);
+    background: linear-gradient(100deg, color-mix(in srgb, var(--c1) 55%, #0d1f1a) 0%, rgba(13, 31, 26, 0.96) 62%); }
+  .crew-head h3 { margin: 0; font-size: 22px; letter-spacing: 0.01em; }
+  .crew-head h3 small { margin-left: 8px; padding: 2px 7px; border: 1px solid var(--c2); color: var(--c2); font-size: 11px; letter-spacing: 0.16em; vertical-align: middle; }
+  .ch-main { flex: 1; min-width: 0; }
+  .ch-sub { margin: 4px 0 8px; color: #c5d2c9; font-size: 12px; }
+  .ch-treasury { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+  .ch-treasury small { font-size: 9px; letter-spacing: 0.2em; color: #9fb2a7; }
+  .ch-treasury small.up { color: #7dffa0; letter-spacing: 0.08em; }
+  .ch-treasury b { font-size: 24px; font-weight: 900; }
+  .ch-roles, .roles { display: flex; flex-wrap: wrap; gap: 5px; }
+  .role { padding: 2px 7px; border-radius: 2px; background: rgba(255, 255, 255, 0.09); color: #dfe7da; font-size: 9.5px; font-weight: 900; letter-spacing: 0.12em; text-transform: uppercase; }
+  .role.captain { background: #dce86a; color: #10261d; }
+  .role.vice { background: #8fd3c4; color: #10261d; }
+  .role.treasurer { background: #ffd23f; color: #2a2208; }
+  .role.coach { background: #ff8c42; color: #2a1405; }
+  .role.analyst { background: #8fb4ff; color: #0b1a3a; }
+  .crew-tabs { display: flex; gap: 2px; margin: 14px 0 4px; border-bottom: 1px solid rgba(255, 255, 255, 0.14); overflow-x: auto; }
+  .crew-tabs button { padding: 10px 16px; border: 0; border-bottom: 3px solid transparent; background: none; color: #b7c6bc; font: inherit; font-size: 11px; font-weight: 900; letter-spacing: 0.16em; cursor: pointer; white-space: nowrap; }
+  .crew-tabs button.active { color: #fff9e7; border-bottom-color: #dce86a; }
+  .crew-tabs button i { margin-left: 4px; padding: 0 5px; border-radius: 8px; background: #ff5a36; color: #fff; font-size: 9px; font-style: normal; }
+  .crew-row { display: flex; align-items: center; gap: 10px; padding: 8px 4px; border-bottom: 1px solid rgba(255, 255, 255, 0.07); font-size: 13px; }
+  .crew-row small { color: #a9bbaf; font-size: 11px; }
+  .crew-row small.sub { display: block; margin-top: 2px; }
+  .crew-row.invite { background: rgba(220, 232, 106, 0.07); }
+  .crew-row .lvl { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%; background: rgba(255, 255, 255, 0.1); font-size: 12px; font-weight: 900; }
+  .crew-row select, .crew-search select, .crew-form select, .crew-search input, .crew-form input { height: 32px; padding: 0 8px; border: 1px solid rgba(244, 242, 226, 0.3); background: rgba(0, 0, 0, 0.3); color: #fff; font: inherit; font-size: 12px; }
+  .crew-form input:not([type=checkbox]) { text-transform: uppercase; letter-spacing: 0.06em; font-weight: 800; }
+  .crew-search { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; }
+  .crew-search input { flex: 1 1 130px; min-width: 100px; }
+  .crew-form { display: grid; gap: 10px; padding: 12px; border: 1px dashed rgba(255, 255, 255, 0.2); }
+  .crew-form label { display: grid; gap: 4px; font-size: 10px; letter-spacing: 0.14em; color: #b9c9be; text-transform: uppercase; }
+  .cf-emb { display: flex; flex-wrap: wrap; gap: 6px; }
+  .emb { padding: 4px 5px; border: 2px solid transparent; background: rgba(255, 255, 255, 0.05); cursor: pointer; }
+  .emb.active { border-color: #dce86a; }
+  .crew-foot { display: flex; align-items: center; gap: 14px; margin-top: 18px; }
+  .dim { color: #8ea296 !important; font-size: 11px; }
+  .crew-focus { display: flex; align-items: center; gap: 12px; font-size: 13px; }
+  .use { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 10px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.07); }
+  .use b { display: block; font-size: 13px; }
+  .use small { display: block; margin-top: 3px; max-width: 520px; color: #a9bbaf; font-size: 11px; line-height: 1.4; }
+  .use-ctl { display: flex; align-items: center; gap: 6px; flex: none; }
+  .use-ctl input[type=color] { width: 34px; height: 30px; padding: 0; border: 1px solid rgba(255, 255, 255, 0.3); background: none; cursor: pointer; }
+  .ledger td { font-size: 12px; padding: 4px 8px; } .ledger .neg { color: #ff9a8a; } .ledger .pos { color: #7dffa0; }
+  .crew-gear-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; margin: 10px 0; }
+  .event { position: relative; margin: 8px 0; padding: 12px 14px; border-left: 4px solid #5a6e63; background: rgba(255, 255, 255, 0.05); }
+  .event.agreed { border-left-color: #7dffa0; } .event.no-overlap { border-left-color: #ff8c42; } .event.done { border-left-color: #dce86a; opacity: 0.8; }
+  .ev-top { display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline; margin-bottom: 6px; }
+  .ev-top b { font-size: 14px; } .ev-top span { color: #cfdad2; font-size: 12px; flex: 1; } .ev-top em { font-style: normal; font-size: 9.5px; letter-spacing: 0.16em; color: #dce86a; font-weight: 900; }
+  .agreed { font-size: 13px; margin: 4px 0; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; background: rgba(0, 0, 0, 0.3); border: 1px solid rgba(255, 255, 255, 0.14); font-size: 11.5px; }
+  .chip button { border: 0; background: none; color: #ff9a8a; font-size: 15px; line-height: 1; cursor: pointer; }
+  .win-resp, .lineup, .ev-results { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin-top: 8px; font-size: 12px; }
+  .ghost.sm { min-height: 24px; padding: 0 8px; font-size: 9px; margin-top: 8px; }
+  .mycode { display: flex; align-items: center; gap: 14px; padding: 12px 14px; background: rgba(220, 232, 106, 0.08); border-left: 3px solid #dce86a; }
+  .mycode small { font-size: 9px; letter-spacing: 0.2em; color: #b9c9be; } .mycode b { font-size: 22px; letter-spacing: 0.14em; font-variant-numeric: tabular-nums; flex: 1; }
+  .pcard { display: flex; gap: 16px; padding: 14px; border: 1px solid rgba(255, 255, 255, 0.12); background: rgba(0, 0, 0, 0.22); }
+  .pcard b { font-size: 18px; } .pcard small { margin-left: 8px; color: #a9bbaf; letter-spacing: 0.12em; }
+  .pc-grid { display: grid; grid-template-columns: repeat(5, auto); gap: 4px 20px; margin: 10px 0; justify-content: start; }
+  .pc-grid span { font-size: 9px; letter-spacing: 0.16em; color: #9fb2a7; display: flex; flex-direction: column; } .pc-grid b { font-size: 17px; color: #fff; }
+  .av.big { width: 64px; height: 84px; border-radius: 32px 32px 8px 8px; flex: none; }
+  .menu-row2.social { margin-bottom: 6px; }
+  .crew-tile b::after { content: ""; }
+  @media (max-width: 640px) { .crew-head { flex-wrap: wrap; } .ch-treasury { align-items: flex-start; } .use { flex-direction: column; align-items: flex-start; } .pc-grid { grid-template-columns: repeat(3, auto); } }
+
   /* career */
   .tour { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; margin-top: 14px; }
   .ev-card { position: relative; display: flex; flex-direction: column; gap: 6px; min-height: 132px; padding: 14px; border: 1px solid rgba(255, 255, 255, 0.1);
@@ -1250,6 +1320,10 @@
           <button class="menu-tile" id="btn-shop"><b>PRO SHOP</b><small id="shop-hint">New stock daily</small></button>
           <button class="menu-tile" id="btn-trophies"><b>TROPHIES</b><small id="trophy-hint">0 / 7</small></button>
         </div>
+        <div class="menu-row2 social">
+          <button class="menu-tile crew-tile" id="btn-crew"><b>CREW</b><small id="crew-hint">Join or found one</small></button>
+          <button class="menu-tile" id="btn-friends"><b>FRIENDS</b><small id="friends-hint">Follow players</small></button>
+        </div>
         <div class="menu-row2">
           <button class="menu-action slim" id="btn-menu-settings"><span>SETTINGS</span><span class="arrow">›</span></button>
           <button class="menu-action slim" id="btn-menu-help"><span>HOW TO PLAY</span><span class="arrow">›</span></button>
@@ -1365,6 +1439,16 @@
         <div><div class="menu-section-label">Achievements <span id="ach-count"></span></div><div class="ach-list" id="ach-list"></div></div>
       </div>
     </div>
+  </section>
+
+  <section class="menu-card menu-screen" id="menu-crew" data-menu-page="crew" hidden>
+    <button class="back wide" data-menu-back="home">‹ Main menu</button>
+    <div class="panel wide crew-panel"><div class="panel-head"><div><h2>Crew</h2><p class="hint">Play together, share a treasury, agree match windows. Roles decide who can do what.</p></div></div><div id="crew-root"></div></div>
+  </section>
+
+  <section class="menu-card menu-screen" id="menu-friends" data-menu-page="friends" hidden>
+    <button class="back wide" data-menu-back="home">‹ Main menu</button>
+    <div class="panel wide crew-panel"><div class="panel-head"><div><h2>Friends</h2><p class="hint">Send a follow. When the player accepts, you can see their profile: character, level, chests and crew.</p></div></div><div id="friends-root"></div></div>
   </section>
 
   <section class="menu-card menu-screen" id="menu-solo" data-menu-page="solo" hidden>

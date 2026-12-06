@@ -8,7 +8,7 @@
     "build": "node scripts/bundle.mjs",
     "watch": "node scripts/bundle.mjs --watch",
     "start": "npm run build && node server/index.js",
-    "test": "node test/sim.mjs && node test/doubles-rules.mjs && node test/online-state.mjs && node test/online-server.mjs && node test/online-doubles.mjs && node test/progress.mjs && node test/snapshot.mjs && node test/online-rooms.mjs && node test/online-prediction.mjs --quick && node test/online-team.mjs && node test/crews.mjs && node test/crews-server.mjs",
+    "test": "node test/sim.mjs && node test/doubles-rules.mjs && node test/online-state.mjs && node test/online-server.mjs && node test/online-doubles.mjs && node test/progress.mjs && node test/snapshot.mjs && node test/online-rooms.mjs && node test/online-prediction.mjs --quick && node test/online-team.mjs && node test/crews.mjs && node test/crews-server.mjs && node test/crews-client.mjs",
     "test:human": "node test/human.mjs"
   },
   "dependencies": {

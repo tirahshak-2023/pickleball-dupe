@@ -237,6 +237,7 @@ export class CrewService {
     if (!crew.invites.includes(targetId)) crew.invites.push(targetId);
     return ok();
   }
+  requestedBy(playerId) { return Object.values(this.state.crews).filter((c) => c.requests.includes(playerId)).map((c) => c.id); }
   invitesFor(playerId) {
     return Object.values(this.state.crews).filter((c) => c.invites.includes(playerId)).map((c) => this.summary(c));
   }
@@ -707,7 +708,7 @@ export class CrewService {
         locker: crew.locker, ledger: crew.ledger.slice(0, 20),
       },
       me: { roles: my, can },
-      events: this.eventsFor(viewer),
+      events: this.eventsFor(viewer).map((e) => ({ ...e, names: Object.fromEntries(e.crews.map((id) => [id, this.state.crews[id]?.name || 'A closed crew'])) })),
     });
   }
 }

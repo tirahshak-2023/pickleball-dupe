@@ -12,7 +12,7 @@ export const OPS = {
   directory: (s, me, a) => ({ ok: true, crews: s.directory({ query: str(a.query, 20) || '', policy: str(a.policy, 10) }) }),
   mine: (s, me) => {
     const c = s.crewOf(me);
-    const base = { invites: s.invitesFor(me), payout: s.payoutFor(me), loans: s.loansFor(me), follow: s.followState(me), code: friendCode(me) };
+    const base = { invites: s.invitesFor(me), requested: s.requestedBy(me), payout: s.payoutFor(me), loans: s.loansFor(me), follow: s.followState(me), code: friendCode(me) };
     if (!c) return { ok: true, crew: null, ...base };
     const v = s.view(c.id, me);
     return { ...v, ...base };

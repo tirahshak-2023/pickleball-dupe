@@ -6,7 +6,7 @@ import { FREE_ARENAS } from './career.js';
 
 const KEY = 'pickleball3d.profile';
 const BACKUP = 'pickleball3d.profile.bak';
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 export const DEFAULT_LOOK = {
   skin: 2, hair: 'short', hairColor: '#2b1d14', top: '#e2432a', shorts: '#1c2433', shoes: '#f4f4f0', paddle: '#d9f23a', build: 'athletic', hand: 'right', height: 'medium',
@@ -27,12 +27,16 @@ export function freshProfile() {
     equipped: { paddle: null, shoes: null, kit: null, band: null },
     bag: { banana: 2, drink: 1, shake: 0, tape: 0 }, // food and first aid carried into matches
     career: { events: {}, trophies: [], current: null },
-    stats: { matches: 0, wins: 0, points: 0, pointsLost: 0, aces: 0, winners: 0, longestRally: 0, fastest: 0, titles: 0, streak: 0, bestStreak: 0 },
+    stats: { matches: 0, wins: 0, points: 0, pointsLost: 0, aces: 0, winners: 0, longestRally: 0, fastest: 0, titles: 0, streak: 0, bestStreak: 0, boxes: 0 },
     achievements: {},
     arenas: [...FREE_ARENAS],
     daily: { day: '', done: false },
     shop: { day: '', bought: [] },
     seen: {},
+    // crews and follow (src/crew-client.js): the anonymous identity, the crew kit and loans last seen
+    crew: { id: '', key: '', wearKit: false, kit: null, loans: [], practiceDay: '' },
+    // career life (src/career-life.js): energy, Purse, coach, club, league, national team. null until first used
+    life: null,
     nextUid: 1,
   };
 }
@@ -41,6 +45,8 @@ export function freshProfile() {
 const MIGRATIONS = {
   1: (p) => { p.daily = p.daily || { day: '', done: false }; p.shop = p.shop || { day: '', bought: [] }; p.seen = p.seen || {}; return p; },
   // the first four arenas became free; keep everything already unlocked
+  // v3 -> v4: crews and career life arrive as new fields; fillers below create them
+  3: (p) => p,
   2: (p) => { p.arenas = [...new Set([...(Array.isArray(p.arenas) ? p.arenas : []), ...FREE_ARENAS])]; return p; },
 };
 
@@ -53,7 +59,7 @@ function migrate(p) {
   }
   // fill any field a newer build added, without losing what the player has
   const out = { ...base, ...p, v: SAVE_VERSION };
-  for (const k of ['look', 'equipped', 'career', 'stats', 'daily', 'shop', 'bag']) out[k] = { ...base[k], ...(p[k] || {}) };
+  for (const k of ['look', 'equipped', 'career', 'stats', 'daily', 'shop', 'bag', 'crew']) out[k] = { ...base[k], ...(p[k] || {}) };
   if (!Array.isArray(out.arenas)) out.arenas = [...base.arenas];
   return out;
 }

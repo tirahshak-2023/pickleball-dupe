@@ -10,11 +10,13 @@ import { kitsFromSlots } from './online-state.js';
 import { KITS } from './athlete.js';
 import { rivalProfile, DIFFICULTY } from './ai.js';
 import { SaveStore } from './save.js';
-import { RARITY, PRICE, BOX_PRICE, rollItem, gearEffects } from './gear.js';
+import { RARITY, PRICE, BOX_PRICE, rollItem, gearEffects, dayKey } from './gear.js';
 import { FUEL } from './stamina.js';
 import { updateStaminaHud } from './stamina-hud.js';
 import { ARENAS, STYLES, RIVALS, startEvent, currentMatch } from './career.js';
-import { applyResult, grantItem, dailyChallenge, profileGear, checkCollection, titleFor, buyArena, arenaPrice } from './progress.js';
+import { CrewClient } from './crew-client.js';
+import { CrewScreen, FriendsScreen } from './ui-crew.js';
+import { applyResult, equippedIds, grantItem, dailyChallenge, profileGear, checkCollection, titleFor, buyArena, arenaPrice } from './progress.js';
 import { kitFromLook, rivalKit, avoidClash } from './looks.js';
 import * as UI from './ui.js';
 import { LOOKS } from './arenas.js';
@@ -46,6 +48,40 @@ const save = () => { try { localStorage.setItem(STORE, JSON.stringify(settings))
 const store = new SaveStore();
 const profile = () => store.profile;
 const commit = () => store.save();
+
+// ---------------------------------------------------------------- crews and friends
+const crewClient = new CrewClient({ getProfile: () => store.profile, save: () => store.save(), adapter: store.adapter });
+const crewCtx = {
+  client: crewClient,
+  profile: () => store.profile,
+  commit: () => { store.save(); UI.renderChip(store.profile); },
+  toast: (html, ms) => UI.toast(html, ms),
+  confirm: (o) => UI.confirmBox(o),
+  dress: () => dressPlayers(),
+  practice: () => startMatch({
+    kind: 'crew-practice', arena: 'club', difficulty: 'medium', bestOf: 1, rival: quickOpponent('medium'), farTag: 'PRACTICE',
+    eventName: `${store.profile.crew.kit?.name || 'Crew'} practice courts`, roundName: 'Practice',
+  }),
+  // move coins between the player's purse and the crew; check=true only asks if it can be afforded
+  coins: (delta, check) => {
+    const p = store.profile;
+    if (delta < 0 && p.coins < -delta) return false;
+    p.coins += delta;
+    store.save(); UI.renderChip(p);
+    return true;
+  },
+};
+const crewScreen = new CrewScreen(crewCtx);
+const friendsScreen = new FriendsScreen(crewCtx);
+let crewSyncAt = 0;
+async function syncCrew(force = false) {
+  if (!force && Date.now() - crewSyncAt < 60_000) return;
+  crewSyncAt = Date.now();
+  try {
+    const r = await crewClient.refresh();
+    if (r.ok) { if (r.claimed) UI.toast(`Your crew paid you ${UI.COIN}${r.claimed.toLocaleString('en-US')}.`, 3600); UI.renderChip(store.profile); UI.renderHomeHints(store.profile); }
+  } catch { /* offline: crews just stay as they were */ }
+}
 store.onChange(() => refreshProfile());
 
 const PRESETS = {
@@ -122,7 +158,11 @@ const netStatusText = $('net-status-text');
 // ---------------------------------------------------------------- kits
 function myKit(number = '7') {
   const p = profile();
-  return kitFromLook(p.look, { name: p.name, number, equipped: p.equipped });
+  // members who chose it wear the crew colours (look only; the gear in the bag still counts)
+  const ck = p.crew?.wearKit ? p.crew.kit : null;
+  const look = ck ? { ...p.look, top: ck.primary, shorts: ck.secondary } : p.look;
+  const worn = equippedIds(p);
+  return kitFromLook(look, { name: p.name, number, equipped: ck ? { ...worn, kit: null } : worn });
 }
 function dressPlayers({ rival = null, online = false, localSide = 'near' } = {}) {
   const me = myKit();
@@ -486,7 +526,10 @@ game.onMatchOver = (g) => {
     won: m.winner === 'near', mode: session.kind, difficulty: session.difficulty, doubles: !!session.doubles,
     score, games: m.history, target: m.target, maxDeficit: deficit.max,
     stats: { aces: s.near.aces, winners: s.near.winners, fastestMph: s.near.fastest * 2.237, longest: s.longest },
+    xpBonus: p.crew?.xpUntil > Date.now() ? 0.2 : 0,
   };
+  // the crew practice court pays a little XP once a day
+  if (session.kind === 'crew-practice' && p.crew.practiceDay !== dayKey()) { result.practiceXp = (p.crew.court || 0) * 60; p.crew.practiceDay = dayKey(); }
   const rw = applyResult(p, result);
   commit();
   UI.renderRewards(p, rw, before);
@@ -510,7 +553,7 @@ function showMenuPage(page) {
 
 function renderPage(page) {
   const p = profile();
-  if (page === 'home') UI.renderHomeHints(p);
+  if (page === 'home') { UI.renderHomeHints(p); syncCrew(); }
   else if (page === 'career') UI.renderTour(p, (ev) => { currentEvent = ev; showMenuPage('event'); });
   else if (page === 'event' && currentEvent) {
     UI.renderEvent(p, currentEvent, {
@@ -541,6 +584,8 @@ function renderPage(page) {
   }
   else if (page === 'trophies') UI.renderTrophies(p);
   else if (page === 'create') openCreator();
+  else if (page === 'crew') crewScreen.open();
+  else if (page === 'friends') friendsScreen.open();
 }
 let currentEvent = null;
 
@@ -600,6 +645,7 @@ $('btn-buy-box').addEventListener('click', () => {
   p.coins -= BOX_PRICE;
   const g = rollItem(Math.random, 'common', 0.15, p.inventory.map((x) => x.id));
   grantItem(p, g.id);
+  p.stats.boxes = (p.stats.boxes || 0) + 1;
   checkCollection(p);
   commit();
   dressPlayers();
@@ -802,6 +848,8 @@ $('btn-daily').addEventListener('click', () => showMenuPage('daily'));
 $('btn-locker').addEventListener('click', () => showMenuPage('locker'));
 $('btn-shop').addEventListener('click', () => showMenuPage('shop'));
 $('btn-trophies').addEventListener('click', () => showMenuPage('trophies'));
+$('btn-crew').addEventListener('click', () => showMenuPage('crew'));
+$('btn-friends').addEventListener('click', () => showMenuPage('friends'));
 $('btn-edit-look').addEventListener('click', () => showMenuPage('create'));
 $('profile-chip').addEventListener('click', () => { if (mode === 'menu') showMenuPage('trophies'); });
 $('btn-quick-go').addEventListener('click', () => {

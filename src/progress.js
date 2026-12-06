@@ -49,7 +49,10 @@ export function grantItem(profile, id) {
 export const owns = (profile, id) => profile.inventory.some((i) => i.id === id);
 
 // Equipped item ids by slot (resolved, so a missing item doesn't crash anything).
-export const equippedIds = (profile) => Object.fromEntries(Object.entries(profile.equipped).filter(([, id]) => id && BY_ID[id]));
+// Gear on loan from the player's crew counts as theirs while the loan lasts (src/crew-service.js).
+export const loanedIds = (profile) => (profile.crew && Date.now() < (profile.crew.loanUntil || 0) ? profile.crew.loans || [] : []);
+export const usable = (profile, id) => owns(profile, id) || loanedIds(profile).includes(id);
+export const equippedIds = (profile) => Object.fromEntries(Object.entries(profile.equipped).filter(([, id]) => id && BY_ID[id] && usable(profile, id)));
 export const profileGear = (profile) => gearStats(equippedIds(profile));
 
 function addXp(profile, xp) {
@@ -118,6 +121,9 @@ export function applyResult(profile, result) {
   }
   let coins = Math.round(mult * (3 * result.score.for + gameCoins + (result.won && games.length > 1 ? 20 : 0)));
   let xp = Math.round(mult * (8 * result.score.for + gameXp)) + result.stats.winners * 4 + result.stats.aces * 8;
+  if (result.practiceXp > 0) { xp += result.practiceXp; out.notes.push(`Crew practice court: +${result.practiceXp} XP`); }
+  // a crew training week adds a share of XP (never power or accuracy); result.xpBonus is 0.2 while it runs
+  if (result.xpBonus > 0 && result.mode !== 'online') { const extra = Math.round(xp * Math.min(0.5, result.xpBonus)); xp += extra; out.notes.push(`Crew training week: +${extra} XP`); }
 
   // rating (Elo against the rival's level)
   if (!result.doubles) {
