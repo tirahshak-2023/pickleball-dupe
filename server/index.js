@@ -2,7 +2,9 @@ import { randomBytes, randomInt } from 'node:crypto';
 import { createReadStream, existsSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createGzip } from 'node:zlib';
-import { extname, resolve, sep } from 'node:path';
+import { extname, resolve, sep, join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { createCrewServer } from './crews.js';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Game } from '../src/game.js';
 import { KITS } from '../src/athlete.js';
@@ -344,7 +346,8 @@ function inviteCode(invites) {
   }
 }
 
-export function createGameServer({ serveStatic = true, hashEveryTick = false, includeState = false, trackInputs = false, codeIdleMs = CODE_IDLE_MS } = {}) {
+export function createGameServer({ serveStatic = true, hashEveryTick = false, includeState = false, trackInputs = false, codeIdleMs = CODE_IDLE_MS, crewFile = process.env.CREW_DATA_FILE || join(tmpdir(), 'center-court-crews.json') } = {}) {
+  const crews = createCrewServer({ file: crewFile });
   const queue = [];
   const rooms = new Map();
   const tokens = new Map();
@@ -355,6 +358,7 @@ export function createGameServer({ serveStatic = true, hashEveryTick = false, in
   let heartbeat;
 
   const server = createServer((request, response) => {
+    if (crews.http(request, response)) return;
     if (!serveStatic) {
       response.writeHead(404).end();
       return;
@@ -718,6 +722,7 @@ export function createGameServer({ serveStatic = true, hashEveryTick = false, in
     wss,
     rooms,
     invites,
+    crews,
     listen(port = 0, host = '127.0.0.1') {
       return new Promise((resolveListen, rejectListen) => {
         server.once('error', rejectListen);
@@ -730,6 +735,7 @@ export function createGameServer({ serveStatic = true, hashEveryTick = false, in
     close() {
       clearInterval(queueTimer);
       clearInterval(heartbeat);
+      crews.close();
       for (const room of rooms.values()) if (room.timer) clearInterval(room.timer);
       for (const invite of invites.values()) clearTimeout(invite.timer);
       for (const ws of wss.clients) ws.terminate();
