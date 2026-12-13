@@ -1,16 +1,20 @@
 // Procedural sound: every effect is synthesised with WebAudio, no samples.
 import { COURT } from './constants.js';
+import { Broadcast } from './broadcast/player.js';
+import { SfxPack, rms, loopBounds } from './sfx-pack.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 // Crowd and ambience per arena. size: overall crowd loudness; many: how much of
-// the big-crowd layers to use; hall: indoor reverb send.
+// the big-crowd layers to use; hall: indoor reverb send; amb: the recorded venue loop (audio/sfx).
+// Recorded ambience sits at this gain (the loops are about -27 dBFS RMS): a bed you notice between points.
+const AMB_GAIN = 0.2;
 const VENUES = {
-  park: { size: 0.3, many: 0, hall: 0, birds: true, courts: true, wind: 1 },
-  club: { size: 0.5, many: 0.3, hall: 0.55, birds: false, courts: true, wind: 0 },
-  harbor: { size: 0.6, many: 0.45, hall: 0, birds: true, courts: true, wind: 1.1 },
-  beach: { size: 0.65, many: 0.5, hall: 0, birds: true, courts: true, wind: 1.3 },
-  night: { size: 0.75, many: 0.65, hall: 0, birds: false, courts: true, wind: 0.8 },
-  stadium: { size: 1, many: 1, hall: 0.16, birds: false, courts: false, wind: 0.4 },
+  park: { amb: 'amb_park', size: 0.3, many: 0, hall: 0, birds: true, courts: true, wind: 1, level: 1 },
+  club: { amb: 'amb_club', size: 0.5, many: 0.3, hall: 0.55, birds: false, courts: true, wind: 0, level: 3 },
+  harbor: { amb: 'amb_city', size: 0.6, many: 0.45, hall: 0, birds: true, courts: true, wind: 1.1, level: 4 },
+  beach: { amb: 'amb_park', size: 0.65, many: 0.5, hall: 0, birds: true, courts: true, wind: 1.3, level: 4 },
+  night: { amb: 'amb_night', size: 0.75, many: 0.65, hall: 0, birds: false, courts: true, wind: 0.8, level: 5 },
+  stadium: { amb: 'amb_hall', size: 1, many: 1, hall: 0.16, birds: false, courts: false, wind: 0.4, level: 7 },
 };
 // formant bandpass (constant 0 dB peak): [b0, a1, a2] with b1 = 0, b2 = -b0
 const formant = (f, q, sr, out) => {
@@ -39,6 +43,13 @@ export class Sound {
     this.lastLine = null;
     this.lastCord = -9;
     this.lastOoh = -9;
+    this.music = null; // the Music player, set by main (the broadcast ducks it)
+    this.broadcast = new Broadcast(this);
+    // recorded crowd and ambience (pickleball-heroes, CC0): they replace the synthesised ones once loaded
+    this.rec = new SfxPack();
+    this.rec.onReady = (name) => this.recReady(name);
+    this.cal = {};
+    this.amb = null; // { name, src, gain }
   }
 
   // Must be called from a user gesture.
@@ -63,6 +74,11 @@ export class Sound {
     this.fx = ctx.createGain();
     this.fx.gain.value = 1;
     this.fx.connect(this.master);
+    // the venue's sound (wind, hum, recorded loop) has its own bus: the menus play music only (owner 2026-12-13)
+    this.env = ctx.createGain();
+    this.env.gain.value = this.quiet ? 0 : 1;
+    this.env.connect(this.master);
+    this.fx.gain.value = this.quiet ? 0 : 1;
 
     // short outdoor slap-back off the fences and windscreens
     this.verb = ctx.createConvolver();
@@ -76,17 +92,62 @@ export class Sound {
     this.startAmbience();
     this.startCrowd();
     this.pickVoice();
+    this.broadcast.update();
+    this.rec.attach(ctx);
+    this.rec.load('crowd');
+    if (this.venue.amb) this.rec.load(this.venue.amb);
+  }
+
+  // ---------------------------------------------------------------- recorded crowd and ambience
+  recReady(name) {
+    if (!this.ctx) return;
+    if (name === this.venue.amb) this.startAmb(name);
+    this.applyVenue();
+  }
+
+  // How much to scale a recording so it is as loud as the synthesised sound it replaces (so the mix keeps its balance).
+  calFor(kind) {
+    if (this.cal[kind]) return this.cal[kind];
+    const B = this.crowdBufs;
+    const pair = { ooh: [B.oohFew, 'ouch_0'], groan: [B.groanFew, 'ouch_0'], cheer: [B.cheerFew, 'cheer_0'], applause: [this.applauseBuf, 'applause_0'] }[kind];
+    const a = rms(pair?.[0]), b = rms(this.rec.get(pair?.[1]));
+    if (!a || !b) return 1;
+    this.cal[kind] = Math.min(4, Math.max(0.05, a / b));
+    return this.cal[kind];
+  }
+
+  startAmb(name) {
+    const buf = this.rec.get(name);
+    if (!buf || this.amb?.name === name) return;
+    const t = this.ctx.currentTime;
+    if (this.amb) { this.amb.gain.gain.setTargetAtTime(0, t, 0.6); this.amb.src.stop(t + 3); }
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+    [src.loopStart, src.loopEnd] = loopBounds(buf);
+    const gain = this.ctx.createGain();
+    gain.gain.value = 0;
+    gain.gain.setTargetAtTime(AMB_GAIN, t, 0.8);
+    src.connect(gain).connect(this.env);
+    src.start(t + 0.05, src.loopStart + Math.random() * (src.loopEnd - src.loopStart));
+    this.amb = { name, src, gain };
   }
 
   setMuted(m) {
     this.muted = m;
     if (this.ctx) this.master.gain.setTargetAtTime(m ? 0 : 1, this.ctx.currentTime, 0.05);
     if (m && typeof speechSynthesis !== 'undefined') speechSynthesis.cancel();
+    if (m) this.broadcast.stop(true);
   }
 
   setQuiet(q) {
     this.quiet = q;
-    if (this.ctx) this.fx.gain.setTargetAtTime(q ? 0.35 : 1, this.ctx.currentTime, 0.2);
+    if (q) this.broadcast.stop(true);
+    // menus: music only, no ball sounds from the match behind the menus, no venue sound (owner 2026-12-13)
+    if (this.ctx) {
+      this.fx.gain.setTargetAtTime(q ? 0 : 1, this.ctx.currentTime, q ? 0.15 : 0.4);
+      this.env.gain.setTargetAtTime(q ? 0 : 1, this.ctx.currentTime, q ? 0.15 : 0.6);
+    }
   }
 
   setListener(x, z) { this.listener.x = x; this.listener.z = z; }
@@ -330,7 +391,7 @@ export class Sound {
     if (!this.ctx || !this.applauseBuf) return;
     const ctx = this.ctx, V = this.venue;
     const k = clamp(intensity, 0.1, 1.4);
-    const layer = (buf, gain) => {
+    const layer = (buf, gain, hp = 600) => {
       const src = ctx.createBufferSource();
       src.buffer = buf;
       src.playbackRate.value = rnd(0.94, 1.06);
@@ -338,12 +399,14 @@ export class Sound {
       g.gain.value = gain;
       const f = ctx.createBiquadFilter();
       f.type = 'highpass';
-      f.frequency.value = 600;
+      f.frequency.value = hp;
       src.connect(f).connect(g);
       g.connect(this.fx);
       g.connect(this.verbSend);
       src.start(ctx.currentTime + delay + rnd(0, 0.05));
     };
+    const rec = this.rec.pick('applause');
+    if (rec) { layer(rec, k * (0.85 * (0.55 + 0.45 * V.size) + 0.75 * V.many) * this.calFor('applause'), 150); return; }
     layer(this.applauseBuf, k * 0.85 * (0.55 + 0.45 * V.size));
     const big = this.crowdBufs.applause;
     if (big && V.many > 0) layer(big, k * 0.75 * V.many * (k > 0.9 ? 1.15 : 1));
@@ -468,24 +531,6 @@ export class Sound {
     });
   }
 
-  // Chatter between points: people talking in bursts of syllables.
-  babbleVoices(n, sec) {
-    const VOW = [[300, 870], [400, 2000], [700, 1200], [600, 1000], [350, 2300], [500, 1500], [650, 1700]];
-    return this.renderVoices(sec, n, 11025, () => {
-      const V = this.crowdVoice([170, 230], [95, 140], 0, sec + 1, { breath: 0.25, gain: rnd(0.4, 1) });
-      let talkUntil = rnd(0, 2), quietUntil = 0, syl = 0, sylLen = 0.2, vow = VOW[0], tone = 1;
-      V.ctl = (u, t, st) => {
-        if (t > talkUntil && t > quietUntil) { quietUntil = t + rnd(0.6, 2.2); talkUntil = quietUntil + rnd(1, 3.5); }
-        if (t - syl > sylLen) { syl = t; sylLen = rnd(0.13, 0.28); vow = VOW[(Math.random() * VOW.length) | 0]; tone = clamp(tone + rnd(-0.08, 0.08), 0.85, 1.2); }
-        const talking = t >= quietUntil && t < talkUntil;
-        st.amp = talking ? Math.sin(Math.PI * clamp((t - syl) / sylLen, 0, 1)) * 0.8 + 0.1 : 0;
-        st.pitch = tone * (1 - 0.15 * ((t - syl) / sylLen));
-        st.f1 = vow[0] * V.fs; st.f2 = vow[1] * V.fs; st.g2 = 0.4;
-      };
-      return V;
-    }, 0.5);
-  }
-
   startCrowd() {
     const ctx = this.ctx;
     this.crowdIn = ctx.createGain();
@@ -507,33 +552,15 @@ export class Sound {
     this.hallSend = ctx.createGain();
     this.hallSend.gain.value = 0;
     this.fx.connect(this.hallSend).connect(this.hall).connect(this.master);
-    // the murmur bed: two loops (a few voices, a big crowd) through a hush gain
-    this.bed = ctx.createGain();
-    this.bed.gain.value = 1;
-    this.bedLp = ctx.createBiquadFilter();
-    this.bedLp.type = 'lowpass';
-    this.bedLp.frequency.value = 2600;
-    this.bed.connect(this.bedLp).connect(this.crowdIn);
-    this.bedFew = ctx.createGain();
-    this.bedMany = ctx.createGain();
-    this.bedFew.connect(this.bed);
-    this.bedMany.connect(this.bed);
-    const loop = (buf, dest) => {
-      const s = ctx.createBufferSource();
-      s.buffer = buf;
-      s.loop = true;
-      s.connect(dest);
-      s.start(ctx.currentTime + 0.05, Math.random() * buf.duration);
-    };
+    // No murmur bed: the owner found the constant crowd murmur unpleasant (2026-12-13). The crowd is silent until it
+    // reacts to a point (ooh, cheer, applause).
     // rendering takes a few ms per buffer, so it is spread over frames (see update)
     const B = this.crowdBufs;
     this.crowdJobs = [
-      () => { B.babbleFew = this.babbleVoices(4, 7); loop(B.babbleFew, this.bedFew); },
       () => { B.oohFew = this.oohVoices(5); },
       () => { B.groanFew = this.groanVoices(5); },
       () => { B.cheerFew = this.cheerVoices(6); },
       () => { B.applause = this.applause(4.4, 46, 22050, 3.8); },
-      () => { B.babbleMany = this.babbleVoices(14, 6); loop(B.babbleMany, this.bedMany); },
       () => { B.oohMany = this.oohVoices(16); },
       () => { B.groanMany = this.groanVoices(16); },
       () => { B.cheerMany = this.cheerVoices(20); },
@@ -546,30 +573,26 @@ export class Sound {
     if (!id || id === this.venueId) return;
     this.venueId = id;
     this.venue = VENUES[id] || VENUES.park;
+    if (this.ctx && this.venue.amb) { this.rec.load(this.venue.amb); this.startAmb(this.venue.amb); }
     this.applyVenue();
+    if (this.broadcast.director) this.broadcast.director.cfg.venueLevel = this.venue.level;
   }
 
   applyVenue() {
-    if (!this.ctx || !this.bed) return;
+    if (!this.ctx || !this.hallSend) return;
     const V = this.venue, t = this.ctx.currentTime;
-    this.bedFew.gain.setTargetAtTime(0.045 + 0.03 * V.size, t, 0.5);
-    this.bedMany.gain.setTargetAtTime(0.11 * V.many, t, 0.5);
     this.hallSend.gain.setTargetAtTime(V.hall * 0.5, t, 0.3);
     this.crowdLp.frequency.setTargetAtTime(V.hall > 0.3 ? 3800 : 5200, t, 0.3);
     if (this.windG) {
-      this.windG.gain.setTargetAtTime(0.035 * V.wind, t, 0.5);
-      this.windLfo.gain.setTargetAtTime(0.02 * V.wind, t, 0.5);
+      const synth = this.amb ? 0 : 1; // a recorded venue loop takes over from the synthesised wind and hum
+      this.windG.gain.setTargetAtTime(0.035 * V.wind * synth, t, 0.5);
+      this.windLfo.gain.setTargetAtTime(0.02 * V.wind * synth, t, 0.5);
+      this.humG?.gain.setTargetAtTime(0.05 * synth, t, 0.5);
     }
   }
 
   // The bed's loudness relative to between-point chatter, and how open it sounds.
-  setBed(level, tc = 0.5, delay = 0) {
-    if (!this.bed) return;
-    const t = this.ctx.currentTime + delay;
-    this.bed.gain.cancelScheduledValues(t);
-    this.bed.gain.setTargetAtTime(level, t, tc);
-    this.bedLp.frequency.setTargetAtTime(1600 + 1400 * Math.min(level, 1.4), t, tc);
-  }
+  setBed() { /* the murmur bed is gone (2026-12-13); kept so callers need not change */ }
 
   // Play one reaction (ooh, groan, cheer) from the few-voices and big-crowd layers.
   crowdSay(kind, k, delay = 0) {
@@ -585,8 +608,12 @@ export class Sound {
       src.start(ctx.currentTime + delay + rnd(0, 0.04));
     };
     const lvl = kind === 'cheer' ? 0.5 : 0.42;
-    play(B[kind + 'Few'], k * lvl * (0.5 + 0.5 * V.size));
-    play(B[kind + 'Many'], k * lvl * 1.1 * V.many);
+    const rec = this.rec.pick(kind === 'cheer' ? 'cheer' : kind === 'babble' ? '' : 'ouch');
+    if (rec) play(rec, k * lvl * (0.5 + 0.5 * V.size + 1.1 * V.many) * this.calFor(kind)); // a real crowd, as loud as the two layers it replaces
+    else {
+      play(B[kind + 'Few'], k * lvl * (0.5 + 0.5 * V.size));
+      play(B[kind + 'Many'], k * lvl * 1.1 * V.many);
+    }
     if (kind === 'cheer' && k > 0.75 && V.many > 0.2) {
       for (let i = 0, n = 1 + ((Math.random() * (1 + 2 * V.many)) | 0); i < n; i++) this.whistle(delay + rnd(0.2, 0.9), k * 0.05 * V.many);
     }
@@ -697,11 +724,33 @@ export class Sound {
   // The server calls the score (their own first) just before serving; each
   // player has their own pitch.
   callScore(callout, server = 'far') {
+    if (this.broadcast.scoreCall(callout, String(callout).split('-').length > 2)) return;
     const parts = callout.split(/[^0-9]+/).filter(Boolean).map(Number);
     if (parts.length < 2 || parts.length > 3) return;
     // singles: "four, two"; doubles adds the server number: "four, two, one"
     const w = parts.map((n) => NUM[n] || String(n));
     this.speak(w.join(', '), 1.05, 0.1, server === 'near' ? 0.88 : 1.12);
+  }
+
+  // ---------------------------------------------------------------- broadcast
+  // The umpire and the commentators (src/broadcast). The game reports; the broadcast decides what is said.
+  matchStart({ seed, names, local } = {}) {
+    // main gives the scoreboard's full names for the match it is starting (used once, so an online match after it
+    // falls back to the game's own names)
+    const full = this.broadcast.voiceNames;
+    this.broadcast.voiceNames = null;
+    this.broadcast.beginMatch({ seed, names: full || names, local, venueLevel: this.venue.level ?? 1 });
+  }
+
+  pointFact(fact) { this.broadcast.onFact(fact); }
+
+  rallyStart() { this.broadcast.rallyStart(); }
+
+  // The umpire's call: the recorded lines when they are in, the browser's voice (the old way) otherwise.
+  umpire(spoken, cues = null) {
+    let said = false;
+    if (cues?.length) for (const c of cues) said = this.broadcast.umpire(c.ev, { team: c.team, side: c.side, you: c.you }) || said;
+    if (!said && spoken && !this.broadcast.ready('umpire')) this.speak(spoken, 1.0, 0.05, 0.92);
   }
 
   // Paddles tapped together at the net after the match.
@@ -728,7 +777,7 @@ export class Sound {
     lfo.connect(lfoG).connect(g.gain);
     this.windG = g;
     this.windLfo = lfoG;
-    src.connect(lp).connect(g).connect(this.master);
+    src.connect(lp).connect(g).connect(this.env);
     src.start();
     lfo.start();
     // distant traffic hum
@@ -740,7 +789,8 @@ export class Sound {
     hf.frequency.value = 140;
     const hg = ctx.createGain();
     hg.gain.value = 0.05;
-    hum.connect(hf).connect(hg).connect(this.master);
+    this.humG = hg;
+    hum.connect(hf).connect(hg).connect(this.env);
     hum.start(0, 0.7);
   }
 
@@ -761,11 +811,12 @@ export class Sound {
 
   update(dt) {
     if (!this.ctx) return;
+    this.broadcast.update();
     if (this.crowdJobs.length) this.crowdJobs.shift()();
     if (this.muted) return;
     this.nextBird -= dt;
     if (this.nextBird <= 0) {
-      if (this.venue.birds) this.bird();
+      if (this.venue.birds && !this.amb) this.bird();
       this.nextBird = rnd(4, 13);
     }
     // rallies on the neighbouring courts

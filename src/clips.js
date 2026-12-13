@@ -1,5 +1,7 @@
 // Clips: record the replay on screen as a vertical (9:16) video with the score
-// on it, right in the browser, and save it to the device. Nothing is uploaded.
+// on it, right in the browser, and keep it in the game's Gallery on this device
+// (src/gallery.js). Nothing is uploaded. Without a Gallery it downloads instead.
+import * as Gallery from './gallery.js';
 const W = 720, H = 1280;
 
 function pickType() {
@@ -71,7 +73,7 @@ export class ClipMaker {
     x.fillText(i.headline || 'RALLY', W / 2, H * 0.935);
     x.font = '700 20px system-ui, -apple-system, Segoe UI, sans-serif';
     x.fillStyle = 'rgba(255,255,255,0.7)';
-    x.fillText('CENTER COURT · PICKLEBALL WORLD TOUR', W / 2, H * 0.972);
+    x.fillText('PICKLEBALL HEROES', W / 2, H * 0.972);
     // a recording dot for the first second
     if (performance.now() - (this.t0 || 0) < 1000) { x.fillStyle = '#ff4d3d'; x.beginPath(); x.arc(40, H * 0.045, 10, 0, Math.PI * 2); x.fill(); }
   }
@@ -92,14 +94,17 @@ export class ClipMaker {
     const blob = new Blob(this.chunks, { type: type || 'video/webm' });
     const ext = /mp4/.test(type) ? 'mp4' : 'webm';
     const name = `center-court-${new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-')}.${ext}`;
-    const url = URL.createObjectURL(blob);
-    // phones: the share sheet when it can take files; otherwise a download
-    const file = typeof File !== 'undefined' ? new File([blob], name, { type: blob.type }) : null;
-    if (file && navigator.canShare?.({ files: [file] })) {
-      navigator.share({ files: [file], title: 'Center Court clip' }).catch(() => this.download(url, name));
-    } else this.download(url, name);
-    this.onSaved?.({ name, size: blob.size });
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    const i = this.info || {};
+    let thumb = '';
+    try { const t = Object.assign(document.createElement('canvas'), { width: 180, height: 320 }); t.getContext('2d').drawImage(this.canvas, 0, 0, 180, 320); thumb = t.toDataURL('image/jpeg', 0.72); } catch { /* no picture */ }
+    const secs = Math.round((performance.now() - (this.t0 || performance.now())) / 100) / 10;
+    Gallery.add({ name, type: blob.type, size: blob.size, secs, near: i.near, far: i.far, score: i.score, headline: i.headline, thumb, blob }).then((r) => {
+      if (r.ok) { this.onSaved?.({ name, size: blob.size, gallery: true, id: r.id }); return; }
+      const url = URL.createObjectURL(blob);
+      this.download(url, name);
+      this.onSaved?.({ name, size: blob.size, gallery: false, message: r.message });
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    });
   }
 
   download(url, name) {

@@ -1,0 +1,20 @@
+/* ROUTE C · Locker */
+.lkr .mt-main.st{align-items:stretch;gap:44px;padding:6px 0 18px}
+.lkr .mt-row{align-self:center;flex:none;align-items:stretch;justify-content:flex-start;gap:20px;padding:0 0 0 6px}
+.lkr .mt-pick .gcard{width:232px}
+.lkr .mt-pick .gin{height:196px}
+.mt-stage{position:relative;flex:none;margin-left:auto;width:470px;display:grid;grid-template-rows:1fr auto;background:radial-gradient(ellipse at 50% 38%,#17335f,#060d1c 72%);border:1px solid var(--line);box-shadow:0 20px 50px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.12);clip-path:polygon(0 0,calc(100% - var(--cut)) 0,100% var(--cut),100% 100%,var(--cut) 100%,0 calc(100% - var(--cut)));overflow:hidden}
+.mt-stage::before{content:"";position:absolute;left:50%;bottom:150px;width:340px;height:60px;margin-left:-170px;border-radius:50%;background:radial-gradient(ellipse,rgba(39,211,220,.55),transparent 70%);filter:blur(6px)}
+.mt-stage canvas{position:relative;width:100%;height:100%;min-height:0;object-fit:contain;cursor:grab;transform:scale(1.22);transform-origin:50% 62%}
+.mt-tryon{position:absolute;left:18px;top:16px;padding:4px 14px;font:600 17px 'Oswald';letter-spacing:.14em;text-transform:uppercase;background:rgba(4,7,14,.7);border:1px solid var(--teal);color:var(--teal);opacity:0;transition:opacity .2s}
+.mt-tryon.on{opacity:1}
+.mt-drag{position:absolute;right:18px;top:18px;font-size:16px;color:var(--mute)}
+.mt-fx{position:relative;display:grid;gap:10px;padding:14px 22px 18px;background:linear-gradient(180deg,rgba(4,10,22,.2),rgba(4,10,22,.92) 30%);border-top:1px solid rgba(39,211,220,.35)}
+.mt-fx h4{font-size:20px;color:var(--teal);letter-spacing:.16em}
+.mt-fxc{display:flex;flex-wrap:wrap;gap:8px}
+.mt-fxc span{display:inline-flex;align-items:baseline;gap:8px;padding:4px 14px;background:rgba(255,255,255,.08);font-size:19px;text-transform:capitalize}
+.mt-fxc span b{font:600 22px 'Oswald';color:#7ff0c0}
+.mt-fxc em{font-style:normal;color:var(--mute);font-size:19px}
+.mt-cap{display:flex;gap:10px;align-items:flex-start;font-size:18px;line-height:1.3;color:#c6d4e6}
+.mt-cap .ic{flex:none;width:24px;height:24px;color:var(--gold)}
+.mt-cap b{color:#fff;font-weight:500}

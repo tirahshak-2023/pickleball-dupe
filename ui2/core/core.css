@@ -1,0 +1,49 @@
+/* Route-agnostic: the 1920x1080 stage, overlays, toasts and the "why it works" notes. */
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#05070d;overflow:hidden;-webkit-font-smoothing:antialiased;-webkit-user-select:none;user-select:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+input,select{font:inherit;color:inherit}
+img{display:block;-webkit-user-drag:none}
+[hidden]{display:none!important}
+#ui-stage{position:fixed;left:50%;top:50%;width:1920px;height:1080px;transform-origin:center center;overflow:hidden;background:#000;isolation:isolate}
+#app,#overlay{position:absolute;inset:0}
+#overlay{pointer-events:none;z-index:50}
+#overlay.on{pointer-events:auto}
+#toasts{position:absolute;left:50%;top:116px;transform:translateX(-50%);z-index:80;display:flex;flex-direction:column;align-items:center;gap:10px;pointer-events:none}
+.toast{animation:toastIn .28s cubic-bezier(.2,1.4,.4,1) both}
+.toast.out{animation:toastOut .4s ease both}
+@keyframes toastIn{from{opacity:0;transform:translateY(-14px) scale(.94)}}
+@keyframes toastOut{to{opacity:0;transform:translateY(-10px)}}
+img.av,img.fig{pointer-events:none}
+
+/* notes: "Why it works" (press N) */
+#notes{position:absolute;left:20px;bottom:16px;z-index:90;font:600 15px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif;color:#fff;display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+#notes .nbtn{display:inline-flex;align-items:center;gap:10px;height:36px;padding:0 14px 0 8px;border-radius:18px;background:rgba(8,12,24,.72);border:1px solid rgba(255,255,255,.22);backdrop-filter:blur(8px);font-size:14px;font-weight:700;letter-spacing:.02em;opacity:.8;transition:opacity .15s}
+#notes .nbtn:hover,#notes.on .nbtn{opacity:1}
+#notes .nbtn b{display:grid;place-items:center;width:22px;height:22px;border-radius:6px;background:#fff;color:#0a1020;font-size:13px}
+#notes .npanel{width:520px;max-height:640px;overflow:auto;padding:16px 18px 6px;border-radius:14px;background:rgba(7,10,20,.92);border:1px solid rgba(255,255,255,.2);backdrop-filter:blur(14px);box-shadow:0 18px 50px rgba(0,0,0,.5);order:-1}
+#notes h4{font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:#9fb0d6;margin-bottom:10px;font-weight:800}
+#notes p{margin:0 0 12px;display:grid;gap:2px}
+#notes p b{font-size:16px;color:#ffd24a}
+#notes p span{color:#dfe7fb;font-weight:500}
+
+/* shared focus ring for keyboard play (routes may restyle) */
+:focus{outline:none}
+:focus-visible{outline:4px solid #fff;outline-offset:3px}
+.scroll-keep,.scroll{scrollbar-width:thin}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+/* phone mode */
+html.framed body{background:radial-gradient(ellipse at 50% 30%,#1a2238,#05070d 70%)}
+html.framed #ui-stage{border-radius:46px;box-shadow:0 0 0 16px #0b0d14,0 0 0 18px #3a4156,0 40px 120px rgba(0,0,0,.7)}
+html.phone #notes{left:12px;bottom:8px;font-size:12px}
+html.phone #notes .nbtn{height:28px;font-size:11px;padding:0 10px 0 6px;gap:6px}
+html.phone #notes .nbtn b{width:18px;height:18px;font-size:11px}
+html.phone #notes .npanel{width:420px;max-height:340px;padding:10px 14px 2px;font-size:12px}
+html.phone #notes p b{font-size:13px}
+html.phone #notes h4{font-size:10px}
+html.phone kbd,html.phone .hint{display:none!important}
+html.phone #notes .nbtn{font-size:0;width:30px;height:30px;padding:0;gap:0;justify-content:center;border-radius:15px}
+html.phone #notes .nbtn b{font-size:13px;width:22px;height:22px}
+html.phone #app[data-screen=match] ~ #notes{left:50%;bottom:auto;top:52px;transform:translateX(-50%);align-items:center}
+html.phone #app[data-screen=match] ~ #notes .npanel{order:0}

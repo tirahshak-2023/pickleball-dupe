@@ -1,0 +1,238 @@
+/* ROUTE C · FLOW · PHONE pass (landscape stage 1280x592). Targets >= 44px, body text >= 16px, minor text >= 12px, no page scroll. */
+html.phone .fl-leave{left:14px;top:10px}
+html.phone .fl-leave .btn{height:44px}
+html.phone .fl-stake{gap:20px;min-height:48px;padding:0 16px;flex-wrap:nowrap}
+html.phone .fl-stake small{font-size:12px}html.phone .fl-stake span{font-size:16px;gap:8px;white-space:nowrap}html.phone .fl-stake span .ic{width:20px;height:20px}
+html.phone .fl-pips i{width:18px;height:8px}
+html.phone .mono.fl-big{width:130px;height:130px;font-size:86px;clip-path:polygon(0 0,calc(100% - 16px) 0,100% 16px,100% 100%,16px 100%,0 calc(100% - 16px))}
+html.phone .fl-plate .pn b{font-size:30px}
+/* sheets */
+html.phone .fl-sh{gap:12px}html.phone .fl-sh h2{font-size:34px}html.phone .fl-sh h2::after{margin-top:6px;height:3px}html.phone .fl-sh .cap{font-size:16px;margin-top:-4px}
+html.phone .fl-sh .grp{gap:6px}html.phone .fl-sh .grp>small{font-size:12px}
+html.phone .fl-opt{min-height:50px;padding:6px 14px 6px 18px;gap:12px}html.phone .fl-opt .t b{font-size:21px}html.phone .fl-opt .t small{font-size:14px}html.phone .fl-opt .ck{width:26px;height:26px;padding:4px}
+html.phone .fl-opt .mono{width:34px;height:34px;font-size:18px}
+html.phone .fl-step{grid-template-columns:50px 1fr 50px;gap:8px}html.phone .fl-sq{width:50px;height:50px}html.phone .fl-sq .ic{width:24px;height:24px}
+html.phone .fl-lvn b{font-size:24px}html.phone .fl-lvn .rankb{width:56px;height:56px}
+html.phone .fl-arg{gap:8px}html.phone .fl-ar{height:84px}html.phone .fl-ar .nm b{font-size:17px}html.phone .fl-ar .nm small{font-size:12px}
+html.phone .fl-ar .lk,html.phone .fl-ar .tk{width:26px;height:26px;right:6px;top:6px}html.phone .fl-ar .ic{width:16px;height:16px}
+html.phone .fl-code b{font-size:50px}html.phone .fl-code{padding:10px 0;gap:6px}html.phone .fl-code small{font-size:12px}
+
+/* create */
+html.phone .flc-head{left:30px;top:10px;right:auto;width:300px}html.phone .flc-head .ribbon h1{font-size:30px}html.phone .flc-head .ribbon h1::after{width:70px}
+html.phone .flc-stage{left:30px;top:92px;width:290px;height:404px}
+html.phone .flc-stage canvas{height:calc(100% - 46px)}
+html.phone .flc-pool{width:240px;height:60px;margin-left:-120px;bottom:50px}
+html.phone .flc-plate{height:46px;padding-top:6px;gap:10px}html.phone .flc-plate b{font-size:24px}html.phone .flc-plate small{font-size:13px}
+html.phone .flc-drag{font-size:12px;top:8px;right:10px}html.phone .flc-drag .ic{width:14px;height:14px}
+html.phone .flc-side{left:350px;top:14px;width:900px}
+html.phone .flc-body{margin-top:8px;padding:14px 20px 14px;min-height:0;gap:12px;height:376px;overflow:hidden}
+html.phone .flc-act{left:350px;right:30px;bottom:12px;gap:12px}
+html.phone .flc-act .btn.lg{height:52px;padding:0 24px;font-size:22px}
+html.phone .fl-grp{gap:6px}html.phone .fl-grp>small{font-size:12px;gap:10px}html.phone .fl-grp>small em{font-size:12px}
+html.phone .fl-row{gap:8px}
+html.phone .fl-chip{height:44px;padding:0 18px;font-size:19px}
+html.phone .fl-sw{width:44px;height:44px;border-radius:9px;border-width:2px}html.phone .fl-sw .ic{width:22px;height:22px}
+html.phone .fl-gap{width:10px}
+html.phone .fl-note{font-size:15px}html.phone .fl-note .ic{width:20px;height:20px}
+html.phone .flc-body .field{height:46px;font-size:22px}
+
+/* play */
+html.phone .flp-head{left:24px;top:10px;right:24px}
+html.phone .flp-tag{font-size:15px;padding-bottom:6px}
+html.phone .flp-main{left:24px;right:24px;top:92px;height:300px}
+html.phone .flp-stake{left:24px;right:24px;top:404px}
+html.phone .flp-act{left:24px;right:24px;bottom:10px}
+html.phone .flp-act .l{gap:8px}
+html.phone .flp-act .btn.xl{height:58px;min-width:270px;font-size:26px;padding:0 30px}
+html.phone .fl-fmt{height:44px;padding:0 12px;margin-left:6px;gap:8px}html.phone .fl-fmt b{font-size:15px}html.phone .fl-fmt small{font-size:12px}html.phone .fl-fmt>.ic{width:20px;height:20px}
+html.phone .fl-sums{gap:16px}
+html.phone .fl-sum{height:296px;padding:14px 18px 12px;gap:2px}
+html.phone .fl-sum .k{font-size:13px}html.phone .fl-sum .v{font-size:30px}html.phone .fl-sum .s{font-size:16px}
+html.phone .fl-sum .chg{font-size:14px;margin-top:4px}html.phone .fl-sum .chg .ic{width:16px;height:16px}
+html.phone .fl-vs{font-size:76px}
+html.phone .fl-sum .rankb{width:72px;height:72px}
+html.phone .fl-sum.ph .vis{height:140px}html.phone .fl-sum.ph .k{left:18px;top:14px}
+html.phone .fl-oc{gap:16px}
+html.phone .fl-oc .mcard,html.phone .fl-oc .mcard.sel{width:340px;height:296px}
+html.phone .fl-oc .mcard .csub{font-size:16px;margin-bottom:8px}html.phone .fl-oc .mcard .tag{font-size:12px}html.phone .fl-oc .mcard strong{font-size:24px}
+html.phone .fl-oc .mcard .wm{width:90px;height:90px;margin:-55px 0 0 -45px}
+html.phone .fl-battle{height:290px;padding:0 30px}
+html.phone .fl-battle .side strong{font-size:22px}html.phone .fl-battle .side small{font-size:14px}
+html.phone .fl-battle .shield{width:100px;height:114px}html.phone .fl-battle .shield b{font-size:28px}
+html.phone .fl-battle .mid small{font-size:13px}html.phone .fl-battle .mid b{font-size:32px}html.phone .fl-battle .vs{font-size:54px}html.phone .fl-battle .fmt{font-size:16px}
+html.phone .chip-st{font-size:13px;padding:3px 12px}
+html.phone .mono.fl-big.sm{width:100px;height:100px;font-size:64px}
+
+/* search */
+html.phone .fls-h{top:44px}html.phone .fls-h small{font-size:14px}html.phone .fls-h h1{font-size:62px}
+html.phone .fls-row{top:150px;height:200px;gap:36px}
+html.phone .fls-x{font-size:36px}
+html.phone .fls-ghosts{gap:12px}html.phone .fls-g{width:110px;height:170px}html.phone .fls-g i{font-size:72px}
+html.phone .fls-g b{width:70px;height:10px}html.phone .fls-g small{width:46px;height:8px}
+html.phone .fls-me .fl-plate,html.phone .fls-opp .fl-plate{gap:8px}
+html.phone .fl-plate small{font-size:14px}
+html.phone .fls-meta{top:372px;gap:50px}
+html.phone .fls-meta .clk small{font-size:12px}html.phone .fls-meta .clk b{font-size:52px}
+html.phone .fls-meta .rng{width:440px;gap:6px}html.phone .fls-meta .rng>span{font-size:20px}html.phone .fls-meta .track{height:10px}html.phone .fls-meta .ends small{font-size:12px}
+html.phone .fls-act{bottom:14px;gap:18px}
+html.phone .fls-act .btn.lg{height:52px;font-size:22px;padding:0 36px}
+
+/* vs */
+html.phone .flv-h{top:12px}html.phone .flv-h .kind{font-size:14px;padding:3px 20px 4px}html.phone .flv-h b{font-size:34px;margin-top:4px}html.phone .flv-h small{font-size:15px}
+html.phone .flv-s{top:150px;width:520px;grid-template-columns:130px 1fr;column-gap:16px}
+html.phone .flv-s.me{left:30px}html.phone .flv-s.opp{right:30px;grid-template-columns:1fr 130px}
+html.phone .flv-s .mono.fl-big{width:130px;height:130px;font-size:86px}
+html.phone .flv-s .nm small{font-size:12px}html.phone .flv-s .nm b{font-size:32px}
+html.phone .flv-s .lv{gap:8px;margin-top:6px}html.phone .flv-s .lv .rankb{width:40px;height:40px}html.phone .flv-s .lv b{font-size:21px}html.phone .flv-s .lv small{font-size:14px}
+html.phone .flv-s .ln{font-size:15px;margin-top:4px;gap:6px}html.phone .flv-s .ln .ic{width:18px;height:18px}
+html.phone .flv-s .gr{margin-top:4px;gap:8px}html.phone .flv-s .gr small{font-size:12px}html.phone .flv-s .gr b{font-size:15px}
+html.phone .flv-s .pt{font-size:16px;margin-top:4px;gap:8px}html.phone .flv-s .pt small{font-size:12px}
+html.phone .mono.xs{width:26px;height:26px;font-size:15px}
+html.phone .flv-vsw{top:195px}html.phone .flv-vs b{font-size:104px}
+html.phone .flv-fair{bottom:86px;font-size:15px}html.phone .flv-fair .ic{width:18px;height:18px}
+html.phone .flv-act{bottom:12px;gap:8px}html.phone .flv-t{width:300px}
+html.phone .flv-act .btn.xl{height:58px;min-width:300px;font-size:26px;padding:0 40px}
+
+/* toss */
+html.phone .flt{--cs:150px}
+html.phone .flt-h{top:12px;gap:2px}html.phone .flt-h small{font-size:13px}html.phone .flt-h h1{font-size:42px}html.phone .flt-h p{font-size:17px}
+html.phone .flt-ringw{top:340px;width:250px;height:250px}
+html.phone .flt-ringw.sm{--cs:100px;top:200px;width:140px;height:140px}
+html.phone .flt-ct{bottom:-24px;padding:2px 14px 3px}html.phone .flt-ct b{font-size:32px;min-width:26px}html.phone .flt-ct small{font-size:14px}html.phone .flt-ct .ic{width:18px;height:18px}
+html.phone .fl-tc{top:176px;width:190px;height:290px}
+html.phone .fl-tc.l{left:calc(50% - 360px)}html.phone .fl-tc.r{left:calc(50% + 170px)}
+html.phone .fl-tc .wm{width:90px;height:90px;margin:-60px 0 0 -45px}
+html.phone .fl-tc strong{font-size:24px;padding:8px 6px 10px}html.phone .fl-tc .csub{font-size:14px;margin-bottom:6px}
+html.phone .flt-ch{top:292px;gap:14px}
+html.phone .flt-ch .fl-tc{width:200px;height:250px;top:0;left:0}
+html.phone .flt-sum{top:318px;width:860px}html.phone .flt-sum .r{padding:14px 8px}html.phone .flt-sum .r small{font-size:12px}html.phone .flt-sum .r b{font-size:26px}html.phone .flt-sum i{margin:10px 0}
+html.phone .flt-go{bottom:14px}html.phone .flt-go .btn{min-width:320px;height:58px;font-size:26px}
+
+/* match: big keys in the bottom corners, court centre clear */
+html.phone .flm-bug{left:12px;top:10px;width:300px}
+html.phone .flm-bug .meta{height:24px;padding:0 10px;font-size:12px;letter-spacing:.1em}
+html.phone .flm-bug .row{height:44px}html.phone .flm-bug .sv{width:28px;height:28px}html.phone .flm-bug .sv.on::after{width:12px;height:12px}
+html.phone .flm-bug .nm{font-size:21px}html.phone .flm-bug .nm small{font-size:13px}
+html.phone .flm-bug .gw i{width:12px;height:7px}html.phone .flm-bug .gw{margin:0 8px}
+html.phone .flm-bug .pt{width:64px;font-size:32px}
+html.phone .flm .call{top:10px;height:34px;padding:0 12px;font-size:14px;gap:8px}html.phone .flm .call b{font-size:18px}html.phone .flm .call .ic{width:16px;height:16px}
+html.phone .flm-ban{top:100px}html.phone .flm-ban b{font-size:44px;padding:4px 40px 6px}
+html.phone .flm-tr{right:12px;top:10px;gap:10px}
+html.phone .flm-pause{width:48px;height:48px}html.phone .flm-pause .ic{width:24px;height:24px}
+html.phone .flm-tr .btn.to{height:48px;font-size:17px;padding:0 20px}
+html.phone .flm-bl{left:12px;bottom:112px;width:250px;gap:6px}
+html.phone .flm-bl .stam{height:34px;padding:0 10px;gap:8px}html.phone .flm-bl .stam .ic{width:18px;height:18px}html.phone .flm-bl .stam b{font-size:18px;min-width:30px}
+html.phone .flm-bl .fuel{gap:6px}html.phone .flm-bl .fuel small{font-size:12px;margin-right:2px}html.phone .flm-bl .fuel button{width:44px;height:44px;font-size:20px}
+html.phone .flm-bl .atk{height:48px;padding:0 12px;gap:8px}html.phone .flm-bl .atk span{font-size:19px}html.phone .flm-bl .atk small{font-size:12px}html.phone .flm-bl .atk .ic{width:20px;height:20px}
+html.phone .flm-gr{right:12px;bottom:112px;gap:10px}
+html.phone .flm-gr .g{padding:2px 14px 4px;gap:8px}html.phone .flm-gr .g b{font-size:28px}html.phone .flm-gr .g small{font-size:14px}html.phone .flm-gr .g .ic{width:22px;height:22px}
+html.phone .flm-gr .hint{display:none}
+html.phone .flm-gr .ring{width:44px;height:44px}html.phone .flm-gr .ring u{border-width:3px}
+html.phone .flm-keys{left:0;right:0;bottom:10px;justify-content:space-between;padding:0 12px;pointer-events:none}
+html.phone .flm-keys .kg{display:flex;gap:10px;pointer-events:none}
+html.phone .flm-keys .k{pointer-events:auto;width:118px;height:92px;padding:0 8px;gap:8px;flex-direction:column;justify-content:center;align-items:center;text-align:center;clip-path:none;border-radius:14px}
+html.phone .flm-keys .k b{width:44px;height:44px;font-size:30px;border-radius:8px}
+html.phone .flm-keys .k span{gap:0}html.phone .flm-keys .k strong{font-size:19px}html.phone .flm-keys .k small{display:none}
+/* pause */
+html.phone .flm-modal{width:min(780px,94%)}
+html.phone .flp-body .keys{gap:8px;margin:0 0 8px}html.phone .flp-body .keys span{padding:6px 4px}
+html.phone .flp-body .keys b{width:36px;height:36px;font-size:22px;margin-bottom:2px}html.phone .flp-body .keys strong{font-size:18px}html.phone .flp-body .keys small{font-size:12px}
+html.phone .flp-body .more{font-size:14px;gap:6px}html.phone .flp-body .kc{min-width:26px;height:26px;font-size:14px}
+html.phone .flp-body .go{margin:12px 0 12px}html.phone .flp-body .go .btn{min-width:300px;height:54px}
+html.phone .flp-body .foot{padding-top:10px}html.phone .flp-body .proto small{font-size:12px}
+html.phone .flp-body .foot .btn,html.phone .flm-fo .btn{height:44px;font-size:17px}
+html.phone .flm-fo .mact .btn.lg{height:50px}
+
+/* results */
+html.phone .flr-h{top:8px}
+html.phone .flr-h>small:first-child{font-size:13px}
+html.phone .flr-h h1{font-size:84px}
+html.phone .flr-h .flr-sc{gap:14px;margin-top:0}html.phone .flr-h .flr-sc span{font-size:18px}html.phone .flr-h .flr-sc b{font-size:46px}html.phone .flr-h .flr-sc i{font-size:32px}html.phone .flr-h .gm{font-size:13px;margin-top:-4px}
+html.phone .flr-row{left:60px;right:60px;top:178px;gap:20px}
+html.phone .flr-p{height:222px}
+html.phone .flr .panel>header{min-height:36px;padding:6px 14px 0}html.phone .flr .panel>header h3{font-size:19px}html.phone .flr .panel>header .aside{font-size:13px}
+html.phone .flr .pbody{padding:6px 14px 10px}
+html.phone .flr .why{font-size:15px;margin-top:6px;line-height:1.25}
+html.phone .flr-lv{gap:12px}html.phone .flr-lv .rankb{width:64px;height:64px}html.phone .flr-lv .num{gap:10px}html.phone .flr-lv .num b{font-size:56px}
+html.phone .flr .d{font-size:22px;padding:0 10px 2px}
+html.phone .flr-bar{margin-top:2px}html.phone .flr-bar .bar.big{height:14px}html.phone .flr-bar .ends small{font-size:13px}
+html.phone .flr-st{gap:6px}html.phone .flr-st div{grid-template-columns:30px 1fr;padding:3px 8px;column-gap:8px}html.phone .flr-st i .ic{width:24px;height:24px}html.phone .flr-st b{font-size:30px}html.phone .flr-st small{font-size:13px}
+html.phone .flr-car div{padding:6px 10px}html.phone .flr-car small{font-size:12px}html.phone .flr-car b{font-size:38px}
+html.phone .flr-chips{top:412px;gap:12px}
+html.phone .chip2{height:44px;padding:0 14px;gap:8px}html.phone .chip2 b{font-size:21px}html.phone .chip2 small{font-size:13px}html.phone .chip2 i .ic{width:20px;height:20px}html.phone .chip2 .coinp b{font-size:21px}html.phone .chip2 .coin-i{width:20px;height:20px}html.phone .chip2 .mini .chestsvg{width:30px;height:26px}
+html.phone .flr-act{bottom:10px;gap:16px}html.phone .flr-act .btn.lg{height:52px;min-width:210px;font-size:22px;padding:0 24px}
+
+/* rewards */
+html.phone .flw-top{left:20px;right:20px;top:8px}html.phone .flw-top .lbl{font-size:13px}
+html.phone .flw-dots i{width:30px;height:5px}
+html.phone .flw-body{top:56px;bottom:84px;gap:14px}
+html.phone .flw-t small{font-size:13px}html.phone .flw-t h1{font-size:54px}html.phone .flw-t p{font-size:17px;max-width:760px}
+html.phone .flw-t.gold h1{font-size:64px}
+html.phone .flw-act{bottom:12px}html.phone .flw-act .btn{height:56px;min-width:300px;font-size:24px}
+html.phone .flw-chest{width:170px;height:130px}
+html.phone .flw-slots{gap:10px}html.phone .flw-slots span{width:54px;height:54px}html.phone .flw-slots span .chestsvg{width:36px;height:30px}
+html.phone .flw-big{gap:40px}html.phone .flw-big .n{font-size:84px}html.phone .flw-big small{font-size:13px}html.phone .flw-big>i{height:90px}
+html.phone .flw-big .cn{left:-48px;top:22px}html.phone .flw-big .cn .coin-i{width:38px;height:38px}
+html.phone .flw-note{font-size:15px}
+html.phone .flw-season{width:620px;gap:6px}html.phone .flw-season .row b{font-size:22px}html.phone .flw-season .row em{font-size:13px}html.phone .flw-season .row small{font-size:15px}
+html.phone .flw-quest{width:640px;padding:14px 20px;gap:8px}html.phone .flw-quest .q b{font-size:26px}html.phone .flw-quest .q span{font-size:28px}html.phone .flw-quest .q i .ic{width:28px;height:28px}html.phone .flw-quest p{font-size:16px}
+html.phone .flw-rank .rankb{width:140px;height:140px}
+html.phone .flw-unl{height:64px;gap:12px}html.phone .flw-unl .ph{width:110px}html.phone .flw-unl small{font-size:12px}html.phone .flw-unl b{font-size:22px}html.phone .flw-unl .tx{padding-left:16px}
+
+/* chest */
+html.phone .flk-chest{width:240px;height:196px;margin:-110px 0 0 -120px}
+html.phone .flk[data-st=open] .flk-chest{transform:translate(-430px,10px) scale(.62)}
+html.phone .flk-h{top:14px}html.phone .flk-h small{font-size:14px}html.phone .flk-h h1{font-size:50px}
+html.phone .flk-rev{left:210px;right:30px;top:140px;gap:40px}
+html.phone .flk-rev .co{padding-left:48px}html.phone .flk-rev .co b{font-size:84px}html.phone .flk-rev .co small{font-size:13px}html.phone .flk-rev .co .cn{top:20px}html.phone .flk-rev .co .coin-i{width:38px;height:38px}
+html.phone .flk-rev .it{gap:20px}html.phone .flk-rev .gcard.big{width:190px;transform:scale(1);padding:4px}html.phone .flk-rev .gcard.big:hover{transform:scale(1)}
+html.phone .flk-rev .gin{height:120px}html.phone .flk-rev .gin .rate{width:36px;height:36px;font-size:22px}
+html.phone .flk-rev .gname strong{font-size:18px}html.phone .flk-rev .gname small{font-size:13px}html.phone .flk-rev .gchips span{font-size:12px}
+html.phone .flk-rev .it .tx{max-width:220px;gap:4px}html.phone .flk-rev .it .tx small{font-size:12px}html.phone .flk-rev .it .tx p{font-size:16px}
+html.phone .flk-rev .it.none p{font-size:26px}
+html.phone .flk-act{bottom:14px}html.phone .flk-act .btn{height:58px;min-width:300px;font-size:26px}
+html.phone .flk-skip{font-size:14px;bottom:22px}
+html.phone .fl-sh .fl-opt .t{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+html.phone .fl-sh .done{position:sticky;bottom:-16px;z-index:2;padding:8px 0 0;margin-top:0;background:linear-gradient(180deg,transparent,#060c1c 35%)}
+
+/* match setup as steps */
+html.phone .flq-main{left:24px;right:24px;top:104px}
+html.phone .fl-pks{gap:14px}
+html.phone .fl-pks.two{grid-template-columns:repeat(2,minmax(0,380px))}
+html.phone .fl-pk{height:236px;padding:12px 16px 12px;gap:2px}
+html.phone .fl-pk .k{font-size:12px}
+html.phone .fl-pk .vis .wm{width:64px;height:64px}
+html.phone .fl-pk .fl-vs{font-size:56px}
+html.phone .fl-pk .v{font-size:26px}
+html.phone .fl-pk .s{font-size:13px;min-height:34px}
+html.phone .fl-pk .chg{height:30px;padding:0 10px;font-size:13px;margin-top:4px}
+html.phone .fl-pk .chg .ic{width:15px;height:15px}
+html.phone .fl-pks.four .fl-pk{padding:10px 12px}
+html.phone .fl-pks.four .fl-pk .v{font-size:22px}
+html.phone .fl-pks.four .fl-pk .s{font-size:12px}
+html.phone .fl-pks.short .fl-pk{height:170px}
+html.phone .fl-pks.short .fl-pk .vis .wm{width:44px;height:44px}
+html.phone .fl-pks.short .fl-pk>.vis{right:12px;top:10px}
+html.phone .flq-bar{left:24px;right:24px;top:350px;gap:12px}
+html.phone .flq-len{width:560px}
+html.phone .flq-len .fl-opt{min-height:46px;padding:4px 8px}
+html.phone .flq-len .fl-opt .t b{font-size:16px}
+html.phone .flq-len .fl-opt .t small{font-size:11px}
+html.phone .fl-fmt.flq-opp{height:46px;padding:0 12px;gap:8px}
+html.phone .fl-fmt.flq-opp b{font-size:15px}
+html.phone .fl-fmt.flq-opp small{font-size:11px}
+html.phone .fl-fmt.flq-opp svg:first-child{width:28px}
+html.phone .fl-ats{left:24px;right:24px;top:100px;gap:10px}
+html.phone .fl-at{height:138px}
+html.phone .fl-at .nm{padding:8px 10px}
+html.phone .fl-at .nm b{font-size:17px}
+html.phone .fl-at .nm small{font-size:11px}
+html.phone .fl-at .lk,html.phone .fl-at .ok{width:28px;height:28px;right:6px;top:6px}
+html.phone .fl-at .lk .ic,html.phone .fl-at .ok .ic{width:16px;height:16px}
+html.phone .fl-frs{left:24px;right:24px;top:100px;max-height:290px;gap:8px}
+html.phone .fl-frs .fl-opt{min-height:56px;padding:6px 12px}
+html.phone .fl-frs .mono{width:38px;height:38px;font-size:19px}
+html.phone .fl-frs.empty{width:620px}
+html.phone .fl-codein{left:24px;top:290px;width:560px;gap:6px}
+html.phone .fl-codein small{font-size:12px}
+html.phone .fl-codein .field{height:56px;font-size:30px}

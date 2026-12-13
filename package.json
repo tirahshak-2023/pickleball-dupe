@@ -1,14 +1,14 @@
 {
-  "name": "pickleball-3d",
+  "name": "pickleball-heroes",
   "version": "1.0.0",
   "private": true,
-  "description": "Center Court: a 3D pickleball world tour with career mode, gear and online play",
+  "description": "Pickleball Heroes: a stylized 3D pickleball game with Quick Play, Online, Crews and Career",
   "type": "module",
   "scripts": {
-    "build": "node scripts/bundle.mjs",
-    "watch": "node scripts/bundle.mjs --watch",
+    "build": "node scripts/bundle.mjs && node scripts/build-ui2.mjs",
+    "watch": "node scripts/build-ui2.mjs --watch & node scripts/bundle.mjs --watch",
     "start": "npm run build && node server/index.js",
-    "test": "node test/sim.mjs && node test/doubles-rules.mjs && node test/online-state.mjs && node test/online-server.mjs && node test/online-doubles.mjs && node test/progress.mjs && node test/snapshot.mjs && node test/online-rooms.mjs && node test/online-prediction.mjs --quick && node test/online-team.mjs && node test/crews.mjs && node test/crews-server.mjs && node test/crews-client.mjs && node test/career-life.mjs",
+    "test": "node test/sim.mjs && node test/doubles-rules.mjs && node test/online-state.mjs && node test/online-server.mjs && node test/online-doubles.mjs && node test/snapshot.mjs && node test/online-rooms.mjs && node test/online-prediction.mjs --quick && node test/online-team.mjs && node test/match-flow.mjs && node test/crews.mjs && node test/crews-server.mjs && node test/crews-client.mjs && node test/meta-rating.mjs && node test/meta-ladder.mjs && node test/meta-chests.mjs && node test/meta-quests.mjs && node test/meta-season.mjs && node test/meta-store.mjs && node test/meta-rewards.mjs && node test/meta-gear.mjs && node test/economy-sim.mjs && node test/career-life-body.mjs && node test/career-life-injury.mjs && node test/career-life-staff.mjs && node test/career-life-evening.mjs && node test/career-life-relationships.mjs && node test/career-life-analyst.mjs && node test/career-life-academy.mjs && node test/career-life-auctions.mjs && node test/career-world.mjs && node test/career-core.mjs && node test/career-core-paths.mjs && node test/match-career.mjs && node test/match-bots.mjs --quick && node test/crews-battle.mjs && node test/social-follow.mjs && node test/social-cards.mjs && node test/social-invites.mjs && node test/ui-screens.mjs && node test/guide.mjs && node test/ui2.mjs && node test/career-week7.mjs && node test/career-epics.mjs && node test/rae-tryall.mjs && node test/career-stages.mjs && node test/career-story.mjs && node test/career-student.mjs && node test/career-circuit.mjs && node test/career-nationals.mjs && node test/career-auction.mjs && node test/career-pro.mjs && node test/career-end.mjs && node test/career-funnel.mjs --quick && node test/career-visibility.mjs && node test/ui2-crew-actions.mjs && node test/first-match.mjs && node test/online-heartbeat.mjs && node test/broadcast.mjs && node test/serve-clock.mjs",
     "test:human": "node test/human.mjs"
   },
   "dependencies": {

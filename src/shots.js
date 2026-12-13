@@ -165,9 +165,19 @@ export function qualityLabel(q) {
 const DEG = Math.PI / 180;
 
 // Turns intent into an actual launch, with human-like scatter.
+// prof may also carry (Career / game plans only): powerMul, a further scale on
+// the top speed, and recipe { spec, spin, value, vmaxMul } to reshape this
+// shot (a slice: backspin instead of topspin).
 export function executeShot(C, target, specName, q, prof, power = 1, random = Math.random) {
   const base = SHOTS[specName];
   const spec = { ...base, vmax: base.vmax * power };
+  if (prof.powerMul !== undefined) spec.vmax *= prof.powerMul;
+  const r = prof.recipe;
+  if (r && r.spec === specName) {
+    if (r.spin !== undefined) spec.spin = r.spin;
+    if (r.value !== undefined) spec.value = r.value;
+    if (r.vmaxMul !== undefined) spec.vmax *= r.vmaxMul;
+  }
   const k = 1 + 1.6 * (1 - q);
   const aim = prof.aim * k * (base.aimScale || 1);
   const tgt = { x: target.x + gauss(random) * aim, z: target.z + gauss(random) * aim * 1.15 };
@@ -214,9 +224,12 @@ export function humanQuality({ prep, posErr, inSpeed, contactY, pace, moving = 0
   return clamp(q, 0.1, 1);
 }
 
-export function executePaced(C, target, pace, q, prof, kind, style = 'drive', safe = true, random = Math.random) {
+// power (Career, from humanPowerMul in career-match.js): the share of the
+// stroke's top speed the body can produce; 1 = full, as before.
+export function executePaced(C, target, pace, q, prof, kind, style = 'drive', safe = true, random = Math.random, power = 1) {
   const spec = pacedSpec(kind, pace, style);
   if (prof.spin) spec.spin *= prof.spin; // gear: more bite, solved for so the aim still holds
+  if (power !== 1) spec.vmax *= power;
   // without the safety margin, a hard shot can skim the net or sail long
   if (!safe) spec.minClear = 0.02;
   const risk = safe ? 1 : 1.4;
@@ -225,8 +238,9 @@ export function executePaced(C, target, pace, q, prof, kind, style = 'drive', sa
   const tgt = { x: target.x + gauss(random) * aim, z: target.z + gauss(random) * aim * 1.15 };
   // spin serve: sidespin bends it toward the side of the box you aimed at
   if (spec.sideSpin) spec.side = (target.x - C.x >= 0 ? 1 : -1) * 30;
+  const lob = power === 1 ? SHOTS.lob : { ...SHOTS.lob, vmax: SHOTS.lob.vmax * power };
   const sol = (style === 'lob' && kind !== 'serve'
-    ? solveShot(C, tgt, { ...SHOTS.lob, value: lerp(3.4, 5.6, pace), minClear: safe ? 0.22 : 0.05 })
+    ? solveShot(C, tgt, { ...lob, value: lerp(3.4, 5.6, pace), minClear: safe ? 0.22 : 0.05 })
     : solvePaced(C, tgt, pace, spec)) || solveShot(C, tgt, SHOTS.reset);
   const ang = prof.angle * k * lerp(0.5, 1.1, pace) * DEG;
   const sp = sol.speed * (1 + gauss(random) * prof.pace * k * lerp(0.7, 1.1, pace));

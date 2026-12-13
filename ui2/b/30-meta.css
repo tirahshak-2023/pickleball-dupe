@@ -1,0 +1,84 @@
+/* ROUTE B · META (prefix 3): shared pieces. Every class starts with mt- */
+.wash.mt-mid{background:linear-gradient(90deg,rgba(7,13,31,.94),rgba(7,13,31,.7) 50%,rgba(7,13,31,.62)),linear-gradient(180deg,rgba(7,13,31,.6),transparent 25%,transparent 65%,rgba(7,13,31,.92))}
+.wash.mt-deep{background:linear-gradient(180deg,rgba(7,13,31,.82),rgba(7,13,31,.9) 50%,rgba(7,13,31,.97))}
+.wash.mt-right{background:linear-gradient(90deg,rgba(7,13,31,.97) 0,rgba(7,13,31,.88) 52%,rgba(7,13,31,.3) 78%,rgba(7,13,31,.45)),linear-gradient(180deg,rgba(7,13,31,.55),transparent 22%,transparent 68%,rgba(7,13,31,.92))}
+
+.mt-wrap{position:absolute;inset:0;padding:14px 64px 0}
+.mt-wrap .ribbon small{font-size:19px;margin-bottom:5px}
+.mt-wrap .ribbon h1{font-size:84px}
+.mt-wrap .ribbon h1::after{margin-top:10px;width:150px;height:7px}
+.mt-head{display:flex;align-items:flex-end;gap:36px;height:122px}
+.mt-head .sp{flex:1}
+.mt-row{display:flex;align-items:center;gap:18px}
+.mt-l{position:absolute;left:64px;top:14px;bottom:0;width:1060px}
+.mt-l .mt-head{height:122px}
+.mt-tabrow{margin-top:14px;display:flex;align-items:center;gap:24px}
+
+/* broadcast lighting under a 3D figure */
+.mt-stage{position:absolute;right:0;top:0;bottom:0;width:860px}
+.mt-stage canvas{position:absolute;left:50%;bottom:104px;height:790px;aspect-ratio:640/900;width:auto;transform:translateX(-46%);filter:drop-shadow(0 36px 36px rgba(0,0,0,.55))}
+.mt-stage .pool{position:absolute;left:50%;bottom:92px;width:620px;height:120px;margin-left:-300px;border-radius:50%;background:radial-gradient(ellipse,rgba(53,214,255,.55),rgba(53,214,255,0) 70%);filter:blur(4px)}
+.mt-stage .beam{position:absolute;left:50%;top:-100px;width:560px;height:100%;margin-left:-320px;background:linear-gradient(180deg,rgba(190,225,255,.18),transparent 75%);clip-path:polygon(30% 0,70% 0,100% 100%,0 100%);filter:blur(10px)}
+
+/* parallelogram cards: the backdrop leans, the content stays upright */
+.mt-sk{position:relative;isolation:isolate;text-align:left;color:#fff}
+.mt-sk::before{content:"";position:absolute;inset:0;z-index:-1;transform:skewX(var(--sk));background:linear-gradient(135deg,rgba(255,255,255,.1),rgba(255,255,255,.04));border:1px solid var(--line);border-bottom:4px solid var(--rc,rgba(255,255,255,.28));transition:background .15s,box-shadow .15s,border-color .15s}
+button.mt-sk{cursor:pointer;transition:transform .16s cubic-bezier(.2,1,.3,1)}
+button.mt-sk:hover{transform:translateY(-3px)}
+button.mt-sk:hover::before{background:linear-gradient(135deg,rgba(255,255,255,.18),rgba(255,255,255,.08))}
+.mt-sk.sel::before{background:linear-gradient(135deg,rgba(53,214,255,.22),rgba(53,214,255,.06));border-color:var(--cy);border-bottom-color:var(--cy);box-shadow:0 0 0 2px var(--cy),0 14px 44px rgba(53,214,255,.22)}
+.mt-sk:focus-visible{outline:none}
+.mt-sk:focus-visible::before{outline:3px solid #fff;outline-offset:3px}
+.mt-sk.tall::before{transform:none;border-bottom-width:1px;border-bottom-color:var(--line);border-top:4px solid var(--rc,var(--pri));clip-path:polygon(0 0,calc(100% - 30px) 0,100% 30px,100% 100%,0 100%)}
+.mt-sk.tall.sel::before{box-shadow:inset 0 0 0 3px var(--cy);border-top-color:var(--cy);background:linear-gradient(160deg,rgba(53,214,255,.2),rgba(53,214,255,.05))}
+.mt-sk.tall:focus-visible::before{outline:none;box-shadow:inset 0 0 0 3px #fff}
+.mt-sk.dim{filter:saturate(.55) brightness(.8)}
+.mt-sk.dis{cursor:default;opacity:.6}
+
+.mt-tier{display:inline-flex;align-items:baseline;gap:8px;font:800 20px/1 'Barlow Condensed';font-style:italic;text-transform:uppercase;letter-spacing:.08em;color:var(--mute)}
+.mt-tier b{color:#fff;font-weight:800}
+.mt-tier em{font-style:normal;font:600 17px 'Barlow';text-transform:none;letter-spacing:0;color:var(--gold)}
+.mt-tier.over b{color:var(--gold)}
+.mt-c{display:inline-flex;align-items:center;gap:8px;font:800 30px/1 'Barlow Condensed';font-style:italic;color:var(--gold)}
+.mt-c .coin-i{width:24px;height:24px}
+.mt-tag{display:inline-flex;align-items:center;gap:6px;padding:2px 12px 3px;font:800 17px/1.2 'Barlow Condensed';font-style:italic;letter-spacing:.1em;text-transform:uppercase;background:rgba(255,255,255,.12);color:#fff;transform:skewX(var(--sk))}
+.mt-tag.ok{background:rgba(56,217,138,.22);color:var(--ok);box-shadow:inset 0 0 0 1px var(--ok)}
+.mt-tag.cy{background:rgba(53,214,255,.16);color:var(--cy);box-shadow:inset 0 0 0 1px var(--cy)}
+.mt-tag.gold{background:rgba(255,194,71,.16);color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold)}
+.mt-tag.bad{background:rgba(255,61,90,.16);color:#ff8095;box-shadow:inset 0 0 0 1px var(--bad)}
+.mt-tag.pri{background:var(--pri);color:#fff}
+.mt-tag .ic{width:17px;height:17px;stroke-width:2.6}
+
+.mt-pills{display:flex;gap:8px;flex-wrap:wrap}
+.mt-pills button{height:52px;padding:0 26px;transform:skewX(var(--sk));font:800 24px/1 'Barlow Condensed';font-style:italic;text-transform:uppercase;letter-spacing:.03em;color:var(--mute);background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px var(--line);transition:background .15s,color .15s}
+.mt-pills button>span{display:block;transform:skewX(var(--usk))}
+.mt-pills button:hover{color:#fff;background:rgba(255,255,255,.14)}
+.mt-pills button.on{color:var(--cy);background:rgba(53,214,255,.16);box-shadow:inset 0 0 0 2px var(--cy)}
+.mt-pills button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+
+.mt-note{display:flex;align-items:center;gap:16px;padding:12px 26px 12px 20px;background:rgba(53,214,255,.08);border-left:5px solid var(--cy);font-size:22px;line-height:1.3;color:#d6e8ff}
+.mt-note i{flex:none;display:grid;place-items:center;width:38px;height:38px;color:var(--cy)}
+.mt-note i .ic{width:34px;height:34px;stroke-width:1.9}
+.mt-note b{color:#fff}
+.mt-note.gold{background:rgba(255,194,71,.08);border-left-color:var(--gold)}
+.mt-note.gold i{color:var(--gold)}
+
+.mt-st{display:inline-flex;align-items:center;gap:9px;font:700 19px/1 'Barlow';letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+.mt-st i{width:12px;height:12px;border-radius:50%;background:#6c7aa3}
+.mt-st.on{color:var(--ok)}.mt-st.on i{background:var(--ok);box-shadow:0 0 10px var(--ok)}
+.mt-st.busy{color:var(--gold)}.mt-st.busy i{background:var(--gold);box-shadow:0 0 10px var(--gold)}
+
+.mt-stat{display:grid;gap:2px;line-height:1}
+.mt-stat b{font:800 64px/.95 'Barlow Condensed';font-style:italic}
+.mt-stat small{font-size:17px;letter-spacing:.14em;text-transform:uppercase;font-weight:700;color:var(--mute)}
+
+.mt-foot{position:absolute;right:64px;bottom:16px;display:flex;align-items:center;gap:24px;z-index:3}
+.mt-hex{flex:none;filter:drop-shadow(0 4px 12px rgba(0,0,0,.4))}
+@keyframes mtPop{0%{transform:scale(.94)}50%{transform:scale(1.04)}100%{transform:scale(1)}}
+.mt-pop{animation:mtPop .5s cubic-bezier(.2,1.4,.4,1)}
+.mt-reduce *{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+
+/* overlays live outside #app, so sheets set their own type */
+.mt-sh{font-family:'Barlow',system-ui,sans-serif;font-weight:500;font-size:24px;line-height:1.28;color:#fff}
+.mt-sh small,.mt-sh p{font-family:'Barlow',sans-serif}
+.mt-tabrow .tabs .dotbadge{position:static;display:inline-block;margin-left:10px;transform:none;vertical-align:middle}

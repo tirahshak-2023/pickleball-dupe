@@ -1,6 +1,6 @@
 // People around the court: spectators on benches, at the fence and in the
-// stands, players rallying on the neighbouring courts and an umpire in the
-// chair. All of them are one set of instanced body parts (a handful of draw
+// stands and players rallying on the neighbouring courts (the umpire is a
+// character of his own, world.js Umpire). All of them are one set of instanced body parts (a handful of draw
 // calls however many people there are) posed every frame. Purely for show:
 // nothing here touches the match or its random numbers.
 import * as THREE from 'three';
@@ -342,7 +342,8 @@ export function populate(crowd, { L, q, courts, benches, fence, seats, umpire })
       }
     }
   }
-  if (umpire) {
+  // (umpire.standing: the umpire is a character of his own, not a seated figure)
+  if (umpire && !umpire.standing) {
     crowd.add({ x: umpire.x, z: umpire.z, y: umpire.y, rot: umpire.rot, pose: 'umpire', seatY: 0.45, shirt: '#1d2a44', shorts: '#2b2f36', cap: true, scale: 1 });
   }
 }

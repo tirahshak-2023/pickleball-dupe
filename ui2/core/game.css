@@ -1,0 +1,5 @@
+/* In the game (not the prototype): the menu layer over the court. Scoped under #ui by the build
+   ("body.x Y" becomes "#ui.x Y"). */
+#notes{display:none!important}
+body.over-game #ui-stage{background:transparent}
+body.over-game #app{display:none}

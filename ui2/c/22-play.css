@@ -1,0 +1,141 @@
+/* ROUTE C · play (match setup) */
+.flp{position:absolute;inset:0}
+.flp-head{position:absolute;left:70px;top:44px;right:70px;display:flex;align-items:flex-end;justify-content:space-between}
+.flp-tag{font:600 26px 'Oswald';letter-spacing:.14em;text-transform:uppercase;color:var(--mute);padding-bottom:14px}
+.flp-main{position:absolute;left:70px;right:70px;top:210px;height:450px;display:flex;justify-content:center;align-items:center}
+.flp-stake{position:absolute;left:70px;right:70px;top:716px}
+.flp-act{position:absolute;left:70px;right:70px;bottom:44px;display:flex;align-items:center;justify-content:space-between}
+.flp-act .l{display:flex;align-items:center;gap:20px}
+.flp-act .btn.xl{min-width:480px}
+
+/* summary cards */
+.fl-sums{display:grid;grid-template-columns:repeat(3,1fr);gap:34px;width:100%}
+.fl-sum{position:relative;display:grid;grid-template-rows:auto 1fr auto auto auto;justify-items:start;gap:6px;height:440px;padding:28px 34px 26px;text-align:left;overflow:hidden;background:linear-gradient(170deg,#16315e,#0a1630 55%,#070e20);border:1.5px solid var(--line);border-radius:12px;box-shadow:0 24px 50px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.2),0 0 22px rgba(39,211,220,.1);transform:perspective(900px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .25s cubic-bezier(.2,.9,.3,1),box-shadow .25s,border-color .25s}
+.fl-sum .facets{position:absolute;inset:0;background:linear-gradient(120deg,transparent 52%,rgba(39,211,220,.12) 52% 70%,transparent 70%),linear-gradient(200deg,rgba(255,255,255,.07),transparent 40%);pointer-events:none}
+.fl-sum:hover,.fl-sum:focus-visible{border-color:#9ff5fa;box-shadow:0 34px 64px rgba(0,0,0,.6),0 0 44px rgba(39,211,220,.35),inset 0 1px 0 rgba(255,255,255,.35);outline:none}
+.fl-sum>*{position:relative}
+.fl-sum .k{font:600 20px 'Oswald';letter-spacing:.2em;text-transform:uppercase;color:var(--teal)}
+.fl-sum .vis{align-self:center;justify-self:center;display:grid;place-items:center;width:100%}
+.fl-sum .v{font:600 50px/1.05 'Oswald';letter-spacing:.03em;text-transform:uppercase}
+.fl-sum .s{font-size:22px;color:var(--mute);line-height:1.25}
+.fl-sum .chg{display:inline-flex;align-items:center;gap:8px;margin-top:12px;font:600 20px 'Oswald';letter-spacing:.14em;text-transform:uppercase;color:var(--teal)}
+.fl-sum .chg .ic{width:22px;height:22px;transition:transform .2s}
+.fl-sum:hover .chg .ic{transform:translateX(6px)}
+.fl-vs{font:600 130px/1 'Oswald';font-style:normal;letter-spacing:.04em;color:var(--teal);text-shadow:0 0 36px rgba(39,211,220,.55)}
+.fl-sum .rankb{filter:drop-shadow(0 0 22px rgba(39,211,220,.4))}
+.fl-sum.ph{padding-top:0}
+.fl-sum.ph .k{position:absolute;left:34px;top:28px;z-index:2;text-shadow:0 1px 6px #000}
+.fl-sum.ph .vis{position:absolute;inset:0 0 auto 0;height:236px;display:block}
+.fl-ph{position:absolute;inset:0;background-size:cover;background-position:center 60%;border-bottom:1px solid var(--line);-webkit-mask-image:linear-gradient(180deg,#000 55%,transparent);mask-image:linear-gradient(180deg,#000 55%,transparent)}
+.fl-sum.ph .v{align-self:end}
+.fl-sum.ph{grid-template-rows:1fr auto auto}
+
+/* online cards: same size, chosen one lit */
+.fl-oc{display:flex;justify-content:center;gap:34px;width:100%}
+.fl-oc .mcard{width:466px;height:430px}
+.fl-oc .mcard.sel{width:466px;height:430px;border-color:#9ff5fa;box-shadow:0 30px 60px rgba(0,0,0,.6),0 0 46px rgba(39,211,220,.4),inset 0 1px 0 rgba(255,255,255,.4)}
+.fl-oc .mcard .csub{font-size:23px;color:#cfdced;margin-bottom:16px}
+.fl-oc .mcard .tag{font-size:17px}
+
+/* crew battle */
+.fl-battle{position:relative;display:grid;grid-template-columns:1fr 1.2fr 1fr;align-items:center;width:100%;height:410px;padding:0 70px;overflow:hidden;background:linear-gradient(120deg,rgba(176,26,94,.5),rgba(20,32,66,.9) 45%,rgba(10,22,44,.95));border:1.5px solid var(--line);box-shadow:0 24px 50px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.2);clip-path:polygon(0 0,calc(100% - 26px) 0,100% 26px,100% 100%,26px 100%,0 calc(100% - 26px))}
+.fl-battle .facets{position:absolute;inset:0;background:linear-gradient(120deg,transparent 40%,rgba(39,211,220,.1) 40% 62%,transparent 62%);pointer-events:none}
+.fl-battle>*{position:relative}
+.fl-battle .side{display:grid;justify-items:center;gap:8px;text-align:center}
+.fl-battle .side strong{font:600 38px/1.05 'Oswald';letter-spacing:.05em;text-transform:uppercase}
+.fl-battle .shield{display:grid;place-items:center;width:170px;height:190px;background:linear-gradient(160deg,var(--a),var(--b));clip-path:polygon(50% 0,100% 16%,100% 62%,50% 100%,0 62%,0 16%);filter:drop-shadow(0 12px 24px rgba(0,0,0,.5))}
+.fl-battle .shield b{font:600 46px 'Oswald';letter-spacing:.08em;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.6)}
+.fl-battle .mid{display:grid;justify-items:center;gap:8px;text-align:center}
+.fl-battle .mid small{font:600 20px 'Oswald';letter-spacing:.24em;text-transform:uppercase;color:var(--teal)}
+.fl-battle .mid b{font:600 52px/1 'Oswald';letter-spacing:.04em;text-transform:uppercase}
+.fl-battle .vs{font:600 96px/1 'Oswald';color:rgba(255,255,255,.18);letter-spacing:.1em}
+.fl-battle .fmt{font-size:24px;color:#cfdced}
+.chip-st{font:600 18px 'Oswald';font-style:normal;letter-spacing:.14em;text-transform:uppercase;padding:4px 16px;border:1px solid var(--teal);color:var(--teal);background:rgba(39,211,220,.1)}
+.mono.fl-big.sm{width:170px;height:170px;font-size:110px}
+
+/* format chip next to Back / How to play */
+.fl-fmt{display:inline-flex;align-items:center;gap:14px;height:60px;padding:0 22px;margin-left:16px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.2);text-align:left;transition:background .15s,border-color .15s}
+.fl-fmt:hover{background:rgba(39,211,220,.14);border-color:var(--line)}
+.fl-fmt>.ic{width:26px;height:26px;color:var(--teal)}
+.fl-fmt span{display:grid;line-height:1.1}.fl-fmt b{font:600 22px 'Oswald';letter-spacing:.05em;text-transform:uppercase}.fl-fmt small{font-size:15px}
+
+/* sheet bits */
+.fl-step{display:grid;grid-template-columns:76px 1fr 76px;align-items:center;gap:14px}
+.fl-sq{display:grid;place-items:center;width:76px;height:76px;background:rgba(39,211,220,.14);border:1px solid var(--teal);transition:background .15s}
+.fl-sq:hover{background:rgba(39,211,220,.3)}.fl-sq .ic{width:32px;height:32px}
+.fl-lvn{display:flex;align-items:center;gap:18px;justify-content:center}
+.fl-lvn span{display:grid;gap:2px}.fl-lvn b{font:600 38px/1 'Oswald';letter-spacing:.04em;text-transform:uppercase}
+.fl-mine{display:flex;justify-content:center;margin-top:6px}
+.fl-arg{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.fl-ar{position:relative;display:flex;align-items:flex-end;height:130px;padding:0;text-align:left;background-size:cover;background-position:center;border:1.5px solid rgba(255,255,255,.2);overflow:hidden;transition:border-color .15s,transform .15s}
+.fl-ar::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 20%,rgba(2,6,14,.92))}
+.fl-ar .nm{position:relative;display:grid;gap:0;padding:10px 14px}
+.fl-ar .nm b{font:600 22px/1.1 'Oswald';letter-spacing:.04em;text-transform:uppercase}.fl-ar .nm small{font-size:15px;color:#cfdced}
+.fl-ar:hover{transform:translateY(-3px);border-color:var(--teal)}
+.fl-ar.on{border-color:#9ff5fa;box-shadow:0 0 0 2px var(--teal),0 0 24px rgba(39,211,220,.5)}
+.fl-ar.lock{filter:grayscale(.8) brightness(.65);cursor:not-allowed}.fl-ar.lock:hover{transform:none;border-color:rgba(255,255,255,.2)}
+.fl-ar .lk,.fl-ar .tk{position:absolute;right:10px;top:10px;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--plum)}
+.fl-ar .tk{background:var(--teal);color:#04121f}.fl-ar .ic{width:20px;height:20px}
+.fl-code{display:grid;justify-items:center;gap:10px;padding:26px 0}
+.fl-code small{font:600 18px 'Oswald';letter-spacing:.2em;text-transform:uppercase;color:var(--teal)}
+.fl-code b{font:600 84px/1 'Oswald';letter-spacing:.14em;color:#fff;text-shadow:0 0 30px rgba(39,211,220,.4)}
+
+/* ---- match setup as steps (2026-12-11): Quick match Format -> Arena; Online Format -> How -> Friend / Room ---- */
+.flq-main{position:absolute;left:70px;right:70px;top:196px}
+.fl-pks{display:grid;grid-template-columns:repeat(3,1fr);gap:34px}
+.fl-pks.four{grid-template-columns:repeat(4,1fr);gap:26px}
+.fl-pks.two{grid-template-columns:repeat(2,minmax(0,560px))}
+.fl-pk{position:relative;display:grid;grid-template-rows:auto 1fr auto auto auto;justify-items:start;gap:6px;height:390px;padding:26px 30px 24px;text-align:left;overflow:hidden;background:linear-gradient(170deg,#16315e,#0a1630 55%,#070e20);border:1.5px solid rgba(255,255,255,.18);border-radius:12px;box-shadow:0 24px 50px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.2);transform:perspective(900px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .25s cubic-bezier(.2,.9,.3,1),box-shadow .25s,border-color .25s}
+.fl-pk .facets{position:absolute;inset:0;background:linear-gradient(120deg,transparent 52%,rgba(39,211,220,.12) 52% 70%,transparent 70%),linear-gradient(200deg,rgba(255,255,255,.07),transparent 40%);pointer-events:none}
+.fl-pk>*{position:relative}
+.fl-pk .k{font:600 19px 'Oswald';letter-spacing:.2em;text-transform:uppercase;color:var(--teal)}
+.fl-pk .vis{align-self:center;justify-self:center;display:grid;place-items:center;width:100%}
+.fl-pk .vis .wm{display:block;width:130px;height:130px;color:var(--teal);opacity:.5;filter:drop-shadow(0 0 18px rgba(39,211,220,.5))}
+.fl-pk .vis .wm .ic{width:100%;height:100%;stroke-width:1.2}
+.fl-pk .fl-vs{font-size:104px}
+.fl-pk .v{font:600 44px/1.05 'Oswald';letter-spacing:.03em;text-transform:uppercase}
+.fl-pk .s{font-size:21px;color:var(--mute);line-height:1.25;min-height:52px}
+.fl-pk .chg{display:inline-flex;align-items:center;gap:8px;margin-top:10px;height:40px;padding:0 16px;font:600 18px 'Oswald';letter-spacing:.14em;text-transform:uppercase;color:var(--teal);border:1px solid rgba(39,211,220,.45);border-radius:6px}
+.fl-pk .chg .ic{width:20px;height:20px}
+.fl-pk:hover,.fl-pk:focus-visible{border-color:var(--teal);box-shadow:0 30px 60px rgba(0,0,0,.6),0 0 30px rgba(39,211,220,.25);outline:none}
+.fl-pk.on{border-color:#9ff5fa;box-shadow:0 30px 60px rgba(0,0,0,.6),0 0 46px rgba(39,211,220,.4),inset 0 1px 0 rgba(255,255,255,.4)}
+.fl-pk.on .chg{background:var(--teal);color:#04121f;border-color:var(--teal)}
+.fl-pks.four .fl-pk{padding:22px 24px 22px}
+.fl-pks.four .fl-pk .v{font-size:40px}
+.fl-pks.four .fl-pk .s{font-size:19px}
+.fl-pks.short .fl-pk{height:280px;grid-template-rows:auto 1fr auto auto}
+.fl-pks.short .fl-pk>.vis{position:absolute;right:22px;top:20px;width:auto}
+.fl-pks.short .fl-pk .vis .wm{width:84px;height:84px}
+.fl-pks.short .fl-pk .v{align-self:end}
+/* Quick match: length and opponent under the cards */
+.flq-bar{position:absolute;left:70px;right:70px;top:612px;display:flex;align-items:center;gap:24px}
+.flq-len{width:900px}
+.flq-len .fl-opt{min-height:80px}
+.flq-len .fl-opt .t b{font-size:26px}
+.flq-len .fl-opt .t small{font-size:17px}
+.fl-fmt.flq-opp{height:80px;margin-left:auto;padding:0 24px;gap:16px}
+.fl-fmt.flq-opp b{font-size:24px}
+.fl-fmt.flq-opp small{font-size:17px}
+.fl-fmt.flq-opp svg:first-child{width:46px;height:auto}
+/* Quick match: arenas */
+.fl-ats{position:absolute;left:70px;right:70px;top:196px;display:grid;grid-template-columns:repeat(4,1fr);gap:22px}
+.fl-at{position:relative;display:flex;align-items:flex-end;height:232px;padding:0;text-align:left;background-size:cover;background-position:center;border:1.5px solid rgba(255,255,255,.2);border-radius:10px;overflow:hidden;transition:border-color .15s,transform .15s}
+.fl-at::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 30%,rgba(2,6,14,.94))}
+.fl-at .nm{position:relative;display:grid;gap:2px;padding:14px 18px}
+.fl-at .nm b{font:600 28px/1.1 'Oswald';letter-spacing:.04em;text-transform:uppercase}
+.fl-at .nm small{font-size:18px;color:#cfdced}
+.fl-at .lk,.fl-at .ok{position:absolute;right:12px;top:12px;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--plum)}
+.fl-at .ok{background:var(--teal);color:#04121f}
+.fl-at .lk .ic,.fl-at .ok .ic{width:24px;height:24px}
+.fl-at:hover,.fl-at:focus-visible{transform:translateY(-4px);border-color:var(--teal);outline:none}
+.fl-at.on{border-color:#9ff5fa;box-shadow:0 0 0 3px var(--teal),0 0 30px rgba(39,211,220,.5)}
+.fl-at.lock{filter:grayscale(.85) brightness(.6)}
+.fl-at.lock:hover{transform:none;border-color:rgba(255,255,255,.2)}
+/* Online: who, and the room code */
+.fl-frs{position:absolute;left:70px;right:70px;top:196px;max-height:500px;overflow:auto;display:grid;grid-template-columns:1fr 1fr;gap:12px;align-content:start;padding:4px}
+.fl-frs .mono{width:56px;height:56px;font-size:28px;flex:none}
+.fl-frs.empty{display:block;right:auto;width:900px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.14)}
+.fl-codein{position:absolute;left:70px;top:506px;width:820px;display:grid;gap:10px}
+.fl-codein small{font:600 18px 'Oswald';letter-spacing:.2em;text-transform:uppercase;color:var(--teal)}
+.fl-codein small em{font:400 17px 'Rubik';font-style:normal;letter-spacing:0;text-transform:none;color:var(--mute);margin-left:10px}
+.fl-codein .field{height:92px;font:600 52px 'Oswald';letter-spacing:.14em;text-transform:uppercase;padding:0 26px}

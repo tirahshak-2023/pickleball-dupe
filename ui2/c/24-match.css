@@ -1,0 +1,91 @@
+/* ROUTE C · match HUD: calm plum/teal glass on the edges, the real frame in the middle */
+.flm{position:absolute;inset:0;background:#000;overflow:hidden}
+.flm-frame{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.flm-vig{position:absolute;inset:0;background:linear-gradient(180deg,rgba(2,6,14,.72),transparent 24%,transparent 58%,rgba(2,6,14,.9));pointer-events:none}
+#flHud{position:absolute;inset:0;pointer-events:none}
+#flHud button,#flHud .btn{pointer-events:auto}
+
+/* scorebug */
+.flm-bug{position:absolute;left:44px;top:34px;width:520px;filter:drop-shadow(0 14px 26px rgba(0,0,0,.55))}
+.flm-bug .meta{display:flex;justify-content:space-between;align-items:center;height:36px;padding:0 18px;background:rgba(4,8,18,.92);border-left:5px solid var(--teal);font:600 16px 'Oswald';letter-spacing:.18em;text-transform:uppercase;color:#cfdced}
+.flm-bug .meta em{font-style:normal;color:var(--teal)}
+.flm-bug .row{display:flex;align-items:center;height:74px;border-left:5px solid var(--teal);background:linear-gradient(90deg,rgba(10,26,52,.96),rgba(10,22,44,.9))}
+.flm-bug .row.opp{border-left-color:#e0338a;background:linear-gradient(90deg,rgba(66,14,76,.96),rgba(44,12,66,.9))}
+.flm-bug .sv{display:grid;place-items:center;flex:none;width:44px;height:44px}
+.flm-bug .sv.on::after{content:"";width:16px;height:16px;border-radius:50%;background:#ffe083;box-shadow:0 0 14px #f2b84b,0 0 4px #fff}
+.flm-bug .sv.ball{position:relative;color:#ffe083}.flm-bug .sv.ball .ic{width:26px;height:26px}.flm-bug .sv.ball em{position:absolute;right:0;bottom:2px;font:600 15px 'Oswald';font-style:normal;color:#fff}
+.flm-bug .nm{flex:1;min-width:0;font:600 32px/1 'Oswald';letter-spacing:.05em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.flm-bug .nm small{font-size:20px;color:#cfdced}
+.flm-bug .gw{display:flex;gap:6px;margin:0 14px}
+.flm-bug .gw i{width:18px;height:10px;background:rgba(255,255,255,.2);transform:skewX(-20deg)}.flm-bug .gw i.on{background:#ffe083;box-shadow:0 0 8px #f2b84b}
+.flm-bug .pt{display:grid;place-items:center;width:104px;height:100%;font:600 54px/1 'Oswald';color:#04121f;background:linear-gradient(180deg,#5cf0f6,#14a9b8);font-variant-numeric:tabular-nums}
+.flm-bug .row.opp .pt{color:#fff;background:linear-gradient(180deg,#e0338a,#7d1472)}
+
+.flm .call{position:absolute;left:50%;top:34px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;height:48px;padding:0 24px;background:rgba(4,8,18,.8);border:1px solid rgba(255,255,255,.18);font-size:22px;color:#cfdced}
+.flm .call .ic{width:24px;height:24px;color:var(--teal)}.flm .call b{font:600 26px 'Oswald';letter-spacing:.1em;color:#fff}
+
+.flm-ban{position:absolute;left:0;right:0;top:158px;display:grid;justify-items:center;opacity:0}
+.flm-ban b{display:block;padding:8px 70px 10px;font:600 78px/1 'Oswald';letter-spacing:.14em;text-transform:uppercase;transform:skewX(-10deg);clip-path:polygon(24px 0,100% 0,calc(100% - 24px) 100%,0 100%)}
+.flm-ban.you b{color:#04121f;background:linear-gradient(180deg,#8ff6fa,#14a9b8);box-shadow:0 0 50px rgba(39,211,220,.5)}
+.flm-ban.opp b{color:#fff;background:linear-gradient(180deg,#e0338a,#7d1472)}
+.flm-ban.in{animation:flBan 2.1s both}
+@keyframes flBan{0%{opacity:0;transform:translateY(-18px) scale(.94)}10%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0;transform:translateY(-8px)}}
+
+.flm-tr{position:absolute;right:44px;top:34px;display:flex;align-items:center;gap:16px}
+.flm-tr .btn.to{background:rgba(4,8,18,.8)}
+.flm-pause{width:64px;height:64px}.flm-pause .ic{width:30px;height:30px}
+
+/* body: stamina + attack */
+.flm-bl{position:absolute;left:44px;bottom:172px;display:grid;gap:12px;width:380px}
+.flm-bl .stam{display:flex;align-items:center;gap:12px;height:44px;padding:0 16px;background:rgba(4,8,18,.82);border-left:4px solid var(--sc)}
+.flm-bl .stam .ic{width:24px;height:24px;color:var(--sc)}
+.flm-bl .stam .bar{flex:1;--c:var(--sc)}
+.flm-bl .stam b{font:600 24px 'Oswald';min-width:40px;text-align:right}
+.flm-bl .fuel{display:flex;align-items:center;gap:10px;padding:0 4px}
+.flm-bl .fuel small{font:600 16px 'Oswald';letter-spacing:.2em;text-transform:uppercase;color:#cfdced;margin-right:6px}
+.flm-bl .fuel button{width:52px;height:52px;font:600 24px 'Oswald';background:rgba(39,211,220,.18);border:1px solid var(--teal);transition:background .15s}
+.flm-bl .fuel button:hover{background:rgba(39,211,220,.4)}
+.flm-bl .atk{display:flex;align-items:center;gap:14px;height:62px;padding:0 20px;text-align:left;background:rgba(4,8,18,.82);border:1px solid rgba(255,255,255,.22);transition:background .15s,border-color .15s}
+.flm-bl .atk .ic{width:26px;height:26px;color:#cfdced}
+.flm-bl .atk span{display:grid;font:600 24px/1.05 'Oswald';letter-spacing:.08em;text-transform:uppercase}.flm-bl .atk small{font:400 16px 'Rubik';letter-spacing:0;text-transform:none}
+.flm-bl .atk.on{background:linear-gradient(90deg,rgba(224,51,138,.7),rgba(125,20,114,.6));border-color:#ff8fc2;box-shadow:0 0 24px rgba(224,51,138,.5)}
+.flm-bl .atk.on .ic{color:#fff}
+
+/* grade + timing ring */
+.flm-gr{position:absolute;right:44px;bottom:190px;display:flex;align-items:center;gap:20px}
+.flm-gr .g{display:flex;align-items:center;gap:14px;padding:6px 28px 8px;background:rgba(4,8,18,.82);border-bottom:4px solid var(--gc);animation:pop .3s both}
+.flm-gr .g .ic{width:34px;height:34px;color:var(--gc);filter:drop-shadow(0 0 8px var(--gc))}
+.flm-gr .g b{font:600 48px/1 'Oswald';letter-spacing:.1em;text-transform:uppercase;color:var(--gc);text-shadow:0 0 18px color-mix(in srgb,var(--gc) 60%,transparent)}
+.flm-gr .g small{font:600 22px 'Oswald';letter-spacing:.1em;text-transform:uppercase;color:#cfdced}
+.flm-gr .hint{padding:10px 26px;background:rgba(4,8,18,.82);font-size:24px;color:#e2ecf7}
+.flm-gr .kc{display:inline-grid;place-items:center;min-width:36px;height:36px;margin:0 4px;padding:0 6px;font:600 22px 'Oswald';color:#04121f;background:linear-gradient(180deg,#5cf0f6,#14a9b8)}
+.flm-gr .ring{position:relative;order:-1;display:grid;place-items:center;width:84px;height:84px;border-radius:50%;border:3px solid rgba(255,255,255,.65);background:rgba(4,8,18,.5);box-shadow:0 0 18px rgba(39,211,220,.35)}
+.flm-gr .ring u{position:absolute;inset:0;border-radius:50%;border:5px solid var(--teal);animation:flRingIn 1.2s cubic-bezier(.3,0,.4,1) infinite;opacity:.9}
+@keyframes flRingIn{0%{transform:scale(1.9);opacity:0}25%{opacity:1}100%{transform:scale(.8);opacity:.2}}
+
+/* shot bar: four lit keys */
+.flm-keys{position:absolute;left:0;right:0;bottom:36px;display:flex;justify-content:center;gap:20px}
+.flm-keys .kg{display:contents}
+.flm-keys .k{display:flex;align-items:center;gap:18px;width:292px;height:110px;padding:0 20px 0 16px;text-align:left;background:linear-gradient(180deg,rgba(18,44,84,.94),rgba(6,14,30,.94));border:1.5px solid var(--teal);box-shadow:0 14px 30px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.25),0 0 22px rgba(39,211,220,.22);clip-path:polygon(16px 0,100% 0,calc(100% - 16px) 100%,0 100%);transition:transform .08s,box-shadow .12s,background .12s}
+.flm-keys .k:hover{box-shadow:0 14px 30px rgba(0,0,0,.55),0 0 34px rgba(39,211,220,.5),inset 0 1px 0 rgba(255,255,255,.3)}
+.flm-keys .k b{display:grid;place-items:center;flex:none;width:72px;height:72px;font:600 46px/1 'Oswald';color:#04121f;background:linear-gradient(180deg,#8ff6fa,#14a9b8);border-radius:10px;box-shadow:0 0 18px rgba(39,211,220,.6),inset 0 -6px 0 rgba(0,0,0,.2)}
+.flm-keys .k span{display:grid;gap:2px}.flm-keys .k strong{font:600 34px/1 'Oswald';letter-spacing:.06em;text-transform:uppercase}.flm-keys .k small{font-size:18px;color:#cfdced;line-height:1.1;white-space:nowrap}
+.flm-keys .k.last{border-color:#fff}
+.flm-keys .k.hit{animation:flHit .24s both}
+@keyframes flHit{0%{transform:scale(.95);background:linear-gradient(180deg,#8ff6fa,#27d3dc);box-shadow:0 0 50px rgba(143,246,250,.9)}100%{transform:none}}
+.flm-keys .k:active{transform:scale(.96)}
+
+/* pause */
+.flm-modal{width:900px}
+.flp-body .keys{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:6px 0 18px}
+.flp-body .keys span{display:grid;justify-items:center;gap:2px;padding:14px 6px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.14);text-align:center}
+.flp-body .keys b{display:grid;place-items:center;width:54px;height:54px;margin-bottom:6px;font:600 34px 'Oswald';color:#04121f;background:linear-gradient(180deg,#8ff6fa,#14a9b8);border-radius:8px}
+.flp-body .keys strong{font:600 26px 'Oswald';letter-spacing:.06em;text-transform:uppercase}.flp-body .keys small{font-size:17px}
+.flp-body .more{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px;font-size:20px;color:#cfdced}
+.flp-body .more i{width:1px;height:20px;background:rgba(255,255,255,.3);margin:0 8px}
+.flp-body .kc{display:inline-grid;place-items:center;min-width:34px;height:34px;padding:0 8px;font:600 19px 'Oswald';color:#04121f;background:#cfdced;border-radius:6px}
+.flp-body .go{display:flex;justify-content:center;margin:28px 0 30px}.flp-body .go .btn{min-width:420px}
+.flp-body .foot{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;padding-top:20px;border-top:1px solid rgba(255,255,255,.14)}
+.flp-body .proto{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.flp-body .proto small{width:100%;font:600 15px 'Oswald';letter-spacing:.2em;text-transform:uppercase}
+
+.flm-fo .mact{justify-content:space-between;align-items:center;padding-top:26px}

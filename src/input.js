@@ -61,7 +61,8 @@ export class Input {
       }
       if (e.repeat) return;
       switch (code) {
-        case 'KeyP': case 'Escape': actions.pause(); break;
+        // Esc pauses and must never also take the browser out of full screen (owner, 2026-12-12)
+        case 'KeyP': case 'Escape': e.preventDefault(); actions.pause(); break;
         case 'KeyM': actions.mute(); break;
         case 'KeyV': actions.replay(); break;
         case 'KeyG': actions.clip?.(); break;

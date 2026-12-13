@@ -5,6 +5,33 @@ const $ = (id) => document.getElementById(id);
 const MPH = 2.237;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" })[c]);
 
+// The toss, timeout and gesture pieces are built at runtime (index.html is unchanged).
+const TOSS_WORDS = { heads: 'Heads', tails: 'Tails', serve: 'Serve', receive: 'Receive', defer: 'Defer' };
+const TIMEOUT_TITLES = { default: 'TIME OUT', player: 'TIME OUT', medical: 'MEDICAL TIME OUT', between: 'BETWEEN GAMES' };
+const GESTURE_WORDS = { clap: 'Clap', thumbs: 'Thumbs up', gg: 'Good game', sorry: 'Sorry', nice: 'Nice shot', letsgo: "Let's go" };
+const GESTURE_SECS = 2.6; // how long a gesture stays on screen
+const MATCH_UI_CSS = `
+.mu-panel { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); min-width: 300px; max-width: 92vw; display: none;
+  padding: 14px 18px; border-radius: 10px; background: rgba(10, 16, 26, 0.86); color: #fff; text-align: center; z-index: 40; pointer-events: auto;
+  font: 600 15px/1.35 system-ui, sans-serif; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4); }
+.mu-panel.show { display: block; }
+.mu-title { font-size: 13px; letter-spacing: 0.14em; color: #dcf54a; }
+.mu-line { margin-top: 4px; }
+.mu-timer { margin-top: 4px; font-size: 22px; font-variant-numeric: tabular-nums; }
+.mu-timer:empty { display: none; }
+.mu-buttons { margin-top: 10px; display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.mu-panel button { font: 700 14px system-ui, sans-serif; padding: 9px 16px; border-radius: 7px; border: 0; background: #dcf54a; color: #10151d; cursor: pointer; }
+.mu-panel button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.mu-panel button[hidden] { display: none; }
+#timeout-notes { margin-top: 8px; text-align: left; font-weight: 500; }
+#timeout-notes:empty { display: none; }
+#timeout-notes p { margin: 4px 0 0; }
+.sb-to { font-size: 11px; opacity: 0.85; margin: 0 6px; letter-spacing: 0.06em; }
+.sb-to:empty { display: none; }
+#gesture-feed { position: absolute; right: 22px; top: 120px; display: flex; flex-direction: column; gap: 6px; align-items: flex-end; z-index: 40; pointer-events: none; }
+#gesture-feed div { padding: 6px 12px; border-radius: 16px; background: rgba(10, 16, 26, 0.8); color: #fff; font: 600 14px system-ui, sans-serif; }
+`;
+
 export class Hud {
   constructor({ world = null } = {}) {
     this.world = world;
@@ -29,6 +56,7 @@ export class Hud {
       bounce: $('ind-bounce'),
       kitchen: $('ind-kitchen'),
       flash: $('flash'),
+      caption: $('caption'),
       hint: $('hint'),
       replay: $('replay-tag'),
       lower: $('lower'),
@@ -42,6 +70,9 @@ export class Hud {
 
   // ------------------------------------------------------------------ match
   matchStart(game) {
+    this.game = game;
+    this.hideMatchUi();
+    if (this.ui) this.ui.counterSig = null;
     this.online = game.online;
     this.localSide = game.localSide;
     if (this.online) {
@@ -59,7 +90,7 @@ export class Hud {
       if (this.plates?.event) $('sb-event').textContent = this.plates.event;
     }
     this.e.feed.innerHTML = '';
-    this.e.over.classList.remove('show');
+    this.e.over?.classList.remove('show');
     const help = $('helpbar');
     help.classList.remove('intro');
     void help.offsetWidth;
@@ -131,7 +162,7 @@ export class Hud {
       ? 'Swipe toward the service box to serve · curve the swipe for a spin serve'
       : humanServing && !this.online
       ? 'Aim at the service box · <b>J</b> drive · <b>K</b> soft · <b>L</b> lob · <b>I</b> spin serve · <b>Shift</b> for power'
-      : this.online && serverSide === this.localSide
+      : this.online && humanServing
         ? 'Aim at the service box · <b>J K L I</b> to serve'
         : '';
     this.e.serve.classList.add('show');
@@ -197,6 +228,17 @@ export class Hud {
     }
   }
 
+  // A subtitle for a voice: who ('umpire' | 'play' | 'colour') and what they say, for about as long as they say it.
+  caption(who, text, secs = 2) {
+    const c = this.e.caption;
+    if (!c || this.attract) return;
+    c.className = `show ${who}`;
+    c.firstChild.textContent = who === 'umpire' ? 'Umpire' : 'Commentary';
+    c.lastChild.textContent = text ? text[0].toUpperCase() + text.slice(1) : '';
+    clearTimeout(this.captionTimer);
+    this.captionTimer = setTimeout(() => { c.className = ''; }, (secs + 0.9) * 1000);
+  }
+
   flash(text) {
     if (this.attract) return;
     const f = this.e.flash;
@@ -242,16 +284,179 @@ export class Hud {
     w.classList.add('go');
   }
 
+  // ------------------------------------------------------------------ toss, timeouts, gestures
+  // Ids: #toss-panel (#toss-title, #toss-line, #toss-timer, #toss-buttons),
+  // #timeout-panel (#timeout-title, #timeout-timer, #timeout-notes,
+  // #timeout-resume), #sb-to-near / #sb-to-far (timeouts left) and #gesture-feed.
+  buildMatchUi() {
+    if (this.ui !== undefined || typeof document === 'undefined') return this.ui || null;
+    const root = this.e.hud || document.body;
+    if (!root) return null;
+    const make = (tag, id, cls, parent) => {
+      const el = document.createElement(tag);
+      if (id) el.id = id;
+      if (cls) el.className = cls;
+      parent.appendChild(el);
+      return el;
+    };
+    if (!$('match-ui-style')) make('style', 'match-ui-style', null, document.head).textContent = MATCH_UI_CSS;
+    const toss = make('div', 'toss-panel', 'mu-panel', root);
+    toss.setAttribute('role', 'dialog');
+    toss.setAttribute('aria-labelledby', 'toss-title');
+    const ui = {
+      toss, tossTitle: make('div', 'toss-title', 'mu-title', toss), tossLine: make('div', 'toss-line', 'mu-line', toss),
+      tossTimer: make('div', 'toss-timer', 'mu-timer', toss), tossButtons: make('div', 'toss-buttons', 'mu-buttons', toss),
+      timeout: make('div', 'timeout-panel', 'mu-panel', root), counters: {}, gestures: make('div', 'gesture-feed', null, root),
+      tossSig: '', timeoutSig: '', counterSig: '',
+    };
+    ui.timeout.setAttribute('role', 'dialog');
+    ui.timeout.setAttribute('aria-labelledby', 'timeout-title');
+    ui.timeoutTitle = make('div', 'timeout-title', 'mu-title', ui.timeout);
+    ui.timeoutLine = make('div', 'timeout-line', 'mu-line', ui.timeout);
+    ui.timeoutTimer = make('div', 'timeout-timer', 'mu-timer', ui.timeout);
+    ui.timeoutNotes = make('div', 'timeout-notes', null, ui.timeout);
+    const row = make('div', null, 'mu-buttons', ui.timeout);
+    ui.resume = make('button', 'timeout-resume', null, row);
+    ui.resume.type = 'button';
+    ui.resume.textContent = 'Resume';
+    ui.resume.addEventListener('click', () => this.game?.resumeTimeout?.());
+    ui.gestures.setAttribute('aria-live', 'polite');
+    // a press on a panel is the panel's, never the court's (no skip, no shot)
+    for (const el of [toss, ui.timeout]) {
+      for (const type of ['pointerdown', 'mousedown', 'touchstart', 'click']) el.addEventListener(type, (ev) => ev.stopPropagation());
+      el.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') ev.stopPropagation(); });
+    }
+    for (const side of ['near', 'far']) {
+      const r = this.e[side];
+      if (!r) continue;
+      const span = document.createElement('span');
+      span.id = `sb-to-${side}`;
+      span.className = 'sb-to';
+      r.insertBefore(span, r.querySelector('.sb-games'));
+      ui.counters[side] = span;
+    }
+    this.ui = ui;
+    return ui;
+  }
+
+  // Every frame: the toss prompt, the timeout panel and the counters follow the match.
+  matchUi(game) {
+    if (typeof document === 'undefined') return;
+    if (game) this.game = game;
+    if (this.attract || !game?.match) { this.hideMatchUi(); return; }
+    const ui = this.buildMatchUi();
+    if (!ui) return;
+    this.renderToss(ui, game.tossView?.(), game);
+    this.renderTimeout(ui, game.timeoutView?.(), game);
+    const left = game.timeoutsLeft?.();
+    const sig = left ? `${left.near}|${left.far}` : '';
+    if (sig !== ui.counterSig) {
+      ui.counterSig = sig;
+      for (const side of ['near', 'far']) {
+        const el = ui.counters[side];
+        if (!el) continue;
+        el.textContent = left ? `TO ${left[side]}` : '';
+        el.setAttribute('aria-label', left ? `${left[side]} timeout${left[side] === 1 ? '' : 's'} left` : '');
+      }
+    }
+  }
+
+  hideMatchUi() {
+    const ui = this.ui;
+    if (!ui) return;
+    ui.toss.classList.remove('show');
+    ui.timeout.classList.remove('show');
+    ui.tossSig = ui.timeoutSig = '';
+  }
+  // The toss prompt: shown only when it is this person's call or choice.
+  renderToss(ui, v, game) {
+    const show = !!v && v.active && v.ceremony && !!v.prompt;
+    if (!show) {
+      if (ui.tossSig) { ui.tossSig = ''; ui.toss.classList.remove('show'); }
+      return;
+    }
+    const left = v.secondsLeft === null ? '' : String(Math.ceil(v.secondsLeft));
+    if (ui.tossTimer.textContent !== left) ui.tossTimer.textContent = left;
+    const opts = v.prompt === 'call' ? ['heads', 'tails'] : v.options;
+    const sig = `${v.prompt}|${opts.join()}|${v.prompted}|${v.picks.length}`;
+    if (sig === ui.tossSig) return;
+    ui.tossSig = sig;
+    const first = v.picks.length === 0 || v.picks.every((p) => p.choice === 'defer');
+    ui.tossTitle.textContent = v.prompt === 'call' ? 'CALL THE TOSS' : first ? 'YOU WON THE TOSS' : 'YOUR PICK';
+    ui.tossLine.textContent = v.prompt === 'call' ? v.prompted ? 'The umpire asks again: heads or tails?' : 'Heads or tails?'
+      : first ? 'Serve, receive, choose an end, or defer.' : 'Take what is left.';
+    ui.tossButtons.textContent = '';
+    for (const o of opts) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.dataset.choice = o;
+      // ends are named from where you stand now (the toss is played at the starting ends)
+      b.textContent = TOSS_WORDS[o] || (o.slice(4) === v.ends?.[v.local] ? 'This end' : 'Other end');
+      b.addEventListener('click', () => (v.prompt === 'call' ? game.tossCall?.(o) : game.tossChoose?.(o)));
+      ui.tossButtons.appendChild(b);
+    }
+    ui.toss.classList.add('show');
+    ui.tossButtons.firstChild?.focus?.({ preventScroll: true });
+  }
+
+  // The timeout panel: title, clock, notes (a coach or analyst fills them), resume.
+  renderTimeout(ui, t, game) {
+    if (!t) {
+      if (ui.timeoutSig) { ui.timeoutSig = ''; ui.timeout.classList.remove('show'); }
+      return;
+    }
+    const s = Math.ceil(t.left);
+    const clock = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    if (ui.timeoutTimer.textContent !== clock) ui.timeoutTimer.textContent = clock;
+    ui.resume.hidden = !t.canResume;
+    const sig = `${t.kind}|${t.side}|${t.game}|${t.at.near}-${t.at.far}`;
+    if (sig === ui.timeoutSig) return;
+    ui.timeoutSig = sig;
+    ui.timeoutTitle.textContent = TIMEOUT_TITLES[t.kind] || 'TIME OUT';
+    const who = t.side ? game.who?.(t.side) || t.side : null;
+    ui.timeoutLine.textContent = t.kind === 'between' ? `Game ${t.game} is over · change ends`
+      : t.kind === 'default' ? `Score ${t.at.near}-${t.at.far}` : who || '';
+    ui.timeoutNotes.textContent = '';
+    ui.timeout.classList.add('show');
+  }
+
+  // What a coach or analyst points out during a timeout: a list of short lines.
+  timeoutNotes(lines = []) {
+    const ui = this.buildMatchUi();
+    if (!ui) return;
+    ui.timeoutNotes.textContent = '';
+    for (const line of lines) {
+      const p = document.createElement('p');
+      p.textContent = typeof line === 'string' ? line : `${line.title ? `${line.title}: ` : ''}${line.text || ''}`;
+      ui.timeoutNotes.appendChild(p);
+    }
+  }
+
+  // A preset gesture from another player (or your own), online only.
+  gesture({ name = 'PLAYER', gesture, mine = false } = {}) {
+    if (this.attract) return;
+    const ui = this.buildMatchUi();
+    if (!ui || !GESTURE_WORDS[gesture]) return;
+    const div = document.createElement('div');
+    div.textContent = `${mine ? 'You' : name}: ${GESTURE_WORDS[gesture]}`;
+    ui.gestures.prepend(div);
+    while (ui.gestures.children.length > 3) ui.gestures.lastChild.remove();
+    setTimeout(() => div.remove(), GESTURE_SECS * 1000);
+  }
+
   // ------------------------------------------------------------------ end of match
   matchOver(game) {
     if (this.attract) return;
+    // the menus' results screen shows the end of the match; without the old #over card there is nothing to fill
+    if (!this.e.over) { this.hideServeCall(); this.replayHint(false); return; }
     const m = game.match, s = game.stats;
     const youWon = m.winner === (this.online ? this.localSide : 'near');
     $('over-title').textContent = youWon ? 'YOU WIN' : this.online ? `${this.onlineName(m.winner, 0)} WINS` : `${(this.plates?.far || 'OPPONENTS').split(' ').pop().toUpperCase()} WINS`;
     $('over-title').style.color = youWon ? '#7dffa0' : '#ff7a6b';
     $('over-sub').textContent = this.online ? `Online ${game.doubles ? 'doubles · AI partners' : 'singles'} · ${m.bestOf > 1 ? `best of ${m.bestOf} · games to ${m.target}` : `game to ${m.target} · win by ${m.winBy}`}`
-      : `${this.plates?.event ? this.plates.event + ' · ' : ''}${game.doubles ? 'Doubles' : game.diff.name + ' opponent'} · ${m.bestOf > 1 ? `best of ${m.bestOf}` : 'one game to 11'}`;
-    $('over-games').innerHTML = m.history
+      : `${this.plates?.event ? this.plates.event + ' · ' : ''}${game.doubles ? 'Doubles' : game.diff.name + ' opponent'} · ${m.bestOf > 1 ? `best of ${m.bestOf} · games to ${m.target}` : `one game to ${m.target}`}`;
+    if (game.forfeited) $('over-sub').textContent += ` · ${game.endReason === 'disconnect' ? 'disconnected' : 'retired'}: ${game.forfeited === (this.online ? this.localSide : 'near') ? 'you' : 'opponents'}`;
+    $('over-games').innerHTML = (game.gamesPlayed?.() || m.history)
       .map((g, i) => `<span class="${(g.near > g.far) === (!this.online || this.localSide === 'near') ? 'w' : 'l'}">G${i + 1} <b>${g.near}–${g.far}</b></span>`)
       .join('');
     const rows = [
@@ -279,6 +484,7 @@ export class Hud {
     }
     this.power(this.attract || !game ? null : game.chargeView());
     this.shotKeys(game);
+    this.matchUi(game);
   }
 
   // Power meter: fills while you hold, freezes when you let go.
@@ -309,5 +515,6 @@ export class Hud {
     this.lowerThird(null);
     this.indicators(false, false);
     this.e.feed.innerHTML = '';
+    this.hideMatchUi();
   }
 }

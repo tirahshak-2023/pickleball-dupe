@@ -1,5 +1,5 @@
 import { randomBytes, randomInt } from 'node:crypto';
-import { createReadStream, existsSync } from 'node:fs';
+import { createReadStream, existsSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createGzip } from 'node:zlib';
 import { extname, resolve, sep, join } from 'node:path';
@@ -10,8 +10,9 @@ import { Game } from '../src/game.js';
 import { KITS } from '../src/athlete.js';
 import { ONLINE_SIMULATION_VERSION } from '../src/constants.js';
 import {
-  onlineState, onlineStateHash, startOnlineMatch, initialOnlineStates, sanitizeName, sanitizeKit,
-  ONLINE_FORMATS, ONLINE_LENGTHS, ONLINE_TARGET, SLOT_IDS, onlineAction, PRIVATE_ONLY, HUMAN_SLOTS, slotKey, sideOfKey,
+  onlineState, onlineStateHash, startOnlineMatch, initialOnlineStates, sanitizeName, sanitizeKit, sanitizeLevel, sanitizeMod,
+  ONLINE_FORMATS, ONLINE_LENGTHS, ONLINE_TARGET, ONLINE_BEST_OF, SLOT_IDS, onlineAction, PRIVATE_ONLY, HUMAN_SLOTS, slotKey, sideOfKey,
+  GESTURE_IDS, MATCH_INPUTS, TEST_INPUTS, TOSS_CALLS, TOSS_CHOICES,
 } from '../src/online-state.js';
 import { OPEN, WebSocketHub } from './websocket.js';
 
@@ -45,6 +46,9 @@ const MIME = {
   '.json': 'application/json',
   '.png': 'image/png',
   '.svg': 'image/svg+xml',
+  '.jpg': 'image/jpeg',
+  '.woff2': 'font/woff2',
+  '.mp3': 'audio/mpeg',
 };
 
 const send = (ws, message) => {
@@ -70,6 +74,7 @@ function normalizedState(game, side, input) {
 // aim locked at the press. Both are accepted.
 const SHOT_STYLES = ['drive', 'slice', 'lob', 'flat', 'soft', 'chop'];
 
+const MISSED_PINGS_TO_DROP = 3; // heartbeat every 2 s
 function withinRate(player, field, limit) {
   const now = Date.now();
   const recent = player[field] || (player[field] = []);
@@ -96,7 +101,7 @@ function buildSlots(members, format) {
     taken.add(name);
     const kit = sanitizeKit(player.kit, name, KITS[sideOfKey(id)]);
     kit.number = NUMBERS[id]; // partners never share a number
-    slots[id] = { kind: 'human', name, kit, player };
+    slots[id] = { kind: 'human', name, kit, level: sanitizeLevel(player.level), mod: sanitizeMod(player.mod), player };
   }
   // the same shirt on both teams is hard to read: the far team changes colour
   const nearShirt = (slots.near0 || slots.near1)?.kit.shirt;
@@ -117,6 +122,7 @@ function buildSlots(members, format) {
       slots[id] = {
         kind: 'ai', name,
         kit: { ...mate, ...look, name, number: NUMBERS[id], glasses: false, hat: look.headwear === 'visor' ? '#ffffff' : mate.shorts },
+        level: null, mod: sanitizeMod(null),
       };
     }
   }
@@ -124,25 +130,25 @@ function buildSlots(members, format) {
 }
 
 function publicSlots(slots) {
-  return Object.fromEntries(SLOT_IDS.map((id) => [id, slots[id] && { kind: slots[id].kind, name: slots[id].name, kit: slots[id].kit }]));
+  return Object.fromEntries(SLOT_IDS.map((id) => [id, slots[id] && { kind: slots[id].kind, name: slots[id].name, kit: slots[id].kit, level: slots[id].level ?? null, mod: slots[id].mod }]));
 }
 
 // members: slot id -> player (every person in the room). Players are then
 // keyed by their Game control key: near / far, and near1 / far1 for partners.
-function createRoom(members, { rooms, tokens, hashEveryTick, includeState, trackInputs, format, bestOf, code = null }) {
+function createRoom(members, { rooms, tokens, hashEveryTick, includeState, trackInputs, format, code = null }) {
   const seed = randomInt(1, 0x7fffffff);
   const stackSides = { near: (members.near0 || members.near1)?.stackSide || 'right', far: (members.far0 || members.far1)?.stackSide || 'right' };
   const players = Object.fromEntries(Object.entries(members).map(([id, player]) => [slotKey(id), player]));
   const slots = buildSlots(members, format);
   const game = new Game({ autoplay: false });
-  startOnlineMatch(game, { seed, practice: true, format, bestOf, stackSides, slots });
+  startOnlineMatch(game, { seed, practice: true, format, stackSides, slots });
 
   const room = {
     id: randomBytes(9).toString('base64url'),
     code,
     game,
     format,
-    bestOf,
+    bestOf: ONLINE_BEST_OF, // every online match is one game to 5
     stackSides,
     slots,
     players,
@@ -158,6 +164,9 @@ function createRoom(members, { rooms, tokens, hashEveryTick, includeState, track
     rematchVotes: {},
     ready: {},
     matchOver: false,
+    tossCaller: null, // the player the server picked to call the coin
+    coinSent: false, // the server's coin went out for this match
+    serverActions: [], // actions the server adds to the next tick (its coin)
     includeState,
     hashEveryTick,
     inputLog: trackInputs ? [] : null,
@@ -177,7 +186,7 @@ function createRoom(members, { rooms, tokens, hashEveryTick, includeState, track
       key,
       slot: player.slot,
       format,
-      bestOf,
+      bestOf: ONLINE_BEST_OF,
       target: ONLINE_TARGET,
       private: !!code,
       stackSides,
@@ -199,6 +208,8 @@ function tickRoom(room, rooms, tokens) {
   const now = Date.now();
   for (const player of Object.values(room.players)) {
     if (player.disconnectedAt && now - player.disconnectedAt > DISCONNECT_GRACE_MS) {
+      // gone for good after the start: a loss for their team; in the warm-up the room is just void
+      forfeitRoom(room, player, 'disconnect');
       finishRoom(room, rooms, 'disconnect-timeout', tokens);
       return;
     }
@@ -206,7 +217,8 @@ function tickRoom(room, rooms, tokens) {
   if (room.phase === 'ended') return;
 
   const T = room.tick + 1;
-  const actions = [];
+  // the server's own actions first (its coin, flipped after the call so no client knows it early)
+  const actions = room.serverActions.splice(0);
   for (const [key, player] of Object.entries(room.players)) {
     const queue = player.inputs;
     while (queue.length && queue[0].stamp <= T) {
@@ -246,6 +258,13 @@ function tickRoom(room, rooms, tokens) {
     }
   }
 
+  // the call is in: flip the coin for the next tick
+  const toss = room.game.toss;
+  if (room.phase === 'match' && !room.coinSent && toss?.phase === 'flip' && toss.coin === null) {
+    room.coinSent = true;
+    room.serverActions.push({ type: 'toss-flip', result: randomInt(2) ? 'heads' : 'tails' });
+  }
+
   if (room.phase === 'warmup' && (room.phaseTicks >= WARMUP_TICKS || Object.keys(room.players).every((key) => room.ready[key]))) {
     beginMatch(room, 'match-start');
   } else if (room.phase === 'match' && room.game.state === 'over') {
@@ -254,6 +273,8 @@ function tickRoom(room, rooms, tokens) {
     for (const player of Object.values(room.players)) send(player.ws, {
       type: 'match-ended',
       winner: room.game.match.winner,
+      reason: 'finished',
+      forfeit: null,
       score: room.game.match.score,
       games: room.game.match.history,
       tick: room.tick,
@@ -261,10 +282,38 @@ function tickRoom(room, rooms, tokens) {
   }
 }
 
+// A player left (or lost the connection for good) after the match started: their
+// team forfeits. The others are told the winner and why; the warm-up stays void.
+function forfeitRoom(room, leaver, reason) {
+  if (room.phase !== 'match' || room.game.state === 'over') return false;
+  const side = leaver.side;
+  room.game.forfeit(side, reason);
+  room.phase = 'ended';
+  room.matchOver = false;
+  for (const player of Object.values(room.players)) {
+    if (player === leaver) continue;
+    send(player.ws, {
+      type: 'match-ended',
+      winner: room.game.match.winner,
+      reason,
+      forfeit: side,
+      score: room.game.match.score,
+      games: room.game.gamesPlayed(),
+      tick: room.tick,
+    });
+  }
+  return true;
+}
+
 function beginMatch(room, type) {
   const seed = randomInt(1, 0x7fffffff);
+  // the server picks who calls the coin, from the people in the room
+  const humans = Object.keys(room.players).sort();
+  room.tossCaller = humans[randomInt(humans.length)];
+  room.coinSent = false;
+  room.serverActions = [];
   startOnlineMatch(room.game, {
-    seed, practice: false, format: room.format, bestOf: room.bestOf, stackSides: room.stackSides, slots: room.slots,
+    seed, practice: false, format: room.format, stackSides: room.stackSides, slots: room.slots, toss: { callerKey: room.tossCaller },
   });
   room.states = initialOnlineStates(room.game);
   room.phase = 'match';
@@ -291,6 +340,7 @@ function beginMatch(room, type) {
     target: ONLINE_TARGET,
     stackSides: room.stackSides,
     slots: publicSlots(room.slots),
+    tossCaller: room.tossCaller,
     acks: acksOf(room),
     simulationVersion: ONLINE_SIMULATION_VERSION,
   });
@@ -346,8 +396,11 @@ function inviteCode(invites) {
   }
 }
 
-export function createGameServer({ serveStatic = true, hashEveryTick = false, includeState = false, trackInputs = false, codeIdleMs = CODE_IDLE_MS, crewFile = process.env.CREW_DATA_FILE || join(tmpdir(), 'center-court-crews.json') } = {}) {
-  const crews = createCrewServer({ file: crewFile });
+export function createGameServer({ heartbeatMs = 2_000, serveStatic = true, hashEveryTick = false, includeState = false, trackInputs = false, codeIdleMs = CODE_IDLE_MS, crewFile = process.env.CREW_DATA_FILE || join(tmpdir(), 'center-court-crews.json') } = {}) {
+  // PB_TEST=1 (testing only): a crew clock that /test/clock?advance=<ms> moves forward, so a battle's
+  // window opens without waiting for it. Never on unless the server is started with PB_TEST=1.
+  const testClock = process.env.PB_TEST === '1' ? { skew: 0 } : null;
+  const crews = createCrewServer({ file: crewFile, ...(testClock ? { now: () => Date.now() + testClock.skew } : {}) });
   const queue = [];
   const rooms = new Map();
   const tokens = new Map();
@@ -358,6 +411,12 @@ export function createGameServer({ serveStatic = true, hashEveryTick = false, in
   let heartbeat;
 
   const server = createServer((request, response) => {
+    if (testClock && request.url?.startsWith('/test/clock')) {
+      const u = new URL(request.url, 'http://localhost');
+      testClock.skew += Math.max(0, Number(u.searchParams.get('advance')) || 0);
+      response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ ok: true, now: Date.now() + testClock.skew, skew: testClock.skew }));
+      return;
+    }
     if (crews.http(request, response)) return;
     if (!serveStatic) {
       response.writeHead(404).end();
@@ -365,20 +424,26 @@ export function createGameServer({ serveStatic = true, hashEveryTick = false, in
     }
     const requested = new URL(request.url || '/', 'http://localhost').pathname;
     const relative = requested === '/' ? 'index.html' : requested.slice(1);
-    const file = resolve(ROOT, relative);
-    if (!file.startsWith(`${ROOT}${sep}`) || !existsSync(file)) {
+    let file = resolve(ROOT, relative);
+    // a folder serves its index.html (reading a folder as a file crashed the whole server: EISDIR)
+    if (existsSync(file) && statSync(file).isDirectory()) {
+      if (!requested.endsWith('/')) { response.writeHead(301, { location: `${requested}/` }).end(); return; } // so its relative links resolve
+      file = resolve(file, 'index.html');
+    }
+    if (!file.startsWith(`${ROOT}${sep}`) || !existsSync(file) || file.slice(ROOT.length).includes(`${sep}.`)) { // never serve .git and other dot files
       response.writeHead(404).end('Not found');
       return;
     }
+    const fail = () => { if (!response.headersSent) response.writeHead(500); response.end(); };
     const type = MIME[extname(file)] || 'application/octet-stream';
     // text assets compress ~4x, which matters most for the game bundle
     if (/\bgzip\b/.test(request.headers['accept-encoding'] || '') && /^(text|application\/(javascript|json))/.test(type)) {
       response.writeHead(200, { 'content-type': type, 'content-encoding': 'gzip', vary: 'Accept-Encoding' });
-      createReadStream(file).pipe(createGzip({ level: 6 })).pipe(response);
+      createReadStream(file).on('error', fail).pipe(createGzip({ level: 6 })).pipe(response);
       return;
     }
     response.writeHead(200, { 'content-type': type });
-    createReadStream(file).pipe(response);
+    createReadStream(file).on('error', fail).pipe(response);
   });
   const wss = new WebSocketHub({ maxPayload: 2048 });
 
@@ -414,13 +479,16 @@ export function createGameServer({ serveStatic = true, hashEveryTick = false, in
     const format = data.format ?? 'singles';
     const bestOf = data.bestOf ?? 1;
     if (!ONLINE_FORMATS.includes(format)) { reject(ws, 'Choose a supported online match format.', 'Unsupported match format'); return null; }
-    if (!ONLINE_LENGTHS.includes(bestOf)) { reject(ws, 'Choose one game or best of 3.', 'Unsupported match length'); return null; }
+    // older clients may still ask for best of 3: every online match is one game to 5
+    if (!ONLINE_LENGTHS.includes(bestOf)) { reject(ws, 'Online matches are one game to 5.', 'Unsupported match length'); return null; }
     if (data.stackSide !== undefined && !['left', 'right'].includes(data.stackSide)) { reject(ws, 'Choose a supported doubles side.', 'Unsupported doubles side'); return null; }
     const player = {
-      ws, token: randomBytes(24).toString('base64url'), queuedAt: Date.now(), format, bestOf,
+      ws, token: randomBytes(24).toString('base64url'), queuedAt: Date.now(), format, bestOf: ONLINE_BEST_OF,
       stackSide: data.stackSide === 'left' ? 'left' : 'right',
       name: sanitizeName(data.name) || 'PLAYER',
       kit: data.kit && typeof data.kit === 'object' ? data.kit : null,
+      level: sanitizeLevel(data.level),
+      mod: data.mod && typeof data.mod === 'object' ? sanitizeMod(data.mod) : null,
     };
     clients.set(ws, player);
     tokens.set(player.token, player);
@@ -438,14 +506,14 @@ export function createGameServer({ serveStatic = true, hashEveryTick = false, in
     if (!player) return;
     queue.push(player);
     updateQueue();
-    // only players who chose the same format and match length meet
-    const same = (queued) => queued.format === player.format && queued.bestOf === player.bestOf;
+    // only players who chose the same format meet (every match is one game to 5)
+    const same = (queued) => queued.format === player.format;
     const firstIndex = queue.findIndex(same);
     const secondIndex = queue.findIndex((queued, index) => index > firstIndex && same(queued));
     if (firstIndex >= 0 && secondIndex >= 0) {
       const second = queue.splice(secondIndex, 1)[0];
       const first = queue.splice(firstIndex, 1)[0];
-      const room = createRoom({ near0: first, far0: second }, { ...roomOptions, format: player.format, bestOf: player.bestOf });
+      const room = createRoom({ near0: first, far0: second }, { ...roomOptions, format: player.format });
       rooms.set(room.id, room);
       updateQueue();
     }
@@ -551,6 +619,7 @@ export function createGameServer({ serveStatic = true, hashEveryTick = false, in
       target: ONLINE_TARGET,
       stackSides: room.stackSides,
       slots: publicSlots(room.slots),
+      tossCaller: room.phase === 'match' ? room.tossCaller : null,
       simulationVersion: ONLINE_SIMULATION_VERSION,
       phase: room.phase,
       tick: room.tick,
@@ -618,8 +687,11 @@ export function createGameServer({ serveStatic = true, hashEveryTick = false, in
       return;
     }
     if (data.type === 'leave') {
-      if (player.room) finishRoom(player.room, rooms, 'opponent-left', tokens);
-      else {
+      if (player.room) {
+        // leaving after the start forfeits the match (the others win); in the warm-up it is void
+        forfeitRoom(player.room, player, 'forfeit');
+        finishRoom(player.room, rooms, 'opponent-left', tokens);
+      } else {
         const index = queue.indexOf(player);
         if (index >= 0) queue.splice(index, 1);
         if (player.invite) leaveInvite(player);
@@ -632,7 +704,7 @@ export function createGameServer({ serveStatic = true, hashEveryTick = false, in
     const room = player.room;
     if (!room) return;
     const playing = ['warmup', 'match'].includes(room.phase);
-    if (['state', 'press', 'release'].includes(data.type) && data.side !== undefined && data.side !== player.key && data.side !== player.side) {
+    if (['state', 'press', 'release', ...MATCH_INPUTS].includes(data.type) && data.side !== undefined && data.side !== player.key && data.side !== player.side) {
       send(ws, { type: 'error', message: 'Input side does not match your assigned side.' });
       return;
     }
@@ -675,6 +747,24 @@ export function createGameServer({ serveStatic = true, hashEveryTick = false, in
         return;
       }
       queueInput(player, data, { kind: 'release' });
+    } else if (MATCH_INPUTS.includes(data.type) && room.phase === 'match') {
+      // the toss call and pick, a timeout, ending one early: stamped like shots, checked by the match itself
+      if (data.type === 'toss-call' && !TOSS_CALLS.includes(data.call)) { send(ws, { type: 'error', message: 'Call heads or tails.' }); return; }
+      if (data.type === 'toss-choose' && !TOSS_CHOICES.includes(data.choice)) { send(ws, { type: 'error', message: 'Unknown toss choice.' }); return; }
+      if (!withinRate(player, 'actionTimes', 12)) {
+        send(ws, { type: 'error', message: 'Too many actions were sent.' });
+        return;
+      }
+      const input = { kind: data.type };
+      if (data.type === 'toss-call') input.call = data.call;
+      if (data.type === 'toss-choose') input.choice = data.choice;
+      queueInput(player, data, input);
+    } else if (testClock && TEST_INPUTS.includes(data.type) && room.phase === 'match') {
+      queueInput(player, data, { kind: data.type }); // PB_TEST=1 only: the walk's "win this point"
+    } else if (data.type === 'gesture') {
+      // a preset gesture: relayed to the others, never part of the match
+      if (!GESTURE_IDS.includes(data.gesture) || !withinRate(player, 'gestureTimes', 2)) return;
+      for (const member of others(room, player)) send(member.ws, { type: 'gesture', from: player.key, slot: player.slot, name: room.slots[player.slot]?.name, gesture: data.gesture });
     } else if (data.type === 'ready' && room.phase === 'warmup') {
       room.ready[player.key] = true;
       const ready = Object.fromEntries(Object.keys(room.players).map((key) => [key, !!room.ready[key]]));
@@ -685,7 +775,7 @@ export function createGameServer({ serveStatic = true, hashEveryTick = false, in
 
   wss.on('connection', (ws) => {
     ws.isAlive = true;
-    ws.on('pong', () => { ws.isAlive = true; ws.deadSince = null; });
+    ws.on('pong', () => { ws.isAlive = true; ws.deadSince = null; ws.missedPings = 0; });
     ws.on('message', (message) => handleMessage(ws, message));
     ws.on('close', () => {
       const player = clients.get(ws);
@@ -706,16 +796,20 @@ export function createGameServer({ serveStatic = true, hashEveryTick = false, in
   queueTimer = setInterval(updateQueue, 1000);
   heartbeat = setInterval(() => {
     for (const ws of wss.clients) {
+      // three unanswered pings in a row (about 6 s), not one: a phone loading its first arena can stall its
+      // page for 2-3 s, and a browser answers pings only when the page runs, so one missed ping used to drop a
+      // player who had just pressed Find match (seen in the 2026-12-13 walk). The disconnect grace still
+      // counts from the first unanswered ping.
       if (!ws.isAlive) {
-        ws.deadSince = ws.pingSentAt || Date.now();
-        ws.terminate();
-        continue;
+        if (!ws.deadSince) ws.deadSince = ws.pingSentAt || Date.now();
+        ws.missedPings = (ws.missedPings || 0) + 1;
+        if (ws.missedPings >= MISSED_PINGS_TO_DROP) { ws.terminate(); continue; }
       }
       ws.isAlive = false;
       ws.pingSentAt = Date.now();
       ws.ping();
     }
-  }, 2_000);
+  }, heartbeatMs);
 
   return {
     server,

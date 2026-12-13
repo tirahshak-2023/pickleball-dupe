@@ -1,0 +1,90 @@
+/* ROUTE C · META shared: page frame, bottom action bar, catalogue pieces, segmented controls. Classes are mt-*. */
+.mt-pg{position:absolute;inset:0;display:flex;flex-direction:column;padding:26px 48px 30px 44px}
+.mt-hd{flex:none;display:flex;align-items:flex-start;gap:24px;min-height:118px}
+.mt-hd .ribbon h1{font-size:64px}
+.mt-hr{margin-left:auto;display:flex;align-items:center;gap:18px;padding-top:14px}
+.mt-main{flex:1;min-height:0;display:flex;align-items:center;gap:36px}
+.mt-main.tp{align-items:flex-start;padding-top:22px}
+.mt-tabrow{flex:none;display:flex;align-items:flex-end;justify-content:space-between;gap:30px}
+.mt-sub{font-size:22px;color:var(--mute)}
+.mt-note{display:flex;gap:12px;align-items:flex-start;font-size:20px;line-height:1.35;color:#c6d4e6}
+.mt-note>i{flex:none;display:grid;place-items:center;width:30px;height:30px;margin-top:1px;color:var(--teal)}
+.mt-note b{color:#fff}
+.mt-c{display:inline-flex;align-items:center;gap:7px;font-family:'Oswald';font-weight:600;letter-spacing:.04em}
+.mt-c .coin-i{width:.95em;height:.95em}
+
+/* bottom action bar: what is selected on the left, the one action on the right */
+.mt-bar{flex:none;display:flex;align-items:center;gap:28px;height:128px;padding:0 26px 0 26px;background:linear-gradient(110deg,rgba(24,50,92,.92),rgba(7,15,32,.96));border:1px solid var(--line);box-shadow:0 18px 40px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.14);clip-path:polygon(0 0,calc(100% - var(--cut)) 0,100% var(--cut),100% 100%,var(--cut) 100%,0 calc(100% - var(--cut)))}
+.mt-bl{flex:1;min-width:0;display:flex;align-items:center;gap:22px}
+.mt-br{flex:none;display:flex;align-items:center;gap:18px}
+.mt-bt{display:grid;gap:3px;min-width:0}
+.mt-bt b{font:600 34px/1.05 'Oswald';letter-spacing:.04em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mt-bt span{font-size:20px;color:#c6d4e6;line-height:1.25}
+.mt-bt .warn{color:#ff8aa0}.mt-bt .good{color:#7ff0c0}
+.mt-bt em{font-style:normal;color:var(--gold)}
+
+/* catalogue: tier list at the left, a row of collectible cards */
+.mt-tiers{flex:none;width:236px;display:grid;gap:10px;align-content:center}
+.mt-tiers button{position:relative;display:grid;gap:2px;text-align:left;height:100px;padding:12px 18px 12px 26px;background:linear-gradient(90deg,rgba(255,255,255,.05),transparent);border-left:5px solid color-mix(in srgb,var(--tc) 55%,#000);transition:background .2s,border-color .2s,transform .2s}
+.mt-tiers button b{font:600 32px/1 'Oswald';letter-spacing:.05em;text-transform:uppercase;color:#b3c2d6}
+.mt-tiers button small{font-size:18px;color:var(--mute)}
+.mt-tiers button:hover{background:linear-gradient(90deg,color-mix(in srgb,var(--tc) 22%,transparent),transparent)}
+.mt-tiers button.on{background:linear-gradient(90deg,color-mix(in srgb,var(--tc) 48%,transparent),color-mix(in srgb,var(--tc) 8%,transparent) 80%,transparent);border-left-color:var(--tc);transform:translateX(8px)}
+.mt-tiers button.on b{color:#fff}.mt-tiers button.on small{color:#e6eef8}
+.mt-tiers button.on::after{content:"";position:absolute;left:-5px;top:0;bottom:0;width:5px;box-shadow:0 0 18px var(--tc)}
+.mt-cat{flex:1;min-width:0;display:flex;align-items:center;gap:14px}
+.mt-row{display:flex;gap:18px;align-items:stretch;justify-content:center;flex:1;min-width:0;padding:14px 0 10px}
+.mt-pick{display:flex;flex:none;text-align:left;border-radius:16px;position:relative}
+.mt-pick:focus-visible{outline:3px solid #fff;outline-offset:6px}
+.mt-pick:hover .gcard{transform:translateY(-8px)}
+.mt-pick .gcard{width:236px;display:flex;flex-direction:column;transition:transform .2s,box-shadow .2s,filter .2s}
+.mt-pick .gin{height:210px;flex:none}
+.mt-pick .gname{flex:none}.mt-pick .gchips{flex:1;align-content:flex-start}.mt-pick .gfoot{margin-top:auto}
+.mt-pick .gicon{width:116px;height:116px}.mt-pick .gicon .ic{width:64px;height:64px}
+.mt-pick .gname strong{font-size:25px}
+.mt-pick .gname small{font-size:17px}
+.mt-pick .gcard.on{outline:3px solid #fff;outline-offset:4px;transform:translateY(-12px);box-shadow:0 28px 54px rgba(0,0,0,.6),0 0 46px color-mix(in srgb,var(--tc) 70%,transparent)}
+.gcard .gfoot .mt-c{font-size:23px}
+.gcard .gfoot .own{color:#7ff0c0;display:inline-flex;align-items:center;gap:6px}.gcard .gfoot .own .ic{width:20px;height:20px}
+.gcard .gfoot .lk{color:#c9d3e0;display:inline-flex;align-items:center;gap:6px}.gcard .gfoot .lk .ic{width:20px;height:20px}
+.gcard .gfoot s{color:var(--mute);font-size:17px;margin-right:6px}
+.gcard .gfoot .eqt{color:var(--teal);display:inline-flex;align-items:center;gap:6px}.gcard .gfoot .eqt .ic{width:20px;height:20px}
+.gcard.mt-lock .gin,.gcard.mt-lock .gname{filter:saturate(.45) brightness(.78)}
+.gcard.mt-lock .rate{filter:saturate(.5)}
+.gcard .gbadge .rnd{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:rgba(4,7,14,.82);border:1px solid rgba(255,255,255,.35)}
+.gcard .gbadge .rnd .ic{width:22px;height:22px}
+.gcard .gbadge .dmt{display:block;padding:3px 12px;background:rgba(4,7,14,.78);border:1px solid var(--teal);font:600 16px 'Oswald';letter-spacing:.12em;text-transform:uppercase;color:var(--teal)}
+.gcard.mt-eq{box-shadow:0 18px 36px rgba(0,0,0,.55),0 0 0 2px var(--teal),0 0 30px rgba(39,211,220,.4)}
+
+.mt-pager{display:flex;align-items:center;gap:12px;flex:none}
+.mt-pb{display:grid;place-items:center;width:60px;height:60px;background:linear-gradient(160deg,#10284c,#091428);border:1px solid var(--line);transition:filter .15s}
+.mt-pb:hover:not(:disabled){filter:brightness(1.4)}
+.mt-pb:disabled{opacity:.25;cursor:default}
+.mt-pb .ic{width:28px;height:28px}
+.mt-dots{display:flex;gap:9px}.mt-dots i{width:10px;height:10px;border-radius:50%;background:rgba(255,255,255,.25)}.mt-dots i.on{background:var(--teal);box-shadow:0 0 10px var(--teal)}
+
+/* segmented control, toggle, slider */
+.mt-seg{display:inline-flex;gap:0;border:1px solid var(--line);background:rgba(4,10,22,.6)}
+.mt-seg button{height:56px;padding:0 24px;font:600 22px 'Oswald';letter-spacing:.06em;text-transform:uppercase;color:#b3c2d6;transition:background .15s,color .15s}
+.mt-seg button+button{border-left:1px solid rgba(39,211,220,.25)}
+.mt-seg button:hover{background:rgba(39,211,220,.16);color:#fff}
+.mt-seg button.on{background:linear-gradient(180deg,#27d3dc,#0f8fa0);color:#04121f}
+.mt-seg button:focus-visible,.mt-sw:focus-visible{outline:3px solid #fff;outline-offset:-3px}
+.mt-sw{display:inline-flex;align-items:center;gap:14px;height:56px;padding:0 20px 0 14px;border:1px solid var(--line);background:rgba(4,10,22,.6);font:600 22px 'Oswald';letter-spacing:.08em;text-transform:uppercase;color:#b3c2d6}
+.mt-sw i{position:relative;width:54px;height:28px;border-radius:14px;background:rgba(255,255,255,.18);transition:background .2s}
+.mt-sw i::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .2s cubic-bezier(.2,1.4,.4,1)}
+.mt-sw.on{color:#fff}.mt-sw.on i{background:var(--teal)}.mt-sw.on i::after{transform:translateX(26px)}
+.mt-sw span{min-width:2.2em}
+
+/* presence dot */
+.mt-st{display:inline-flex;align-items:center;gap:8px;font-size:19px;color:var(--mute)}
+.mt-st i{width:12px;height:12px;border-radius:50%;background:#6b7d94}
+.mt-st.on{color:#7ff0c0}.mt-st.on i{background:#2ee6a6;box-shadow:0 0 10px #2ee6a6}
+.mt-st.busy{color:var(--gold)}.mt-st.busy i{background:var(--gold)}
+.mt-ghost-note{font-size:19px;color:var(--mute)}
+.mt-kbd{display:inline-grid;place-items:center;min-width:48px;height:48px;padding:0 12px;border:1px solid rgba(255,255,255,.45);border-bottom-width:4px;border-radius:8px;background:linear-gradient(180deg,#1b3568,#0a1630);font:600 24px 'Oswald';letter-spacing:.04em;color:#fff}
+@keyframes mtIn{from{opacity:0;transform:translateY(22px) scale(.97)}}
+.mt-in>*{animation:mtIn .4s cubic-bezier(.2,.9,.3,1) both}
+.mt-in>*:nth-child(2){animation-delay:.05s}.mt-in>*:nth-child(3){animation-delay:.1s}.mt-in>*:nth-child(4){animation-delay:.15s}.mt-in>*:nth-child(5){animation-delay:.2s}
+
+.mt-row,.mt-mg{scrollbar-width:thin}

@@ -1,0 +1,69 @@
+/* ROUTE B · Locker */
+.mt-l.mt-lk{width:1000px}
+.mt-grid{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:168px;gap:14px 24px;margin-top:22px;height:370px;align-content:start}
+.mt-grid.r3{grid-auto-rows:116px;gap:12px 24px}
+.mt-gc{position:relative}
+.mt-gc.in{animation:mtIn .4s both cubic-bezier(.2,1,.3,1)}
+@keyframes mtIn{from{opacity:0;transform:translateX(24px)}}
+.mt-gcb{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:20px;width:100%;height:100%;padding:0 40px 0 30px}
+.mt-gcb .gicon{width:84px;height:84px}
+.mt-grid:not(.r3) .gicon{width:104px;height:104px}.mt-grid:not(.r3) .gicon .ic{width:54px;height:54px}
+.mt-gt{display:grid;gap:7px;min-width:0}
+.mt-gt b{font:800 34px/1 'Barlow Condensed';font-style:italic;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mt-gt small{font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mt-gt .mt-tag{justify-self:start}
+.mt-gm{display:flex;align-items:center;gap:14px}
+.mt-gm .rtag{font-size:15px;padding:1px 10px 2px}
+.mt-gm .mt-tier{font-size:17px}.mt-gm .mt-tier em{font:800 17px 'Barlow Condensed'}
+.mt-eqtag{position:absolute;right:56px;top:-14px;z-index:2;background:#0c2b27!important;padding:3px 14px 4px}
+.mt-gf{display:flex;align-items:center;gap:12px;min-width:0}
+.mt-gf small{flex:1}
+.mt-wearcue{margin-left:auto;display:inline-block;padding:3px 16px;font:800 20px/1 'Barlow Condensed';font-style:italic;text-transform:uppercase;color:var(--cy);box-shadow:inset 0 0 0 2px var(--cy);transform:skewX(var(--sk))}
+.mt-lockcue{margin-left:auto;display:inline-flex;align-items:center;gap:8px;color:var(--mute)}
+.mt-lockcue .ic{width:22px;height:22px}
+.mt-lockcue .mt-c{font-size:22px}.mt-lockcue .mt-c .coin-i{width:20px;height:20px}
+.mt-tip{display:flex;align-items:center;gap:18px;padding:0 34px;border:2px dashed rgba(255,255,255,.2);color:var(--mute);font-size:20px;line-height:1.3}
+.mt-tip .ic{width:34px;height:34px;flex:none;color:var(--cy)}
+.mt-gci{position:absolute;right:-6px;top:-8px;width:40px;height:40px;display:grid;place-items:center;transform:skewX(var(--sk));background:#0d1735;border:1px solid var(--line);color:var(--mute);z-index:2;transition:color .15s,background .15s}
+.mt-gci .ic{width:22px;height:22px;transform:skewX(var(--usk))}
+.mt-gci:hover{color:#fff;background:#1c2f66}
+.mt-gci:focus-visible{outline:3px solid #fff;outline-offset:2px}
+
+
+.mt-prev{position:absolute;left:30px;top:40px;display:grid;gap:0;padding:8px 22px 10px 26px;transform:skewX(var(--sk)) translateX(-20px);background:var(--pri);opacity:0;pointer-events:none;transition:opacity .15s,transform .2s;font-style:normal}
+.mt-prev>*{transform:skewX(var(--usk))}
+.mt-prev.on{opacity:1;transform:skewX(var(--sk))}
+.mt-prev small{font-size:15px;letter-spacing:.16em;text-transform:uppercase;font-weight:700;color:#fff;opacity:.85}
+.mt-prev b{font:800 30px/1.05 'Barlow Condensed';font-style:italic;text-transform:uppercase}
+
+/* gear detail sheet */
+.mt-sh{display:grid;gap:26px;align-content:start}
+.mt-shh{display:flex;align-items:center;gap:26px}
+.mt-shh .gicon{width:128px;height:128px}.mt-shh .gicon .ic{width:68px;height:68px}
+.mt-shh small{font-size:19px;letter-spacing:.18em;text-transform:uppercase;font-weight:700;color:var(--cy)}
+.mt-shh h2{font-size:64px;line-height:.95;margin:2px 0 10px}
+.mt-fxl{display:grid;gap:8px}
+.mt-fxr{display:flex;align-items:center;gap:20px;padding:14px 24px;background:rgba(255,255,255,.06);border-left:5px solid var(--rc,var(--cy))}
+.mt-fxr b{font:800 30px/1 'Barlow Condensed';font-style:italic;text-transform:uppercase;min-width:150px}
+.mt-fxr span{font:800 38px/1 'Barlow Condensed';font-style:italic;color:var(--cy)}
+.mt-fxr em{margin-left:auto;font-style:normal;font-size:20px;color:var(--mute)}
+.mt-sha{display:flex;justify-content:flex-end;margin-top:6px}
+
+.mt-lockstage canvas{height:860px;bottom:92px}
+.mt-lockstage .pool{bottom:80px}
+.mt-slotl{font:700 16px 'Barlow';font-style:normal;letter-spacing:.12em;text-transform:uppercase;color:var(--cy)}
+.mt-fxs{display:flex;flex-wrap:wrap;align-items:center;gap:12px 14px;margin-top:22px;padding:16px 22px;background:rgba(255,255,255,.05);border-top:3px solid var(--pri)}
+.mt-fxl{font:700 17px 'Barlow';letter-spacing:.16em;text-transform:uppercase;color:var(--mute);margin-right:6px}
+.mt-fxc{display:inline-flex;align-items:center;gap:8px;padding:6px 14px;background:rgba(53,214,255,.1);box-shadow:inset 0 0 0 1px rgba(53,214,255,.4);font:700 20px 'Barlow'}
+.mt-fxc .ic{width:20px;height:20px;color:var(--cy)}
+.mt-fxc b{font-weight:700;color:#d6e4ff}
+.mt-fxc em{font:800 26px/1 'Barlow Condensed';font-style:italic;color:var(--cy)}
+.mt-fxcap{flex:1 1 100%;display:flex;align-items:flex-start;gap:12px;margin-top:4px;font-size:19px;line-height:1.3;color:#c3d3f5}
+.mt-fxcap .ic{width:24px;height:24px;color:var(--cy);flex:none}
+.mt-fxcap b{color:#fff;white-space:nowrap}
+.mt-fxcap em{font-style:normal}
+.mt-wearcue.off{color:var(--mute);box-shadow:inset 0 0 0 2px rgba(255,255,255,.3)}
+/* the grid fills the column and scrolls (a slot can hold 12 pieces); the totals strip stays under it, never on top */
+.mt-l.mt-lk{display:flex;flex-direction:column;padding-bottom:40px}
+.mt-lk .mt-grid{flex:1 1 auto;height:auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:4px 10px 4px 0}
+.mt-lk .mt-fxs{flex:none}

@@ -117,7 +117,29 @@ const RELAX = { hand: [-0.25, 0.9, 0.12], axis: [0.02, -0.45, 0.89], normal: [-1
 const BOUNCE = { hand: [-0.27, 0.92, 0.1], axis: [0.02, -0.45, 0.89], normal: [-1, 0, 0], off: [0.05, 1.0, 0.36] };
 // Fist pump: fist up in front of the shoulder, then yanked down to the hip.
 const PUMP_UP = [0.15, 1.36, 0.3], PUMP_DOWN = [0.22, 1.0, 0.14];
-const REACT_DUR = { pump: 1.15, shake: 1.45, celebrate: 2.6, flip: 2.2 };
+const REACT_DUR = { pump: 1.15, shake: 1.45, celebrate: 2.6, flip: 2.2, holdLeg: 2.8, holdArm: 2.6, pant: 3.4, stretchTired: 3.8 };
+// Body language between points (Career): a sore leg or arm held, hands on the
+// knees panting, a slow tired stretch. Their clock runs only while the player
+// stands (walking pauses it) and they never touch anything the simulation
+// reads (position, facing, swing, reach). Hand spots are body space
+// (x = off-hand side, y = metres above the ground, z = forward); "near" is
+// the hand on the injured side, "far" the one reaching across.
+const BODY_TALK = { holdLeg: true, holdArm: true, pant: true, stretchTired: true };
+const TALK = {
+  pant: { crouch: 0.17, lean: 1.12, pitch: 0.3, heave: 0.05, breath: 0.024, hands: [0.13, 0.5, 0.2] },
+  holdLeg: {
+    hamstring: { crouch: 0.08, lean: 0.66, roll: 0.16, near: [0.15, 0.64, -0.05], far: [0.07, 0.6, 0.14] },
+    knee: { crouch: 0.13, lean: 0.95, roll: 0.1, near: [0.16, 0.48, 0.14], far: [0.06, 0.5, 0.2] },
+    calf: { crouch: 0.22, lean: 1.22, roll: 0.12, near: [0.16, 0.33, 0.0], far: [0.07, 0.35, 0.1] },
+    ankle: { crouch: 0.24, lean: 1.25, roll: 0.12, near: [0.16, 0.28, 0.03], far: [0.07, 0.3, 0.12] },
+    back: { crouch: 0.03, lean: -0.14, roll: 0.08, near: [0.11, 1.02, -0.16], far: [-0.09, 1.0, -0.16] },
+  },
+  holdArm: { crouch: 0.03, lean: 0.12, pitch: 0.38, yaw: 0.42, rub: 0.028, roll: 0.06 },
+  stretchTired: { crouch: 0.1, lean: 0.98, sway: 0.07, pitch: 0.25, step: 0.34, toes: 0.5, hands: [0.15, 0.47, 0.22], cross: [0.08, 0.5, 0.18] },
+};
+// Paddle directions while the hands are busy (handle-to-head axis, face normal).
+const TALK_DOWN = [0.05, -0.9, 0.35], TALK_OUT = [-1, 0, 0], TALK_BACK = [0, -0.75, -0.55];
+const TALK_ACROSS = [0.8, -0.3, 0.3], TALK_FACE = [0, 0.25, 1], TALK_FLEX = [0, 0.62, 0.78];
 // Coin toss: the coin sits on the bent forefinger in front of the chest, then the thumb flicks it up.
 const FLIP_HOLD = [0.1, 1.08, 0.3], FLIP_UP = [0.1, 1.24, 0.34];
 const bump = (t, c, w) => Math.exp(-(((t - c) / w) ** 2));
@@ -1101,7 +1123,8 @@ export class Athlete {
     if (this.swing && !this.swing.hit) this.swing.cancelled = true;
   }
 
-  react(kind, t0) { this.reaction = { kind, t0, dur: REACT_DUR[kind] }; }
+  // opts (body language only): { part: injury region, limb: 1 off-hand side | -1 paddle side }
+  react(kind, t0, opts = null) { this.reaction = opts ? { kind, t0, dur: REACT_DUR[kind], ...opts } : { kind, t0, dur: REACT_DUR[kind] }; }
   // how much of their form a tired player keeps (1 = fresh)
   formFit() { return 0.6 + 0.4 * clamp(this.energy ?? 1, 0, 1); }
   // dive for a ball out of reach: down for about a second, then back up
@@ -1130,13 +1153,17 @@ export class Athlete {
         return;
       }
     }
+    // Career: an injured or strong body accelerates differently (matchFx.accel),
+    // and a bot that is poor at chasing lobs runs one down slower (chaseMul)
+    const A = this.matchFx ? this.accel * this.matchFx.accel : this.accel;
     if (this.locked) {
       // standing (serving / dead ball)
     } else if (footwork) {
       const ex = sw.ideal.x - this.pos.x, ez = sw.ideal.z - this.pos.z;
       const d = Math.hypot(ex, ez);
       if (d > 0.02) {
-        const s = Math.min(this.maxSpeed * (this.fatigueMul ?? 1), Math.sqrt(2 * this.accel * 1.2 * d));
+        const top = this.chaseMul === undefined ? this.maxSpeed * (this.fatigueMul ?? 1) : this.maxSpeed * (this.fatigueMul ?? 1) * this.chaseMul;
+        const s = Math.min(top, Math.sqrt(2 * A * 1.2 * d));
         dx = (ex / d) * s; dz = (ez / d) * s;
       }
     } else if (this.input) {
@@ -1147,13 +1174,14 @@ export class Athlete {
       const ex = mt.x - this.pos.x, ez = mt.z - this.pos.z;
       const d = Math.hypot(ex, ez);
       if (d > 0.04) {
-        const cap = mt.speed ?? this.maxSpeed * (this.fatigueMul ?? 1) * (mt.urgency ?? 0.85);
-        const s = Math.min(cap, Math.sqrt(2 * (mt.accel ?? this.accel) * d));
+        let cap = mt.speed ?? this.maxSpeed * (this.fatigueMul ?? 1) * (mt.urgency ?? 0.85);
+        if (this.chaseMul !== undefined && mt.speed == null) cap *= this.chaseMul;
+        const s = Math.min(cap, Math.sqrt(2 * (mt.accel ?? A) * d));
         dx = (ex / d) * s; dz = (ez / d) * s;
       }
     }
     // walking between points starts and stops gently
-    const accel = !footwork && !this.locked && this.moveTarget?.accel ? this.moveTarget.accel : this.accel;
+    const accel = !footwork && !this.locked && this.moveTarget?.accel ? this.moveTarget.accel : A;
     let ax = dx - this.vel.x, az = dz - this.vel.z;
     const al = Math.hypot(ax, az);
     const braking = dx * this.vel.x + dz * this.vel.z <= 0 || Math.hypot(dx, dz) < Math.hypot(this.vel.x, this.vel.z);
@@ -1411,8 +1439,20 @@ export class Athlete {
     // between points: walking, bouncing the ball, the paddle tap, reactions
     const idle = !sw || phase === 'idle';
     const R = this.reaction;
-    let rk = null, rt = 0;
-    if (R) {
+    let rk = null, rt = 0, talk = null, talkW = 0;
+    if (R && BODY_TALK[R.kind]) {
+      // standing still, and not serving, bouncing the ball or tapping paddles
+      const busy = this.pose === 'bounce' || this.pose === 'tap' || this.serveStance || this.locked;
+      const stand = busy ? 0 : 1 - smoothstep(0.25, 0.7, this.speed);
+      if (now >= R.t0) R.p = (R.p || 0) + dt * stand;
+      rt = R.p || 0;
+      if (rt > R.dur) this.reaction = null;
+      else if (rt > 0) {
+        rk = R.kind;
+        talk = R;
+        talkW = smoothstep(0, 0.5, rt) * (1 - smoothstep(R.dur - 0.6, R.dur, rt)) * stand;
+      }
+    } else if (R) {
       rt = now - R.t0;
       if (rt > R.dur) this.reaction = null;
       else if (rt >= 0) rk = R.kind;
@@ -1448,6 +1488,12 @@ export class Athlete {
       crouchT = 0.015;
       leanT = -0.05;
       this.headPitchOff = -0.35 * smoothstep(0, 0.3, rt) * (1 - smoothstep(2.0, 2.5, rt));
+    } else if (talk) {
+      const P = this.talkPosture(talk, rt);
+      crouchT = lerp(crouchT, P.crouch, talkW);
+      leanT = lerp(leanT, P.lean, talkW);
+      this.headPitchOff = P.pitch * talkW;
+      this.headYawOff = P.yaw * talkW;
     }
     this.fist = (rk === 'pump' && up > 0.3) || (rk === 'celebrate' && rt < R.dur - 0.3);
     const runW = this.runW || 0;
@@ -1469,6 +1515,7 @@ export class Athlete {
     // a low, wide ball: bend sideways at the waist toward it
     let rollT = clamp(-vl * 0.02 - al * 0.008, -0.2, 0.2);
     if (sw && !sw.cancelled && (phase === 'prep' || phase === 'fwd') && sw.C.y < 0.6 && sw.kind !== 'serve') rollT += sw.hand * this.hs * 0.12 * (0.6 - sw.C.y) / 0.6;
+    if (talk) rollT = lerp(rollT, this._talkP.roll, talkW);
     // diving: laid out along the dive, then pushing back up
     let fast = 1;
     if (this.dive) {
@@ -1488,6 +1535,8 @@ export class Athlete {
     this.exertion = clamp(this.exertion + (this.speed > 2 ? (this.speed / this.maxSpeed) * 0.05 : -0.012) * dt, 0, 1);
     this.breathPh += dt * Math.PI * 2 * lerp(0.24, 0.55, this.exertion);
     this.breath = Math.sin(this.breathPh) * lerp(0.0035, 0.01, this.exertion);
+    // panting: slow, deep breaths that lift the shoulders off the knees
+    if (talk && talk.kind === 'pant') this.breath += Math.sin(rt * TAU * 0.7) * TALK.pant.breath * talkW;
 
     // bob: running rhythm, split step, a light bounce on the toes while
     // waiting for the ball, and a slow weight shift when standing about
@@ -1523,7 +1572,8 @@ export class Athlete {
           // the gap left once the feet have done what they can in the time remaining
           const need = this._tmp2.set(sw.ideal.x - this.pos.x, 0, sw.ideal.z - this.pos.z);
           const cover = this.maxSpeed * Math.max(0, sw.contactT - now) * 0.55;
-          sw.lunge = clamp(need.length() - cover - 0.12, 0, 0.5);
+          // a hurt or tired bot (Career) hesitates to stretch: reachMul < 1
+          sw.lunge = clamp(need.length() - cover - 0.12, 0, this.reachMul === undefined ? 0.5 : 0.5 * this.reachMul);
           const fit = this.formFit();
           const len = (sw.kind === 'ground' ? 0.3 : sw.kind === 'dink' ? 0.26 : 0.14) * fit + sw.lunge;
           const g = this._tmp3.copy(f.pos).addScaledVector(this.fwd, len * (sw.lunge > 0.1 ? 0.55 : 1)).addScaledVector(this.left, -sw.hand * this.hs * 0.04);
@@ -1614,7 +1664,7 @@ export class Athlete {
       }
       if (sw.kind === 'serve' && !sw.released) this.localToWorld(S.offBack, this._keyOff);
     } else {
-      const key = rk === 'celebrate' ? CHEER : rk ? RELAX : this.idleKey();
+      const key = rk === 'celebrate' ? CHEER : rk && !talk ? RELAX : this.idleKey();
       this.computeKey(key, this._keyHand, this._keyQ, this._keyOff);
       if (this.pose === 'tap' && !rk) this.tapKey(this._keyHand, this._keyQ);
       if (rk === 'pump') {
@@ -1628,7 +1678,8 @@ export class Athlete {
         this.localToWorld([o.x, o.y, o.z], this._keyOff, o.y - this.crouch * 0.8);
       }
       if (this.pose === 'bounce') this._keyOff.y -= 0.2 * dip;
-      const walkSwing = this.gait === 'walk' && !rk ? 0.6 : 0;
+      if (talk) this.talkArms(talk, rt, talkW);
+      const walkSwing = this.gait === 'walk' && (!rk || talk) ? 0.6 : 0;
       const swingW = Math.max(walkSwing, this.serveStance ? 0 : runW);
       if (swingW > 0.05) {
         // arms swing against the legs; less when shuffling sideways
@@ -1663,12 +1714,109 @@ export class Athlete {
         lungeT.copy(this.lunge).addScaledVector(need.normalize(), excess);
         lungeT.y = clamp(lungeT.y, -0.16, 0.03);
         const hl = Math.hypot(lungeT.x, lungeT.z);
-        if (hl > 0.36) { lungeT.x *= 0.36 / hl; lungeT.z *= 0.36 / hl; }
+        const lim = this.reachMul === undefined ? 0.36 : 0.36 * this.reachMul;
+        if (hl > lim) { lungeT.x *= lim / hl; lungeT.z *= lim / hl; }
       } else lungeT.copy(this.lunge).multiplyScalar(0.9);
     }
     this.lunge.lerp(lungeT, damp(10, dt));
+    // a tired stretch: the off-side heel goes forward, toes up (drawn only; the feet stay put)
+    if (talk && talk.kind === 'stretchTired') {
+      const f = this.feet.find((x) => x.s === this.hs) || this.feet[0];
+      f.disp.addScaledVector(this.fwd, TALK.stretchTired.step * talkW);
+      f.pitchOff = TALK.stretchTired.toes * talkW;
+      this._talkFoot = f;
+    } else if (this._talkFoot) {
+      this._talkFoot.pitchOff = 0;
+      this._talkFoot = null;
+    }
     this.computeFrames();
     this.applyMeshes(lookAt, dt);
+  }
+
+  // Body language posture (see TALK): crouch, lean, sideways bend and where the head looks.
+  talkPosture(R, rt) {
+    const P = this._talkP || (this._talkP = { crouch: 0, lean: 0, roll: 0, pitch: 0, yaw: 0 });
+    const hs = this.hs, limb = R.limb || 1;
+    P.roll = 0; P.yaw = 0;
+    if (R.kind === 'pant') {
+      const T = TALK.pant;
+      P.crouch = T.crouch;
+      P.lean = T.lean + T.heave * Math.sin(rt * TAU * 0.7);
+      P.pitch = T.pitch;
+    } else if (R.kind === 'holdLeg') {
+      const T = TALK.holdLeg[R.part] || TALK.holdLeg.hamstring;
+      P.crouch = T.crouch;
+      P.lean = T.lean;
+      P.roll = -limb * hs * T.roll; // bend toward the sore leg
+      P.pitch = R.part === 'back' ? 0.1 : 0.4;
+      P.yaw = R.part === 'back' ? 0 : 0.3 * limb * hs;
+    } else if (R.kind === 'holdArm') {
+      const T = TALK.holdArm;
+      P.crouch = T.crouch;
+      P.lean = T.lean;
+      P.roll = hs * T.roll; // the sore shoulder drops a little
+      P.pitch = T.pitch;
+      P.yaw = -T.yaw * hs; // looking at the paddle arm
+    } else {
+      const T = TALK.stretchTired;
+      P.crouch = T.crouch;
+      P.lean = T.lean + T.sway * Math.sin(rt * TAU * 0.22);
+      P.pitch = T.pitch;
+    }
+    return P;
+  }
+
+  // Body language hands: blends the idle keys toward the hold, by weight w.
+  talkArms(R, rt, w) {
+    const hand = this._tmp2, off = this._tmp3, q = this._q, drop = this.crouch * 0.8;
+    const limb = R.limb || 1;
+    let paddleAxis = TALK_DOWN, paddleNormal = TALK_OUT;
+    if (R.kind === 'pant') {
+      const h = TALK.pant.hands;
+      this.localToWorld([h[0], h[1], h[2]], off);
+      this.localToWorld([-h[0], h[1], h[2]], hand);
+    } else if (R.kind === 'holdLeg') {
+      const T = TALK.holdLeg[R.part] || TALK.holdLeg.hamstring;
+      const back = R.part === 'back';
+      const y = (v) => (back ? v - drop : v);
+      const near = [limb * T.near[0], T.near[1], T.near[2]], far = [limb * T.far[0], T.far[1], T.far[2]];
+      // the hand on the sore side holds it; the other one reaches across
+      const offAt = limb > 0 || back ? near : far, padAt = limb > 0 || back ? far : near;
+      this.localToWorld(offAt, off, y(offAt[1]));
+      this.localToWorld(padAt, hand, y(padAt[1]));
+      if (back) paddleAxis = TALK_BACK;
+    } else if (R.kind === 'holdArm') {
+      const T = TALK.holdArm, part = R.part;
+      const ph = rt * TAU * 1.1;
+      if (part === 'shoulder') {
+        // the paddle arm hangs and rolls the shoulder; the other hand rubs it
+        this.localToWorld(RELAX.hand, hand, RELAX.hand[1] - drop);
+        const ps = rt * TAU * 0.45;
+        hand.addScaledVector(this.fwd, 0.06 * Math.cos(ps)).y += 0.05 * Math.sin(ps);
+        off.copy(this._shR).addScaledVector(this.fwd, 0.05);
+        off.y -= 0.045;
+        paddleAxis = RELAX.axis; paddleNormal = RELAX.normal;
+      } else {
+        // forearm across the body; the other hand holds the elbow or the wrist
+        const wrist = part === 'wrist' || part === 'finger';
+        this.localToWorld(wrist ? [-0.02, 1.1, 0.33] : [0.06, 1.03, 0.27], hand, (wrist ? 1.1 : 1.03) - drop);
+        if (wrist) off.copy(hand).addScaledVector(this.fwd, -0.07).addScaledVector(this.left, 0.035 * this.hs);
+        else off.copy(this._shR).lerp(hand, 0.5).y -= 0.12;
+        paddleAxis = wrist ? TALK_FLEX : TALK_ACROSS; paddleNormal = TALK_FACE;
+      }
+      off.addScaledVector(this.left, T.rub * Math.cos(ph) * this.hs).y += T.rub * Math.sin(ph);
+    } else {
+      const T = TALK.stretchTired;
+      this.localToWorld(T.hands, off);
+      this.localToWorld(T.cross, hand);
+    }
+    this._keyOff.lerp(off, w);
+    this._keyHand.lerp(hand, w);
+    if (paddleAxis === TALK_FLEX) {
+      const s = Math.sin(rt * TAU * 0.9) * 0.45;
+      quatFromAxisNormal(this.dirToWorld([s, 0.62, 0.78], this._tmp), this.dirToWorld(paddleNormal, this._tmp4 || (this._tmp4 = new V3())), q);
+    } else quatFromAxisNormal(this.dirToWorld(paddleAxis, this._tmp), this.dirToWorld(paddleNormal, this._tmp4 || (this._tmp4 = new V3())), q);
+    this._keyQ.slerp(q, w);
   }
 
   applyMeshes(lookAt, dt = 0) {
@@ -1727,7 +1875,7 @@ export class Athlete {
     const legs = [[this.feet[0], this._hipL, P.thighL, P.shinL, P.footL], [this.feet[1], this._hipR, P.thighR, P.shinR, P.footR]];
     for (const [f, hip, thigh, shin, foot] of legs) {
       // roll about the heel (toes up) or the ball of the foot (heel up)
-      const th = f.pitch, a = Math.abs(th), arm = th > 0 ? 0.088 : 0.13;
+      const th = f.pitchOff ? f.pitch + f.pitchOff : f.pitch, a = Math.abs(th), arm = th > 0 ? 0.088 : 0.13;
       const dy = BODY.ankle * (Math.cos(a) - 1) + arm * Math.sin(a);
       const dz = Math.sign(th) * (arm * (Math.cos(a) - 1) - BODY.ankle * Math.sin(a));
       this._ankle.set(f.disp.x + Math.sin(f.yaw) * dz, BODY.ankle + f.dispLift + dy, f.disp.z + Math.cos(f.yaw) * dz);

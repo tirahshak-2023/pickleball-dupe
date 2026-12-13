@@ -1,0 +1,36 @@
+/* ROUTE C · Career: Deals (Agent, Club, National) */
+.cr-agi{display:grid;place-items:center;color:var(--teal)}.cr-agi .ic{width:112px;height:112px;stroke-width:1.2;filter:drop-shadow(0 0 16px var(--teal))}
+.cr-crest{position:relative;display:grid;place-items:center;width:120px;height:124px;color:var(--cc)}
+.cr-crest .ic{width:120px;height:124px;stroke-width:1.2;fill:color-mix(in srgb,var(--cc) 30%,#0a1428);filter:drop-shadow(0 0 14px var(--cc))}
+.cr-crest b{position:absolute;font:600 36px 'Oswald';color:#fff;letter-spacing:.04em}
+.cr-oblp .pbody{display:grid;gap:14px}
+.cr-obl{display:grid;gap:14px}
+.cr-obl div{display:grid;gap:6px}
+.cr-obl b{font:600 24px/1.15 'Oswald';letter-spacing:.04em;text-transform:uppercase}
+.cr-obl.locked{opacity:.5}
+.cr-squad .pbody{display:grid;gap:12px}
+.cr-squad .sqr{display:grid;grid-template-columns:70px repeat(4,1fr);align-items:center;gap:10px}
+.cr-squad .sqr h4{font-size:20px;color:var(--mute)}
+.cr-squad .sqr span{display:grid;justify-items:center;gap:4px}
+.cr-squad .sqr .mono{width:50px;height:50px;font-size:24px}
+.cr-squad .sqr b{font:600 18px 'Oswald';letter-spacing:.04em;text-transform:uppercase}
+.cr-mgmt{display:flex;gap:16px;align-items:center;padding:12px 16px;background:rgba(255,255,255,.05);border-left:3px solid var(--teal)}
+.cr-mgmt span{display:grid;gap:2px}.cr-mgmt b{font:600 22px 'Oswald';letter-spacing:.05em;text-transform:uppercase}.cr-mgmt small{font-size:18px}
+.cr-nat{display:grid;gap:22px}
+.cr-nat .av{display:flex;align-items:center;gap:18px;padding:18px 22px;background:rgba(255,45,85,.1);border-left:4px solid var(--red)}
+.cr-nat .av.on{background:rgba(39,211,220,.12);border-left-color:var(--teal)}
+.cr-nat .av>.ic{width:44px;height:44px;stroke-width:3}.cr-nat .av.on>.ic{color:var(--teal)}
+.cr-nat .av b{display:block;font:600 36px/1.1 'Oswald';letter-spacing:.05em;text-transform:uppercase}
+.cr-nat .cm{display:grid;gap:10px}.cr-nat .cm>small,.cr-nat .lk>small{font:600 17px 'Oswald';letter-spacing:.14em;text-transform:uppercase}
+.cr-nat .who3{display:flex;gap:34px}
+.cr-nat .who3 span{display:inline-flex;align-items:center;gap:12px}
+.cr-nat .who3 b{font:600 24px 'Oswald';letter-spacing:.05em;text-transform:uppercase}
+.cr-nat .lk{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.cr-nat .lk>small{margin-right:8px}
+.cr-nat .dc{padding-top:6px}
+.cr-nsq{display:grid;gap:8px}
+.cr-nsq>div{display:flex;align-items:center;gap:14px;padding:6px 12px;background:rgba(255,255,255,.04)}
+.cr-nsq .mono{width:44px;height:44px;font-size:22px}
+.cr-nsq span{display:grid;line-height:1.1}.cr-nsq b{font:600 22px 'Oswald';letter-spacing:.04em;text-transform:uppercase}.cr-nsq small{font-size:17px}
+.cr-nsq .me{background:linear-gradient(90deg,rgba(176,26,94,.5),rgba(106,21,105,.3));box-shadow:inset 3px 0 0 #e0338a}
+.cr-nsq .me i{margin-left:auto;font-style:normal}

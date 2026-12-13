@@ -1,4 +1,6 @@
 import { KITS } from './athlete.js';
+import { applyMod } from './game.js';
+import { TOSS_CHOICES } from './rules.js';
 
 const quantize = (value) => Math.round(value * 1e6) / 1e6;
 const vector = (value) => value ? [quantize(value.x), quantize(value.y), quantize(value.z)] : null;
@@ -15,12 +17,60 @@ export const keySlot = (key) => (key.endsWith('1') ? key : `${key}0`);
 export const sideOfKey = (key) => (key.startsWith('near') ? 'near' : 'far');
 // Which slots are people, by format (join order for private rooms: host first).
 export const HUMAN_SLOTS = { singles: ['near0', 'far0'], partner: ['near0', 'far0'], team: ['near0', 'near1'], full: ['near0', 'near1', 'far0', 'far1'] };
-export const ONLINE_LENGTHS = [1, 3]; // one game, or best of 3
-export const ONLINE_TARGET = 5; // every online game is to 5, win by 2 (side-out scoring)
+// Online is always one game to 5, win by 2 (side-out scoring). A request for
+// best of 3 (older clients) is still accepted and played as one game.
+export const ONLINE_LENGTHS = [1, 3];
+export const ONLINE_BEST_OF = 1;
+export const ONLINE_TARGET = 5;
 export const ONLINE_WIN_BY = 2;
+export const ONLINE_FORMAT = Object.freeze({ target: ONLINE_TARGET, bestOf: ONLINE_BEST_OF, winBy: ONLINE_WIN_BY });
 export const SLOT_IDS = ['near0', 'near1', 'far0', 'far1'];
+// Preset gestures (no chat): relayed between players, shown by the HUD, never simulated.
+export const GESTURES = [
+  { id: 'clap', label: 'Clap' },
+  { id: 'thumbs', label: 'Thumbs up' },
+  { id: 'gg', label: 'Good game' },
+  { id: 'sorry', label: 'Sorry' },
+  { id: 'nice', label: 'Nice shot' },
+  { id: 'letsgo', label: "Let's go" },
+];
+export const GESTURE_IDS = GESTURES.map((g) => g.id);
+// Stamped match inputs that are not shots: the toss call and pick, a timeout and its early end.
+export const MATCH_INPUTS = ['toss-call', 'toss-choose', 'timeout', 'resume'];
+// Testing only: the server takes these only when started with PB_TEST=1 (a walk wins a point online the way
+// __pbTest.point does offline, so an online result screen can be walked).
+export const TEST_INPUTS = ['test-point'];
+export const TOSS_CALLS = ['heads', 'tails'];
+export { TOSS_CHOICES };
 
-export function startOnlineMatch(game, { seed, localSide = 'near', localKey = null, practice = false, format = 'singles', bestOf = 1, stackSides = { near: 'right', far: 'right' }, slots = null }) {
+// Level (2.00 .. 8.00) and gear multipliers carried by each slot (architecture §3.3 mod).
+const LEVEL_RANGE = [2, 8];
+const MOD_RANGE = [0.85, 1.15]; // the most any one gear multiplier may change online
+const MOD_KEYS = ['speed', 'accel', 'power', 'quality', 'drain', 'recovery', 'strain', 'grip'];
+const START_ENERGY_MIN = 0.5;
+
+export function sanitizeLevel(level) {
+  const n = Number(level);
+  return Number.isFinite(n) ? Math.round(Math.min(LEVEL_RANGE[1], Math.max(LEVEL_RANGE[0], n)) * 100) / 100 : null;
+}
+
+// A neutral mod unless every field is a finite number in range (rounded so all machines agree).
+export function sanitizeMod(mod) {
+  const out = Object.fromEntries(MOD_KEYS.map((k) => [k, 1]));
+  out.startEnergy = 1;
+  out.injuries = [];
+  if (!mod || typeof mod !== 'object') return out;
+  for (const k of MOD_KEYS) {
+    const v = Number(mod[k]);
+    if (Number.isFinite(v)) out[k] = Math.round(Math.min(MOD_RANGE[1], Math.max(MOD_RANGE[0], v)) * 1000) / 1000;
+  }
+  const e = Number(mod.startEnergy);
+  if (Number.isFinite(e)) out.startEnergy = Math.round(Math.min(1, Math.max(START_ENERGY_MIN, e)) * 1000) / 1000;
+  return out;
+}
+
+// toss: { callerKey } (match phase only): the player the server chose to call the coin.
+export function startOnlineMatch(game, { seed, localSide = 'near', localKey = null, practice = false, format = 'singles', stackSides = { near: 'right', far: 'right' }, slots = null, toss = null }) {
   const doubles = format !== 'singles';
   const humans = (HUMAN_SLOTS[format] || HUMAN_SLOTS.singles).map(slotKey);
   game.autoplay = false;
@@ -29,13 +79,22 @@ export function startOnlineMatch(game, { seed, localSide = 'near', localKey = nu
   // everyone online plays the same way: your player runs the ball down (WASD / a tap sets where you
   // wait), you choose the shot and time it with the press. Phones and keyboards are on equal terms.
   game.controls = { movement: 'hybrid', timing: 'manual', safe: false };
-  game.newMatch({ bestOf, seed, online: true, localSide, localKey: localKey || localSide, humans, practice, doubles, stackSides, stackingEnabled: doubles });
-  // handedness changes where players stand, so every machine takes it from the same slots
-  for (const id of SLOT_IDS) { const a = game[SLOT_ATHLETE[id]]; if (a) a.hs = slots?.[id]?.kit?.lefty ? -1 : 1; }
-  game.match.target = ONLINE_TARGET;
-  game.match.winBy = ONLINE_WIN_BY;
   // calls name the team in doubles ("Point · ANNA / BEN")
   const team = (side) => [slots?.[`${side}0`]?.name, doubles ? slots?.[`${side}1`]?.name : null].filter(Boolean).join(' / ');
+  const sides = Object.fromEntries(['near', 'far'].map((side) => [side, (doubles ? [0, 1] : [0]).map((i) => ({
+    id: `${side}${i}`, name: slots?.[`${side}${i}`]?.name || (i ? 'PARTNER' : side.toUpperCase()),
+  }))]));
+  game.newMatch({
+    format: ONLINE_FORMAT, seed, online: true, localSide, localKey: localKey || localSide, humans, practice, doubles, stackSides, stackingEnabled: doubles,
+    toss: practice ? null : { callerKey: toss?.callerKey ?? null }, recordMeta: { mode: 'online', sides },
+  });
+  // handedness changes where players stand, so every machine takes it from the same slots
+  for (const id of SLOT_IDS) { const a = game[SLOT_ATHLETE[id]]; if (a) a.hs = slots?.[id]?.kit?.lefty ? -1 : 1; }
+  // gear: the same slot multipliers on every machine (neutral when a slot has none)
+  for (const id of SLOT_IDS) {
+    const a = game[SLOT_ATHLETE[id]];
+    if (a && game.activeAthletes().includes(a) && slots?.[id]?.mod) applyMod(a, sanitizeMod(slots[id].mod));
+  }
   if (slots) game.names = { near: team('near') || 'Near', far: team('far') || 'Far' };
 }
 
@@ -83,6 +142,8 @@ export function onlineAction(input, side, stamp) {
   if (input.style) action.style = input.style;
   if (input.attack !== undefined) action.attack = input.attack;
   if (input.aim) action.aim = { x: input.aim.x, z: input.aim.z };
+  if (input.call) action.call = input.call;
+  if (input.choice) action.choice = input.choice;
   if (input.kind === 'press' && (input.attack !== undefined || input.aim)) action.tick = stamp;
   return action;
 }
@@ -141,6 +202,7 @@ export function onlineState(game) {
   const match = game.match;
   const between = game.between;
   const script = game.ballScript;
+  const toss = game.toss;
   return {
     seed: game.seed,
     practice: game.practice,
@@ -192,7 +254,16 @@ export function onlineState(game) {
       targets: between.targets?.map(([athlete, x, z]) => [athlete.side, athlete.teamIndex, x, z]),
       held: between.held ? [between.held.side, between.held.teamIndex] : null, routine: between.routine,
       tapT: between.tapT, tapped: between.tapped, momentumChecked: between.momentumChecked,
+      pending: between.pending, breakNext: between.breakNext, changeT: between.changeT,
     },
+    // the toss, timeouts and the starting ends (the ends of later games are presentation only)
+    toss: toss && {
+      phase: toss.phase, t0: quantize(toss.t0), caller: toss.caller, coin: toss.coin, call: toss.call, result: toss.result,
+      winner: toss.winner, picks: toss.picks, chooser: toss.chooser, options: toss.options, outcome: toss.outcome, prompted: toss.prompted,
+    },
+    timeout: game.timeout && { ...game.timeout, t0: quantize(game.timeout.t0), end: quantize(game.timeout.end), min: quantize(game.timeout.min) },
+    timeouts: game.tstate,
+    startEnds: game.startEnds,
   };
 }
 

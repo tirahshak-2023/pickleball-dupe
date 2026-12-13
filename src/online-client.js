@@ -11,7 +11,7 @@
 // up to the predicted tick, assuming the opponent keeps doing what they did.
 // Sounds and HUD events fire the first time a tick is simulated; replays of
 // a tick only fire what the earlier run of that tick did not.
-import { onlineStateHash, startOnlineMatch, initialOnlineStates, sanitizeName, sanitizeKit, onlineAction } from './online-state.js';
+import { onlineStateHash, startOnlineMatch, initialOnlineStates, sanitizeName, sanitizeKit, sanitizeLevel, sanitizeMod, onlineAction, GESTURE_IDS, MATCH_INPUTS, TEST_INPUTS, TOSS_CALLS, TOSS_CHOICES } from './online-state.js';
 import { capture, restore } from './snapshot.js';
 import { ONLINE_SIMULATION_VERSION } from './constants.js';
 
@@ -31,23 +31,24 @@ const otherSide = (side) => (side === 'near' ? 'far' : 'near');
 export class OnlineClient {
   constructor({
     game, onStatus = () => {}, onMatched = () => {}, onResult = () => {}, onEnded = () => {},
-    onHosted = () => {}, onReady = () => {}, onMatchStart = () => {},
+    onHosted = () => {}, onReady = () => {}, onMatchStart = () => {}, onGesture = () => {},
     url = null, WebSocketImpl = null, now = () => performance.now(),
     isHidden = () => typeof document !== 'undefined' && document.hidden,
   }) {
-    Object.assign(this, { game, onStatus, onMatched, onResult, onEnded, onHosted, onReady, onMatchStart, url, now, isHidden });
+    Object.assign(this, { game, onStatus, onMatched, onResult, onEnded, onHosted, onReady, onMatchStart, onGesture, url, now, isHidden });
     this.WebSocketImpl = WebSocketImpl;
     this.socket = null;
     this.token = null;
     this.side = 'near';
     this.key = 'near'; // your control key: near / far, or near1 / far1 when you're the partner
     this.format = 'singles';
-    this.bestOf = 1;
+    this.bestOf = 1; // online is always one game to 5
     this.stackSide = 'right';
     this.stackSides = { near: 'right', far: 'right' };
     this.slots = null;
+    this.tossCaller = null; // the control key the server chose to call the coin (match phase)
     this.request = null; // what to send on connect: join / host / join with a code
-    this.profile = { name: null, kit: null };
+    this.profile = { name: null, kit: null, level: null, mod: null };
     this.closedByUser = false;
     this.retryStartedAt = 0;
     this.retryDelay = 250;
@@ -91,19 +92,21 @@ export class OnlineClient {
   get predictedTick() { return this.game.onlineTick || 0; }
 
   // ---------------------------------------------------------------- connecting
-  setProfile({ name, kit } = {}) {
+  // level: your Level (2.00 .. 8.00) for the other players to see; mod: your gear's multipliers.
+  setProfile({ name, kit, level = null, mod = null } = {}) {
     const clean = sanitizeName(name) || 'PLAYER';
-    this.profile = { name: clean, kit: kit ? sanitizeKit(kit, clean) : null };
+    this.profile = { name: clean, kit: kit ? sanitizeKit(kit, clean) : null, level: sanitizeLevel(level), mod: mod ? sanitizeMod(mod) : null };
   }
 
-  // Public queue: players who chose the same format and length are paired.
-  queue({ format = 'singles', bestOf = 1, stackSide = 'right' } = {}) {
-    this.begin({ type: 'join', format, bestOf }, stackSide);
+  // Public queue: players who chose the same format are paired. Every online
+  // match is one game to 5 (bestOf is accepted for old callers and ignored).
+  queue({ format = 'singles', stackSide = 'right' } = {}) {
+    this.begin({ type: 'join', format, bestOf: 1 }, stackSide);
   }
 
   // Private room: the server answers with a short code to give a friend.
-  host({ format = 'singles', bestOf = 1, stackSide = 'right' } = {}) {
-    this.begin({ type: 'host', format, bestOf }, stackSide);
+  host({ format = 'singles', stackSide = 'right' } = {}) {
+    this.begin({ type: 'host', format, bestOf: 1 }, stackSide);
   }
 
   joinCode(code, { stackSide = 'right' } = {}) {
@@ -147,6 +150,8 @@ export class OnlineClient {
         stackSide: this.stackSide,
         name: this.profile.name || undefined,
         kit: this.profile.kit || undefined,
+        level: this.profile.level ?? undefined,
+        mod: this.profile.mod || undefined,
         simulationVersion: ONLINE_SIMULATION_VERSION,
       }));
     });
@@ -234,8 +239,8 @@ export class OnlineClient {
         this.startGame(message.seed, false, message.tick);
         // carry on from where the prediction was, on the new match
         this.simulateTo(Math.min(resumeAt, message.tick + MAX_AHEAD));
-        this.onMatchStart({ type: message.type, slots: this.slots, bestOf: this.bestOf });
-        this.onStatus(this.bestOf > 1 ? 'Match on · best of 3 · games to 5, win by 2' : 'Match on · game to 5, win by 2');
+        this.onMatchStart({ type: message.type, slots: this.slots, bestOf: this.bestOf, tossCaller: this.tossCaller });
+        this.onStatus('Match on · game to 5, win by 2');
         break;
       }
       case 'resumed':
@@ -264,7 +269,17 @@ export class OnlineClient {
         this.local.length = 0;
         this.queued.length = 0;
         this.roomEnded = false;
+        // someone left (or lost the connection) after the start: a loss for their team
+        if ((message.reason === 'forfeit' || message.reason === 'disconnect') && (message.forfeit === 'near' || message.forfeit === 'far') &&
+          this.game.match && this.game.state !== 'over') this.game.forfeit(message.forfeit, message.reason);
         this.onResult(message);
+        break;
+      case 'gesture':
+        if (GESTURE_IDS.includes(message.gesture)) {
+          const from = { key: message.from, name: this.slots?.[message.slot]?.name || message.name || 'PLAYER', gesture: message.gesture, mine: false };
+          this.game.hud?.gesture?.(from);
+          this.onGesture(from);
+        }
         break;
       case 'rematch-waiting':
         this.onStatus('Waiting for your opponent to accept the rematch…');
@@ -290,16 +305,17 @@ export class OnlineClient {
 
   adoptRoom(message) {
     if (message.format) this.format = message.format;
-    if (message.bestOf) this.bestOf = message.bestOf;
+    this.bestOf = 1;
     if (message.stackSides) this.stackSides = message.stackSides;
     if (message.slots) this.slots = message.slots;
+    if (message.tossCaller !== undefined) this.tossCaller = message.tossCaller;
   }
 
   startGame(seed, practice, tick) {
     const game = this.game;
     startOnlineMatch(game, {
-      seed, localSide: this.side, localKey: this.key, practice, format: this.format, bestOf: this.bestOf,
-      stackSides: this.stackSides, slots: this.slots,
+      seed, localSide: this.side, localKey: this.key, practice, format: this.format,
+      stackSides: this.stackSides, slots: this.slots, toss: practice ? null : { callerKey: this.tossCaller },
     });
     game.onlineTick = tick;
     this.confirmedTick = tick;
@@ -319,10 +335,20 @@ export class OnlineClient {
   }
 
   // ---------------------------------------------------------------- your inputs
-  // Game.pressShot / releaseShot hand online actions here (game.sendOnlineInput).
+  // Game.pressShot / releaseShot (and the toss call and pick, a timeout and
+  // its early end) hand online actions here (game.sendOnlineInput).
   localInput(message) {
-    if (!this.active || this.frozen || (message.type !== 'press' && message.type !== 'release')) return;
+    if (!this.active || this.frozen) return;
     if (this.queued.length >= 8) return;
+    if (MATCH_INPUTS.includes(message.type) || TEST_INPUTS.includes(message.type)) {
+      if (this.phase !== 'match') return;
+      const action = { kind: message.type };
+      if (message.type === 'toss-call') { if (!TOSS_CALLS.includes(message.call)) return; action.call = message.call; }
+      if (message.type === 'toss-choose') { if (!TOSS_CHOICES.includes(message.choice)) return; action.choice = message.choice; }
+      this.queued.push(action);
+      return;
+    }
+    if (message.type !== 'press' && message.type !== 'release') return;
     if (message.type === 'release') { this.queued.push({ kind: 'release' }); return; }
     const action = { kind: 'press', style: message.style };
     if (typeof message.attack === 'boolean') action.attack = message.attack;
@@ -610,6 +636,15 @@ export class OnlineClient {
 
   voteRematch(accept) {
     this.send({ type: 'rematch', accept });
+  }
+
+  // A preset gesture to the other players (not part of the match): online-state.js GESTURE_IDS.
+  gesture(kind) {
+    if (!GESTURE_IDS.includes(kind) || !this.token) return false;
+    this.send({ type: 'gesture', gesture: kind });
+    const mine = { key: this.key, name: this.profile.name || 'YOU', gesture: kind, mine: true };
+    this.game.hud?.gesture?.(mine);
+    return true;
   }
 
   leave() {

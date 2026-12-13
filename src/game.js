@@ -1,14 +1,18 @@
 import * as THREE from 'three';
-import { COURT, BALL, PACE, SUBSTEP, clamp, lerp, smoothstep, rand, otherSide, sideSign, isInCourt, seededRandom } from './constants.js';
+import { COURT, BALL, PACE, SUBSTEP, clamp, lerp, smoothstep, rand, otherSide, sideSign, isInCourt, seededRandom, SERVE_CLOCK } from './constants.js';
 import { newBall, step, predictPath, Path, ballSpeed, solveShot, EV_BOUNCE, EV_NET, EV_CORD } from './physics.js';
 import { Athlete, KITS, SERVE_TOSS_V } from './athlete.js';
 import { planContact, executeShot, shotQuality, qualityLabel, standPos, chooseStroke, SHOTS,
   executePaced, humanQuality, pacedLabel, labelSpec, previewLabel, shotName, timingLabel } from './shots.js';
 import { BotBrain, Pilot, DIFFICULTY } from './ai.js';
-import { Match, Referee } from './rules.js';
+import * as AI from './ai.js';
+import { Match, Referee, normalizeFormat, tossNext, tossOutcome, botTossPick, timeoutRules, TOSS_CHOICES } from './rules.js';
 import { Recorder } from './replay.js';
 import { initStamina, tickStamina, swingCost, qualityFactor, gameBreak, addStrain, FITNESS, NEUTRAL, FUEL, FUEL_PER_MATCH } from './stamina.js';
 import { erneSpot, erneAt, aroundPost, canDive, isTweener } from './moves.js';
+import { MatchLog, summarize, shotKind, specialCode } from './match-record.js';
+import { pointFact, startFact, breakFact } from './broadcast/facts.js';
+import { createCareerMatch, humanPowerMul, serveQualityMul } from './career-match.js';
 
 // A rival's ready stance by style (look and readability only).
 const STANCES = {
@@ -61,6 +65,38 @@ const REPLAY_SHOTS = 14; // rallies at least this long get an automatic replay
 const PUMP_SHOTS = 9; // a rally this long earns a fist pump
 const WIPE = 0.3; // replay wipe: the cut happens while the band covers the screen
 
+// The umpire's coin toss (seconds of match time). The coin itself is the one
+// draw the match has always made from its seeded stream at creation; online
+// the server flips it instead, after the call, so no client can know it early.
+const TOSS = {
+  INTRO: 2.3, // players meet the umpire at the net (the match-up card plays over it)
+  CALL_WINDOW: 10, // a person has this long to call...
+  CALL_GRACE: 3, // ...then the umpire asks once more, and after this heads is taken
+  BOT_CALL: 1.0, // a computer caller's pause
+  FLIP: 2.4, // from the flick of the thumb to the umpire calling the coin
+  COIN_WAIT: 2, // online with no server answering (headless runs): the seeded coin after this
+  BOT_PICK: 1.4, // a computer team's thinking time
+  PICK_WINDOW: 10, // online: a person has this long to choose...
+  PICK_GRACE: 3, // ...then the first option that is not a deferral is taken
+  OUTRO: 1.6, // the umpire states the outcome, then everyone walks to their places
+  RELEASE: 0.5, // the coin leaves the umpire's thumb this long into the spin (look only)
+  SALT: 0x2f6b1c3d, // seeds the separate random stream a computer caller calls from
+  SPOT_X: COURT.postX - 0.3, // the players stand beside the net post...
+  SPOT_Z: 0.62, // ...this far from the net (a partner a step further back and in)
+  UMPIRE_X: COURT.postX + 0.5, // the umpire stands at the post, between the teams
+};
+// What a person who is not there (a headless run) would decide.
+const AUTO_HUMAN = { call: 'heads', choice: 'serve', end: 'a' };
+
+// Timeouts and the change of ends between games (seconds of match time).
+const BREAK = {
+  MOMENTUM: 1.5, // a timeout waits until a volley's momentum fault can no longer be called
+  CHANGE: 2.5, // with breaks switched off, players still walk to the post and change ends
+  TURN: 0.6, // the venue turns behind the wipe, then everyone walks to their places
+  BENCH_X: COURT.halfW + 2.25, // where a team rests: by its bench at the sideline...
+  BENCH_Z: [3.0, 3.8], // ...this far from the net (first player, partner)
+};
+
 // Control keys: 'near' / 'far' are each team's first player, 'near1' / 'far1' their partners.
 export const keyOf = (a) => (a.teamIndex ? `${a.side}1` : a.side);
 export const sideOfKey = (k) => (k.startsWith('near') ? 'near' : 'far');
@@ -68,6 +104,26 @@ export const sideOfKey = (k) => (k.startsWith('near') ? 'near' : 'far');
 // How far the leading toe is from the net (the body centre sits behind it).
 const toeDepth = (a) => a.depth - Math.max(0, Math.cos(a.yaw - (a.sgn > 0 ? Math.PI : 0))) * 0.2;
 const cloneMatch = (m) => JSON.parse(JSON.stringify(Object.fromEntries(Object.entries(m).filter(([, v]) => typeof v !== 'function'))));
+const clonePlain = (o) => JSON.parse(JSON.stringify(o));
+
+// Gear or body multipliers on an athlete (architecture §3.3 mod: speed, accel,
+// power, quality, drain, recovery, strain, grip, startEnergy). Neutral values
+// (1, or missing) change nothing. Online every machine applies the same slots.
+export function applyMod(a, mod) {
+  if (!mod || typeof mod !== 'object') return;
+  const k = (v) => (Number.isFinite(v) && v > 0 ? v : 1);
+  a.maxSpeed *= k(mod.speed);
+  a.accel *= k(mod.accel);
+  a.power *= k(mod.power);
+  a.powerMul = k(mod.power); // a person's pace comes from the press, so their power scales the shot itself
+  a.qualityMul = k(mod.quality);
+  const fx = a.staminaFx || NEUTRAL;
+  a.staminaFx = { ...fx, drain: fx.drain * k(mod.drain), recovery: fx.recovery * k(mod.recovery), strain: fx.strain * k(mod.strain), grip: fx.grip * k(mod.grip) };
+  if (Number.isFinite(mod.startEnergy) && mod.startEnergy < 1) {
+    a.energy = clamp(mod.startEnergy, 0.3, 1);
+    a.spent = (1 - a.energy) * 1.2;
+  }
+}
 
 function tiltDown(v, deg) {
   const sp = Math.hypot(v.x, v.y, v.z);
@@ -130,6 +186,19 @@ export class Game {
     this.gear = null;
     this.drill = null; // Academy: a ball machine feeds you and the drill judges each ball
     this.timeScale = 1; // slow motion (the Academy slows and freezes near contact)
+    this.toss = null; // the umpire's coin toss (see makeToss)
+    this.timeout = null; // the timeout being taken, or null
+    this.tcfg = null; // timeout rules for this match (rules.js timeoutRules), null = none
+    this.tstate = null; // timeouts used, the default one taken, the run of points against each team
+    this.ends = { near: 'a', far: 'b' }; // the venue end each team plays this game from
+    this.startEnds = { near: 'a', far: 'b' };
+    this.endsChange = true;
+    this.log = null; // the match record being written (match-record.js)
+    this.career = null; // Career-only match effects (career-match.js)
+    this.forfeited = null; // the side that retired
+    this.endReason = 'finished';
+    // presentation memos (never part of the simulation; see snapshot.js GAME_SKIP)
+    this.fx = { turnAt: 0, spun: null, coinAt: 0, tossSig: '', timeoutSig: '' };
 
     const nearPartnerKit = { ...KITS.near, name: 'PARTNER', number: '8', accent: '#d9f23a' };
     const farPartnerKit = { ...KITS.far, name: 'RIVAL', number: '4', accent: '#d9f23a' };
@@ -217,7 +286,14 @@ export class Game {
 
   newCharge() { return { holding: false, start: 0, power: 0, locked: null, pressT: -9, style: 'drive', family: 'drive', attack: false, aim: null }; }
 
-  newMatch({ difficulty = 'medium', bestOf = 1, seed = (Math.random() * 0x100000000) >>> 0, online = false, localSide = 'near', practice = false, doubles = false, stackSides = { near: 'right', far: 'right' }, stackingEnabled = online && doubles, startingRightPlayer = 0, names = null, diffProfile = null, gear = null, fuel = null, humans = null, localKey = null, startEnergy = 1 } = {}) {
+  // Architecture §3.3 adds: format { target, bestOf, winBy } (replaces bestOf),
+  // toss (undefined: a person calls when a match is on screen; null: decided
+  // at once; { human, callerSide, botPrefs, skippable, ceremony, callerKey }),
+  // endsChange, timeouts (undefined: the rules' defaults when a person plays,
+  // null: none), bots { far: [spec, spec?], near1: spec }, career, recordMeta
+  // { mode, sides } and mods { near: [mod, mod?], far: [...] } (gear, not Career).
+  newMatch({ difficulty = 'medium', bestOf = 1, seed = (Math.random() * 0x100000000) >>> 0, online = false, localSide = 'near', practice = false, doubles = false, stackSides = { near: 'right', far: 'right' }, stackingEnabled = online && doubles, startingRightPlayer = 0, names = null, diffProfile = null, gear = null, fuel = null, humans = null, localKey = null, startEnergy = 1,
+    format = null, toss, endsChange = true, timeouts, bots = null, career = null, recordMeta = null, mods = null } = {}) {
     if (online) {
       this.time = 0;
       this.clock = 0;
@@ -269,6 +345,7 @@ export class Game {
         : new BotBrain(athlete, this, online || athlete.side === 'near' ? DIFFICULTY.hard : d, this.rng);
       this.brains.set(athlete, brain);
     }
+    if (this.testPilotOn) this.testPilot(true);
     // everyone tires the same way; better players are fitter
     const rivalFit = online ? 1 : FITNESS[difficulty] ?? 1;
     // the attract-mode / test autoplayer gets the same body as a Hard CPU, so comparisons are fair
@@ -277,17 +354,51 @@ export class Game {
       const mine = athlete === this.near && !online;
       const fit = online ? 1 : athlete.side === 'far' ? rivalFit : athlete === this.near && !this.autoplay ? FITNESS.human : FITNESS.hard;
       initStamina(athlete, fit, mine && this.gear ? this.gear : NEUTRAL);
-      // career life: playing on low energy starts the match tired (offline only; career-life.js decides how tired)
+      // a tired start (offline only)
       if (mine && !this.autoplay && startEnergy < 1) { athlete.energy = Math.max(0.3, startEnergy); athlete.spent = (1 - startEnergy) * 1.2; }
     }
     for (const a of this.allAthletes()) a.stance = NO_STANCE;
     if (!online && d.style) for (const a of this.athletesFor('far')) a.stance = STANCES[d.style] || NO_STANCE;
+    for (const a of this.allAthletes()) {
+      a.qualityMul = 1; a.powerMul = 1;
+      if (a.matchFx) a.matchFx = null; // a Career body from an earlier match
+    }
+    if (!online && bots) this.applyBotSpecs(bots);
+    if (!online && mods) for (const a of this.activeAthletes()) applyMod(a, mods[a.side]?.[a.teamIndex]);
+    // Career-only match effects (effort, injuries, body language); null = the match is exactly as before
+    this.career = !online && career ? createCareerMatch(career, this) : null;
     this.bot = online ? null : this.brainOf(this.far);
     this.nearBot = online ? null : this.brainOf(this.near);
+    const fmt = normalizeFormat(format || { target: 11, bestOf, winBy: 2 });
+    // the match's one coin draw, where the first server always came from (later random values keep their place)
+    const coin = this.rng() < 0.5 ? 'heads' : 'tails';
     this.match = new Match({
-      bestOf, firstServer: this.rng() < 0.5 ? 'near' : 'far', doubles: this.doubles,
+      ...fmt, firstServer: coin === 'heads' ? 'near' : 'far', doubles: this.doubles,
       startingRightPlayer: online ? 0 : startingRightPlayer,
     });
+    this.ends = { near: 'a', far: 'b' };
+    this.startEnds = { near: 'a', far: 'b' };
+    this.endsChange = endsChange !== false;
+    this.timeout = null;
+    this.forfeited = null;
+    this.endReason = 'finished';
+    this.preRallyT = null;
+    this.rallyStartT = this.time;
+    // no timeouts in practice; a match with no person in it (attract mode, sims) has none unless asked
+    this.tcfg = practice ? null : timeoutRules(timeouts !== undefined ? timeouts : this.autoplay && !online ? null : undefined, { target: fmt.target });
+    // Career gives each player one medical timeout unless the spec says otherwise
+    if (this.tcfg && this.career && !Number.isInteger(timeouts?.medicalPerPlayer)) this.tcfg.medicalPerPlayer = 1;
+    this.tstate = { used: { near: 0, far: 0 }, defaultDone: false, medical: { near: [0, 0], far: [0, 0] }, run: { side: null, n: 0 } };
+    const n = this.doubles ? 2 : 1;
+    const team = (side) => Array.from({ length: n }, (_, i) => ({ id: `${side}${i}`, name: i ? 'PARTNER' : this.names[side] }));
+    this.log = new MatchLog({
+      mode: recordMeta?.mode || (online ? 'online' : practice ? 'practice' : career ? 'career' : 'quick'),
+      format: fmt, doubles: this.doubles, sides: recordMeta?.sides || { near: team('near'), far: team('far') },
+    });
+    this.fx = { turnAt: 0, spun: null, coinAt: 0, tossSig: '', timeoutSig: '' };
+    this.toss = this.makeToss(coin, toss, practice);
+    if (!this.toss.ceremony) this.resolveToss();
+    this.world?.setVenueEnd?.(!this.toss.ceremony && this.ends.near === 'b');
     this.stats = { near: mkStats(), far: mkStats(), longest: 0, rallies: 0 };
     this.paused = false;
     this.pending = null;
@@ -310,63 +421,353 @@ export class Game {
     this.ballHidden = false;
     this.placeForPoint();
     this.hud.matchStart(this);
-    // on TV: a real coin toss at the net first (who serves is already decided by the seed)
-    if (this.tv && !practice) this.beginToss();
-    else this.hud.call('GAME 1', this.online ? 'Online toss complete' : this.tossText(), '#dcf54a');
+    // the broadcast (umpire voice, commentary) for this match: read-only, its own random stream
+    this.fx.voice = { lastShot: { near: null, far: null }, special: { near: null, far: null } };
+    this.audio.matchStart?.({ seed: this.seed, names: [this.names.near, this.names.far], local: (online ? localSide : 'near') === 'far' ? 1 : 0 });
+    // the umpire's toss at the net first; without one it is already decided
+    if (this.toss.ceremony) this.beginToss();
+    else {
+      this.hud.call('GAME 1', this.online ? 'Warm-up' : this.tossLine(), '#dcf54a');
+      if (!practice) this.audio.pointFact?.(startFact(this.match, { online }));
+    }
   }
 
-  tossText() {
-    return this.match.server === 'near' ? 'You won the toss · Your serve' : `${this.names.far} won the toss · ${this.names.far} to serve`;
+  // Per-bot specs (architecture §3.3 bots): { level, style, traits, gamePlan }
+  // or a ready { profile }, by control key ('far' takes a list for both players).
+  applyBotSpecs(bots) {
+    for (const [key, value] of Object.entries(bots)) {
+      const list = Array.isArray(value) ? value : [value];
+      list.forEach((spec, i) => {
+        const k = key.endsWith('1') ? key : i ? `${key}1` : key;
+        if (!spec || !['near', 'near1', 'far', 'far1'].includes(k)) return;
+        const a = this.athleteOfKey(k), brain = this.brains.get(a);
+        if (!brain || brain instanceof Pilot || !this.activeAthletes().includes(a)) return;
+        const prof = spec.profile || (spec.level !== undefined ? AI.botProfileForLevel?.(spec.level, spec.style || 'allround', spec.traits || null) : null);
+        if (prof) {
+          brain.d = prof;
+          Object.assign(a, { maxSpeed: prof.speed, accel: prof.accel, power: prof.power });
+          a.stance = STANCES[prof.style] || NO_STANCE;
+          initStamina(a, prof.fitness ?? FITNESS.hard, NEUTRAL);
+          if (a === this.far) this.diff = prof;
+        }
+        if (spec.gamePlan) brain.setGamePlan?.(spec.gamePlan);
+      });
+    }
   }
 
   // ------------------------------------------------------------------ coin toss
-  // Both players meet at the net; you call heads and flip. The coin lands on
-  // your side of the court, then everyone walks back for the first serve.
+  // The umpire walks to the net post and the players meet him there. The
+  // calling team calls heads or tails, the umpire spins the coin (the result
+  // was decided before the spin), and the winner picks: serve, receive, an
+  // end, or defer. The other team takes what is left. Every step is match
+  // time, so online both machines and the server step through it together.
+  makeToss(coin, spec, practice) {
+    const online = this.online;
+    const human = { near: false, far: false };
+    if (online) for (const key of this.humanKeys) human[sideOfKey(key)] = true;
+    else {
+      const person = spec === undefined ? (this.tv ? 'near' : null) : spec?.human ?? null;
+      if (person === 'near' || person === 'far') human[person] = true;
+    }
+    const ceremony = !practice && (online || human.near || human.far || spec?.ceremony === true);
+    // no toss asked for and no one to show it to (sims, attract mode): near calls heads and the winner
+    // serves, so the coin alone picks the first server exactly as before tosses existed
+    const legacy = !online && !ceremony && spec == null;
+    const callerKey = online ? (this.humanKeys.includes(spec?.callerKey) ? spec.callerKey : this.humanKeys[0]) : null;
+    const caller = online ? sideOfKey(callerKey)
+      : spec?.callerSide === 'near' || spec?.callerSide === 'far' ? spec.callerSide : human.far && !human.near ? 'far' : 'near';
+    return {
+      phase: ceremony ? 'walk' : 'done', t0: this.time, ceremony, skippable: spec?.skippable !== false,
+      caller, callerKey, human,
+      // offline the coin is decided now; online the server flips it after the call
+      coin: online && ceremony ? null : coin, seedCoin: coin,
+      botCall: legacy ? AUTO_HUMAN.call : seededRandom((this.seed ^ TOSS.SALT) >>> 0)() < 0.5 ? 'heads' : 'tails',
+      call: null, auto: false, result: null, winner: null, unseen: legacy, // unseen: no toss anyone saw
+      picks: [], chooser: null, options: [], outcome: null, prompted: false,
+      prefs: legacy ? { near: { choice: 'serve', end: 'a', defer: false }, far: { choice: 'serve', end: 'b', defer: false } }
+        : { near: this.tossPrefs('near', spec), far: this.tossPrefs('far', spec) },
+    };
+  }
+
+  // A computer team's toss preferences: given, or by personality (a strong player receives, a beginner serves).
+  tossPrefs(side, spec) {
+    const given = spec?.botPrefs?.[side];
+    if (given) return { choice: given.choice ?? null, end: given.end === 'b' ? 'b' : 'a', defer: !!given.defer };
+    const d = this.brainOf(this.athleteOf(side))?.d || this.diff || DIFFICULTY.medium;
+    const strong = (d.react?.[0] ?? 0.2) <= DIFFICULTY.hard.react[0] + 1e-9;
+    return { choice: strong ? 'receive' : 'serve', end: 'a', defer: false };
+  }
+
+  // No ceremony (no one on screen, or a headless run): the same steps, decided at once.
+  resolveToss() {
+    const T = this.toss;
+    T.call = T.human[T.caller] ? AUTO_HUMAN.call : T.botCall;
+    T.auto = T.human[T.caller];
+    if (T.coin === null) T.coin = T.seedCoin;
+    T.result = T.coin;
+    T.winner = T.call === T.result ? T.caller : otherSide(T.caller);
+    for (let next = tossNext(T.winner, T.picks); next.chooser; next = tossNext(T.winner, T.picks)) {
+      const who = next.chooser;
+      T.picks.push({ side: who, choice: T.human[who] ? this.autoPick(next.options) : botTossPick(next.options, T.prefs[who]), auto: T.human[who] });
+    }
+    T.outcome = tossOutcome(T.picks);
+    T.phase = 'done';
+    T.t0 = this.time;
+    this.applyTossOutcome();
+  }
+
+  autoPick(options) {
+    if (options.includes(AUTO_HUMAN.choice)) return AUTO_HUMAN.choice;
+    const end = `end-${AUTO_HUMAN.end}`;
+    return options.includes(end) ? end : options.find((o) => o !== 'defer') || options[0];
+  }
+
+  applyTossOutcome() {
+    const o = this.toss.outcome;
+    this.match.setFirstServer(o.server);
+    this.startEnds = { ...o.ends };
+    this.ends = { ...o.ends };
+    this.log?.startGame(this.ends);
+  }
+
+  tossSpots() {
+    return this.activeAthletes().map((a) => [a, TOSS.SPOT_X - (a.teamIndex ? 0.75 : 0), a.sgn * (TOSS.SPOT_Z + (a.teamIndex ? 0.35 : 0))]);
+  }
+
   beginToss() {
-    const B = this.between;
+    const B = this.between, T = this.toss;
     B.phase = 'toss';
-    // the match-up card plays first, over the two of them shaking hands at the net
-    B.tossT = this.time + 2.3;
-    B.flipped = B.called = false;
-    for (const [a, x, z] of this.ceremonySpots()) {
+    T.phase = 'walk';
+    T.t0 = this.time;
+    for (const [a, x, z] of this.tossSpots()) {
       a.cancelSwing();
       Object.assign(a, { serveStance: false, readyStance: false, locked: false, gait: null, moveTarget: null, input: null, pose: 'relax' });
       a.placeAt(x, z);
     }
     this.ballHidden = true; // in the server's pocket until the toss is done
-    this.near.react('flip', B.tossT + 0.35);
     this.cut({ kind: 'toss' });
+    this.emitToss();
   }
 
-  updateToss(B) {
-    const t = this.time - B.tossT;
-    if (t < 0) return;
-    if (!B.announced) {
-      B.announced = true;
-      this.hud.call('COIN TOSS', `${this.names.near === 'You' ? 'You call' : this.names.near + ' calls'} heads`, '#dcf54a');
-    }
-    if (!B.flipped && t >= 0.85) {
-      B.flipped = true;
-      this.near.ballInHand(_v);
-      this.world?.flipCoin(_v, this.match.server === 'near');
-      this.audio?.coin?.();
-    }
-    if (!B.called && t >= 2.55) {
-      B.called = true;
-      this.hud.call(this.match.server === 'near' ? 'HEADS' : 'TAILS', this.tossText(), '#dcf54a');
-    }
-    if (t >= 3.9) this.endToss(false);
+  updateToss() {
+    const T = this.toss, t = this.time - T.t0;
+    if (T.phase === 'walk') {
+      if (t >= TOSS.INTRO) this.tossCallPhase();
+    } else if (T.phase === 'call') {
+      if (!T.human[T.caller]) { if (t >= TOSS.BOT_CALL) this.applyCall(T.botCall, false); } else if (!T.prompted && t >= TOSS.CALL_WINDOW) {
+        T.prompted = true;
+        this.umpireSays('PLEASE CALL', 'Heads or tails?', 'Please call heads or tails.', [['toss_prompt', null]]);
+        this.emitToss();
+      } else if (T.prompted && t >= TOSS.CALL_WINDOW + TOSS.CALL_GRACE) {
+        this.umpireSays('NO CALL', 'Heads is taken', 'No call. Heads is taken.', [['toss_nocall', null]]);
+        this.applyCall(AUTO_HUMAN.call, true);
+      }
+    } else if (T.phase === 'flip') {
+      // online the server's coin arrives a tick after the call; a run with no server uses the seeded one
+      if (T.coin === null && t >= TOSS.FLIP + TOSS.COIN_WAIT) T.coin = T.seedCoin;
+      if (T.coin !== null && t >= TOSS.FLIP) this.revealCoin();
+    } else if (T.phase === 'choose') {
+      const who = T.chooser;
+      if (!T.human[who]) { if (t >= TOSS.BOT_PICK) this.applyPick(who, botTossPick(T.options, T.prefs[who]), false); } else if (this.online) {
+        if (!T.prompted && t >= TOSS.PICK_WINDOW) {
+          T.prompted = true;
+          this.umpireSays('YOUR CHOICE', this.optionWords(T.options), 'Please make your choice.', [['toss_choice', null]]);
+          this.emitToss();
+        } else if (T.prompted && t >= TOSS.PICK_WINDOW + TOSS.PICK_GRACE) this.applyPick(who, T.options.find((o) => o !== 'defer'), true);
+      }
+    } else if (T.phase === 'done' && t >= TOSS.OUTRO) this.endToss();
   }
 
-  endToss(skipped) {
+  tossCallPhase() {
+    const T = this.toss;
+    T.phase = 'call';
+    T.t0 = this.time;
+    T.prompted = false;
+    const you = this.isLocalSide(T.caller);
+    this.umpireSays('COIN TOSS', you ? 'Call it in the air' : `${this.teamName(T.caller)} to call`,
+      you ? 'Please call it in the air.' : `${this.teamName(T.caller)}, call it in the air.`, [['toss_call', T.caller]]);
+    this.emitToss();
+  }
+
+  applyCall(call, auto) {
+    const T = this.toss;
+    T.call = call;
+    T.auto = auto;
+    T.phase = 'flip';
+    T.t0 = this.time;
+    T.prompted = false;
+    this.umpireSays(call.toUpperCase(), `${this.who(T.caller)} ${this.verb(T.caller, 'call')} ${call}`, null);
+    this.emitToss();
+  }
+
+  revealCoin() {
+    const T = this.toss;
+    T.result = T.coin;
+    T.winner = T.call === T.result ? T.caller : otherSide(T.caller);
+    const next = tossNext(T.winner, T.picks);
+    Object.assign(T, { chooser: next.chooser, options: next.options, phase: 'choose', t0: this.time, prompted: false });
+    const won = `${this.who(T.winner)} ${this.verb(T.winner, 'win')} the toss`;
+    this.umpireSays(T.result.toUpperCase(), won, `It is ${T.result}. ${won}. Serve, receive, end, or defer?`,
+      [[`toss_${T.result}`, null], ['toss_won', T.winner], ['toss_options', null]]);
+    this.emitToss();
+  }
+
+  // "You" for the person watching, else the team's name; verbs agree with it.
+  who(side) { return this.isLocalSide(side) ? 'You' : this.teamName(side); }
+  // (a team, "You" and the default "Opponents" take the plural verb)
+  verb(side, base) { return this.doubles || this.who(side) === 'You' || this.names[side] === 'Opponents' ? base : `${base}s`; }
+
+  applyPick(side, choice, auto) {
+    const T = this.toss;
+    T.picks.push({ side, choice, auto });
+    const who = this.who(side);
+    const line = choice === 'defer' ? `${who} ${this.verb(side, 'defer')}`
+      : choice === 'serve' ? `${who} will serve` : choice === 'receive' ? `${who} will receive`
+        : `${who} ${this.verb(side, 'take')} end ${choice.slice(4).toUpperCase()}`;
+    const next = tossNext(T.winner, T.picks);
+    if (next.chooser) {
+      Object.assign(T, { chooser: next.chooser, options: next.options, t0: this.time, prompted: false });
+      this.umpireSays(choice === 'defer' ? 'DEFER' : choice.toUpperCase().replace('-', ' '), line, `${line}.`, [[`pick_${choice}`, side]]);
+    } else {
+      Object.assign(T, { chooser: null, options: [], outcome: tossOutcome(T.picks), phase: 'done', t0: this.time });
+      this.applyTossOutcome();
+      const srv = T.outcome.server, mine = this.isLocalSide(srv);
+      const serveLine = mine ? 'Your serve' : `${this.teamName(srv)} to serve`;
+      this.umpireSays('TOSS', `${line} · ${serveLine}`, `${line}. ${mine ? 'You serve first' : `${this.teamName(srv)} to serve`}. Play.`,
+        [[`pick_${choice}`, side], ['toss_play', srv]]);
+    }
+    this.emitToss();
+  }
+
+  endToss() {
     const B = this.between;
-    if (!B.called) this.hud.call(this.match.server === 'near' ? 'HEADS' : 'TAILS', this.tossText(), '#dcf54a');
-    this.world?.clearCoin();
+    this.audio.pointFact?.(startFact(this.match, { online: this.online }));
     this.ballHidden = false;
     B.closeup = 2;
-    if (skipped) { this.placeForPoint(); return; }
     this.cut(null);
     this.beginWalk();
+  }
+
+  // Fast-forward everything that needs no person; a person's call or choice is never skipped.
+  skipToss() {
+    const T = this.toss;
+    if (!T || !T.skippable || this.online) return false;
+    for (let guard = 0; guard < 16; guard++) {
+      if (T.phase === 'walk') this.tossCallPhase();
+      else if (T.phase === 'call') { if (T.human[T.caller]) return true; this.applyCall(T.botCall, false); } else if (T.phase === 'flip') {
+        if (T.coin === null) return true; // online only
+        this.revealCoin();
+      } else if (T.phase === 'choose') {
+        if (T.human[T.chooser]) return true;
+        this.applyPick(T.chooser, botTossPick(T.options, T.prefs[T.chooser]), false);
+      } else { this.endToss(); return true; }
+    }
+    return true;
+  }
+
+  // A person calls heads or tails. key: the caller's control key (online); offline, you.
+  tossCall(call, key = null, fromNetwork = false) {
+    const T = this.toss;
+    if (!T || this.between?.phase !== 'toss' || T.phase !== 'call') return { ok: false, reason: 'not-now', message: 'There is no call to make now.' };
+    const k = key || (this.online ? this.localKey : 'near');
+    if (this.online && !this.humanKeys.includes(k)) return { ok: false, reason: 'not-player', message: 'Only a player in the match can call.' };
+    if (sideOfKey(k) !== T.caller || !T.human[T.caller]) return { ok: false, reason: 'not-caller', message: 'The other team calls the toss.' };
+    if (call !== 'heads' && call !== 'tails') return { ok: false, reason: 'bad-call', message: 'Call heads or tails.' };
+    if (this.online && !fromNetwork) {
+      this.sendOnlineInput?.({ type: 'toss-call', call, side: k });
+      return { ok: true, pending: true, message: `You called ${call}.` };
+    }
+    this.applyCall(call, false);
+    return { ok: true, message: `${call === 'heads' ? 'Heads' : 'Tails'} is called.` };
+  }
+
+  // The winner's (or the other team's) pick: 'serve' | 'receive' | 'end-a' | 'end-b' | 'defer'.
+  tossChoose(choice, key = null, fromNetwork = false) {
+    const T = this.toss;
+    if (!T || this.between?.phase !== 'toss' || T.phase !== 'choose') return { ok: false, reason: 'not-now', message: 'There is nothing to choose now.' };
+    const k = key || (this.online ? this.localKey : 'near');
+    if (this.online && !this.humanKeys.includes(k)) return { ok: false, reason: 'not-player', message: 'Only a player in the match can choose.' };
+    if (sideOfKey(k) !== T.chooser || !T.human[T.chooser]) return { ok: false, reason: 'not-chooser', message: 'The other team is choosing.' };
+    if (!TOSS_CHOICES.includes(choice) || !T.options.includes(choice)) return { ok: false, reason: 'bad-choice', message: `Choose ${this.optionWords(T.options)}.` };
+    if (this.online && !fromNetwork) {
+      this.sendOnlineInput?.({ type: 'toss-choose', choice, side: k });
+      return { ok: true, pending: true, message: 'Choice sent.' };
+    }
+    this.applyPick(T.chooser, choice, false);
+    return { ok: true, message: 'Choice made.' };
+  }
+
+  // Online: the server's coin (applied from a tick frame on every machine).
+  tossFlip(result) {
+    const T = this.toss;
+    if (T && T.phase === 'flip' && T.coin === null && (result === 'heads' || result === 'tails')) T.coin = result;
+  }
+
+  // What the toss looks like to the UI (no coin before it lands).
+  tossView() {
+    const T = this.toss;
+    if (!T) return null;
+    const local = this.online ? sideOfKey(this.localKey) : this.autoplay ? null : 'near';
+    const mine = (side) => !!local && side === local && T.human[side] && (!this.online || this.humanKeys.includes(this.localKey));
+    const active = this.between?.phase === 'toss';
+    let prompt = null;
+    if (active && T.phase === 'call' && mine(T.caller)) prompt = 'call';
+    else if (active && T.phase === 'choose' && mine(T.chooser)) prompt = 'choose';
+    const t = this.time - T.t0;
+    const window = T.phase === 'call' ? TOSS.CALL_WINDOW : this.online ? TOSS.PICK_WINDOW : null;
+    return {
+      phase: T.phase, active, ceremony: T.ceremony, caller: T.caller, call: T.call,
+      result: T.result, winner: T.winner, chooser: T.chooser, options: [...T.options],
+      picks: T.picks.map((p) => ({ ...p })), outcome: T.outcome && { server: T.outcome.server, ends: { ...T.outcome.ends } },
+      prompt, prompted: T.prompted, local,
+      secondsLeft: prompt && window !== null ? Math.max(0, (T.prompted ? window + (T.phase === 'call' ? TOSS.CALL_GRACE : TOSS.PICK_GRACE) : window) - t) : null,
+      ends: { ...this.ends },
+    };
+  }
+
+  emitToss() {
+    const v = this.tossView();
+    if (!v) return;
+    const sig = `${v.phase}|${v.active}|${v.chooser}|${v.options.join()}|${v.prompted}|${v.call}|${v.result}|${v.picks.length}`;
+    if (sig === this.fx.tossSig) return;
+    this.fx.tossSig = sig;
+    this.onToss?.(v);
+  }
+
+  tossLine() {
+    const T = this.toss;
+    if (!T?.outcome) return '';
+    const you = (side) => this.isLocalSide(side);
+    const serve = you(T.outcome.server) ? 'Your serve' : `${this.teamName(T.outcome.server)} to serve`;
+    if (T.unseen) return serve; // no toss was played (the first match): only who serves
+    const won = you(T.winner) ? 'You won the toss' : `${this.teamName(T.winner)} won the toss`;
+    return `${won} · ${serve}`;
+  }
+
+  optionWords(options) {
+    const w = { serve: 'serve', receive: 'receive', 'end-a': 'end A', 'end-b': 'end B', defer: 'defer' };
+    const list = options.map((o) => w[o]);
+    return list.length > 1 ? `${list.slice(0, -1).join(', ')} or ${list.at(-1)}` : list.join('');
+  }
+
+  // Is this side the person watching (you offline, your team online)?
+  isLocalSide(side) {
+    return this.online ? sideOfKey(this.localKey) === side : !this.autoplay && side === 'near';
+  }
+
+  teamName(side) {
+    const n = this.names[side];
+    return !this.online && side === 'near' && n === 'You' ? 'You' : n;
+  }
+
+  // The umpire's line: on screen, and spoken in the rulebook's words.
+  // cues: the recorded umpire's lines for it, in order ([event, side] pairs; side names the team, or null);
+  // without recorded lines (or before they load) the spoken text is read by the browser's voice instead.
+  umpireSays(big, sub, spoken, cues = null) {
+    this.hud.call(big, sub, '#dcf54a');
+    if (!spoken && !cues) return;
+    const list = cues && cues.map(([ev, side]) => ({ ev, side: side || null, team: side ? this.names[side] : null, you: !!side && this.isLocalSide(side) }));
+    this.audio.umpire?.(spoken || '', list);
   }
 
   // ------------------------------------------------------------------ points
@@ -457,6 +858,7 @@ export class Game {
     this.between = null;
     this.state = 'preServe';
     this.stateT = this.time;
+    if (this.fx) this.fx.serveWarned = false;
     const sk = keyOf(this.serverAthlete());
     if (!this.charges[sk].holding) this.resetCharge(sk);
     this.rallyShots = 0;
@@ -465,7 +867,9 @@ export class Game {
     this.world?.clearMarks();
     this.landing = null;
     this.hud.score(this);
-    this.hud.serveCall(m.callout(), this.isServingPlayerControlled(), m.server, m.serverNumber, m.serverPlayer);
+    // online, every human counts as player-controlled; the serve hint is for the one on this screen only
+    const mine = this.online ? keyOf(this.serverAthlete()) === this.localKey : this.isServingPlayerControlled();
+    this.hud.serveCall(m.callout(), mine, m.server, m.serverNumber, m.serverPlayer);
     this.audio.callScore(m.callout(), m.server);
     // you released the serve while still bouncing the ball
     const q = this.queuedServe;
@@ -476,9 +880,12 @@ export class Game {
   startServe(ath, shot) {
     if (this.state !== 'preServe' || this.serverAthlete() !== ath) return;
     this.state = 'serving';
+    this.audio.rallyStart?.(); // the commentators fall silent for the rally
     ath.locked = true;
     ath.commitServe(this.time, shot);
     this.ref.start(ath.side, this.match.serverX());
+    this.rallyStartT = this.time;
+    this.log?.serve();
     this.recorder?.mark();
     this.hud.hideServeCall();
   }
@@ -856,22 +1263,32 @@ export class Game {
     for (const action of frame.actions) {
       if (action.type === 'press') this.pressShot(action.style, action.side, true, { attack: action.attack, aim: action.aim });
       else if (action.type === 'release') this.releaseShot(action.side, true);
+      else if (action.type === 'toss-call') this.tossCall(action.call, action.side, true);
+      else if (action.type === 'toss-choose') this.tossChoose(action.choice, action.side, true);
+      else if (action.type === 'toss-flip') this.tossFlip(action.result);
+      else if (action.type === 'timeout' && this.humanKeys.includes(action.side)) this.callTimeout(sideOfKey(action.side), true);
+      else if (action.type === 'resume' && this.humanKeys.includes(action.side)) this.resumeTimeout(sideOfKey(action.side), true);
+      else if (action.type === 'test-point' && this.humanKeys.includes(action.side)) this.testPoint(sideOfKey(action.side)); // the server stamps these only under PB_TEST=1
     }
     this.update(1 / 60);
     return true;
   }
 
-  // Enter / a press between points: skip the walk back, or the replay.
+  // Enter / a press between points: skip the walk back, or the replay. A
+  // person's toss decision is never skipped, and a timeout only after its minimum.
   skip() {
     if (this.state === 'replay') { this.stopReplay(); return; }
     if (this.state !== 'dead' || this.pending || this.time - this.stateT < 0.5) return;
     const B = this.between;
     if (B.ceremony) { if (B.phase !== 'tap') this.finishMatch(); return; }
-    if (B.phase === 'toss') { this.endToss(true); return; }
+    if (B.phase === 'toss') { this.skipToss(); return; }
+    if (B.phase === 'timeout') { this.resumeTimeout(this.online ? this.localSide : 'near'); return; }
+    if (B.phase === 'change') { this.beginWalk(); return; }
     if (B.phase === 'react' || B.phase === 'walk') this.jumpToRoutine();
   }
 
   onBotLetsGo(ath) {
+    this.log?.letGo(ath.side, ath.teamIndex);
     if (ath === this.near && this.humanControlled) this.hud.feedback('GOOD LEAVE', 'OUT', '#9fd3ff');
   }
 
@@ -881,6 +1298,21 @@ export class Game {
     const routine = this.state === 'dead' && this.between?.phase === 'routine';
     for (const a of this.activeAthletes()) {
       a.readyStance = live || (a.side === rcv && (this.state === 'preServe' || (routine && !a.moveTarget && a.pose === null)));
+    }
+  }
+
+  // Online only (offline nobody is kept waiting): the 10-second rule. The server's screen is warned at 5 seconds;
+  // at 10 it is a fault, so a player who walks away cannot hold the match at the serve forever.
+  serveClock() {
+    const left = SERVE_CLOCK - (this.time - this.stateT);
+    if (left <= 0) {
+      this.ref.live = true; // the point was armed at the score call; endRally ends live points only
+      this.endRally(this.match.server, 'FAULT · LATE SERVE', 'fault', 'Not served within 10 seconds of the score call');
+      return;
+    }
+    if (left <= 5 && this.fx && !this.fx.serveWarned) {
+      this.fx.serveWarned = true;
+      if (keyOf(this.serverAthlete()) === this.localKey) this.hud.flash('SERVE NOW · 5 SECONDS');
     }
   }
 
@@ -912,7 +1344,13 @@ export class Game {
     this.plantFeet();
     const live = this.state === 'rally';
     for (const athlete of this.activeAthletes()) tickStamina(athlete, dt, live);
+    if (this.career) for (const athlete of this.activeAthletes()) this.career.tick?.(athlete, dt, live);
+    // the stat sheet's kitchen time: a foot in the kitchen while the ball is live
+    if (live && this.log && !this.drill) {
+      for (const a of this.activeAthletes()) if (toeDepth(a) < COURT.nvz && Math.abs(a.pos.x) <= COURT.halfW + 0.05) this.log.addKitchen(a.side, a.teamIndex, dt);
+    }
     this.constrainServer();
+    if (this.online && !this.practice && this.state === 'preServe') this.serveClock();
     if (this.ballHeld) this.holdBall();
 
     const n = Math.max(1, Math.ceil(dt / SUBSTEP));
@@ -930,6 +1368,7 @@ export class Game {
     this.updateIndicators();
     this.footSounds();
     if (!this.online && (this.state !== 'dead' || this.time - this.rallyEndT < 1.6)) this.recorder?.record(this.time);
+    this.syncWorld(dt);
   }
 
   // After the match the players stay where they are, breathing.
@@ -939,6 +1378,49 @@ export class Game {
       a.update(dt, this.time);
       a.updatePose(dt, this.time, this.lookFor(a));
     }
+    this.syncWorld(dt);
+  }
+
+  // Presentation that follows the match state (never the other way round):
+  // the venue's ends, the umpire and his coin. Online it runs on new ticks only.
+  syncWorld(dt) {
+    const w = this.world;
+    if (!w) return;
+    this.syncVenue(w);
+    const u = w.umpire;
+    if (!u) return;
+    const B = this.between, T = this.toss;
+    if (this.state === 'dead' && B?.phase === 'toss' && T?.ceremony) {
+      u.goTo(TOSS.UMPIRE_X, 0, -Math.PI / 2);
+      // the spin starts at the call; the coin leaves his thumb a moment later
+      if (T.phase === 'flip' && this.fx.spun !== T.t0) {
+        this.fx.spun = T.t0;
+        this.fx.coinAt = this.time + TOSS.RELEASE;
+        u.spin(this.time);
+      }
+      if (this.fx.coinAt && this.time >= this.fx.coinAt) {
+        this.fx.coinAt = 0;
+        u.ballInHand(_v);
+        w.flipCoin(_v, T.coin === null ? null : T.coin === 'heads', { x: -0.3, z: 0 });
+        this.audio.coin?.();
+      }
+      if (T.coin !== null) w.setCoinResult?.(T.coin === 'heads');
+    } else {
+      if (this.fx.spun !== null) { this.fx.spun = null; this.fx.coinAt = 0; w.clearCoin(); }
+      u.goHome();
+    }
+    // he watches the coin, else the ball (the world moves him once per frame)
+    const look = this.fx.spun !== null && w.coinPos() ? w.coinPos() : this.ball.py > 0 && this.state !== 'over' ? _v.set(this.ball.px, this.ball.py, this.ball.pz) : null;
+    u.watch?.(look);
+  }
+
+  // The venue turns (behind a wipe) to match the ends this game is played from.
+  syncVenue(w) {
+    if (!w.setVenueEnd || !this.ends || this.between?.phase === 'toss') return;
+    const want = this.ends.near === 'b';
+    if (!!w.venueFlipped === want) { this.fx.turnAt = 0; return; }
+    if (!this.fx.turnAt) { this.hud.wipe(); this.fx.turnAt = this.time + WIPE; return; }
+    if (this.time >= this.fx.turnAt) { this.fx.turnAt = 0; w.setVenueEnd(want); }
   }
 
   // Where each player looks: the ball, except between points.
@@ -949,7 +1431,9 @@ export class Game {
     if (this.state === 'over' || this.between?.phase === 'tap') return out.copy(this.athleteOf(otherSide(a.side)).parts.head.position);
     if (this.between?.phase === 'toss') {
       const c = this.world?.coinPos();
-      return c ? out.copy(c) : out.set(this.near.pos.x, 1.1, this.near.pos.z - this.near.sgn * 0.3);
+      if (c) return out.copy(c);
+      const u = this.world?.umpire;
+      return u ? out.copy(u.parts.head.position) : out.set(TOSS.UMPIRE_X, 1.65, 0);
     }
     const r = a.reaction?.kind;
     if (a.gait === 'walk' && a.moveTarget) return out.set(a.pos.x + a.fwd.x * 4, 1.0, a.pos.z + a.fwd.z * 4);
@@ -1038,11 +1522,15 @@ export class Game {
     const isServe = sw.kind === 'serve';
     if (this.doubles && !isServe && ref.hits === 1 && a.side === this.match.receiver && a !== this.receiverAthlete()) {
       sw.hit = true;
-      this.endRally(a.side, 'FAULT · WRONG RECEIVER', 'fault');
+      this.log?.land(b.px, b.pz);
+      this.endRally(a.side, 'FAULT · WRONG RECEIVER', 'fault', null, a);
       return;
     }
     const C = { x: b.px, y: b.py, z: b.pz };
     const volley = !isServe && ref.bounces === 0;
+    // for the stat sheet (read only): shots before this one, the incoming pace, the shot's name
+    const hitsBefore = ref.hits, inSpeed = ballSpeed(b);
+    let shotLabel = null;
     let posErr = 0;
     const timedErr = sw.idealT === undefined ? 0 : Math.abs(sw.contactT - sw.idealT);
     const W = this.timingScale();
@@ -1067,12 +1555,14 @@ export class Game {
         posErr = 0.9;
         a.energy = Math.max(0, (a.energy ?? 1) - 0.04);
         addStrain(a, 0.3);
+        this.career?.effort?.(a, 'dive', 0.3);
       }
       const off = Math.hypot(C.x - sw.C.x, C.y - sw.C.y, C.z - sw.C.z);
       // nobody plays a ball that has already gone past them (a tweener aside)
       const passed = (C.z - a.pos.z) * a.sgn > (sw.tweener ? 0.8 : 0.35 + 0.15 * (W - 1));
       if (!ref.live || posErr > 1.05 || passed || off > 0.5 || C.y > 2.6 || C.y < 0.04 || C.z * a.sgn < 0 || timedErr > 0.28 * Math.max(1, W)) {
         sw.whiff = true;
+        this.log?.whiff(a.side);
         if (a.side === this.localSide && this.humanControlled) {
           const miss = passed ? 'TOO LATE' : posErr > 1.05 ? 'OUT OF REACH' : timedErr > 0.28 * Math.max(1, W) ? (sw.contactT < sw.idealT ? 'TOO EARLY' : 'TOO LATE') : 'MISSED';
           this.hud.feedback(miss, '', '#ff8a65');
@@ -1108,14 +1598,14 @@ export class Game {
       const cc2 = this.charges[keyOf(a)];
       const attack = !isServe && cc2.attack && cc2.pressT > a.lastHitT;
       wasAttack = !!attack;
-      q = isServe ? 0.95 : humanQuality({
+      q = isServe ? 0.95 * serveQualityMul(a) : humanQuality({
         prep: reflex ? 0 : sw.idealT !== undefined ? 0.4 - (Math.max(0, timedErr - 0.06 * W) * 1.6) / W : sw.contactT - this.charges[keyOf(a)].pressT, posErr,
         inSpeed: style === 'slice' ? ballSpeed(b) * 0.6 : ballSpeed(b), contactY: C.y, pace,
         moving: Math.hypot(a.vel.x, a.vel.z), backhand: sw.hand < 0 && kind !== 'smash', attack,
       });
-      if (!isServe) q *= qualityFactor(a) * this.balanceFactor(a, posErr, sw);
+      if (!isServe) q *= qualityFactor(a) * this.balanceFactor(a, posErr, sw) * (a.qualityMul ?? 1);
       swingCost(a, pace, kind === 'smash');
-      shot = executePaced(C, target, pace, q, HUMAN_PROFILE, kind, style, this.controls.safe, this.rng);
+      shot = executePaced(C, target, pace, q, HUMAN_PROFILE, kind, style, this.controls.safe, this.rng, (a.powerMul ?? 1) * (this.career ? humanPowerMul(a) : 1));
       label = isServe ? sw.shot.label || pacedLabel({ kind, sol: shot.sol, target, myDepth: a.depth, volley })
         : shotName({
           family: this.charges[keyOf(a)].family, attack, kind, sol: shot.sol, target, myDepth: a.depth, volley,
@@ -1123,13 +1613,14 @@ export class Game {
         });
       if (!isServe) label = styleTag(style, label);
       if (!isServe && sw.erne) q = Math.min(1, q * 1.08); // an erne you get to is a put-away chance
-      specName = labelSpec(label.replace(/^(Slice|Flat|Topspin|Chop) /, ''));
+      shotLabel = label.replace(/^(Slice|Flat|Topspin|Chop) /, '');
+      specName = labelSpec(shotLabel);
       if (a === this.near) this.nearBot?.noteShot?.(specName, target.x);
       // a press made during the serve motion carries over to the return
       if (isServe && this.charges[keyOf(a)].holding) this.charges[keyOf(a)].pressT = this.time + 1e-6;
     } else {
       const lead = sw.contactT - sw.commitT;
-      q = isServe ? 0.95 : shotQuality({ lead, posErr, inSpeed: ballSpeed(b), contactY: C.y, spec: specName }) * qualityFactor(a) * this.balanceFactor(a, posErr, sw);
+      q = isServe ? 0.95 * serveQualityMul(a) : shotQuality({ lead, posErr, inSpeed: ballSpeed(b), contactY: C.y, spec: specName }) * qualityFactor(a) * this.balanceFactor(a, posErr, sw) * (a.qualityMul ?? 1);
       if (!isServe && sw.dove) { specName = 'reset'; target = { x: target.x * 0.4, z: -a.sgn * 3.5 }; }
       else if (!isServe && sw.tweener) { specName = 'lob'; target = { x: target.x * 0.5, z: -a.sgn * 4.6 }; q *= 0.85; }
       swingCost(a, (SHOTS[specName]?.vmax ?? 12) / 25, specName === 'smash');
@@ -1141,7 +1632,10 @@ export class Game {
       if (human) label = special;
       else if (this.tv) this.hud.flash(special.toUpperCase());
     }
-    if (!isServe && (sw.lunge ?? 0) > 0.2) addStrain(a, 0.12 * sw.lunge);
+    if (!isServe && (sw.lunge ?? 0) > 0.2) {
+      addStrain(a, 0.12 * sw.lunge);
+      this.career?.effort?.(a, 'lunge', sw.lunge); // the lunge's length in metres
+    }
     let v = shot.v;
     const errMode = sw.shot && sw.shot.errMode;
     if (errMode === 'net') v = tiltDown(v, rand(2.5, 4.5, this.rng));
@@ -1170,6 +1664,17 @@ export class Game {
     const st = this.stats[a.side];
     st.shots++;
     st.fastest = Math.max(st.fastest, speed);
+    if (this.fx.voice) {
+      this.fx.voice.lastShot[a.side] = shotKind({ serve: isServe, hitsBefore, volley, label: human ? shotLabel : null, spec: specName, inSpeed });
+      this.fx.voice.special[a.side] = special;
+    }
+    if (this.log && !this.drill) {
+      this.log.shot({
+        side: a.side, player: a.teamIndex, backhand: !isServe && sw.hand < 0, y: C.y, x: C.x, z: C.z, speed,
+        kind: shotKind({ serve: isServe, hitsBefore, volley, label: human ? shotLabel : null, spec: specName, inSpeed }),
+        special: specialCode(special),
+      });
+    }
     const hitAttack = wasAttack;
     const perfect = human && !isServe && sw.idealT !== undefined && timingLabel(sw.contactT - sw.idealT, W).text === 'PERFECT';
     this.audio.hit(specName, speed, C.x, C.z, { attack: hitAttack || specName === 'smash', perfect });
@@ -1206,6 +1711,7 @@ export class Game {
         this.world?.addMark(ev.bounceX, ev.bounceZ, out);
         this.audio.lineBall(ev.bounceX, ev.bounceZ, out);
         this.landing = null;
+        this.log?.land(ev.bounceX, ev.bounceZ);
         const r = this.ref.onBounce(ev.bounceX, ev.bounceZ);
         if (r) this.endRally(r.loser, r.reason, r.kind);
       }
@@ -1237,7 +1743,8 @@ export class Game {
       if (dx * dx + dz * dz < r * r) {
         b.vx *= -0.25; b.vz *= -0.25; b.vy = Math.min(b.vy, 0) * 0.3;
         this.audio.bodyHit();
-        this.endRally(a.side, 'BODY SHOT', 'error');
+        this.log?.land(b.px, b.pz);
+        this.endRally(a.side, 'BODY SHOT', 'error', null, a);
         return;
       }
     }
@@ -1275,12 +1782,12 @@ export class Game {
       const since = this.time - a.lastVolleyT;
       if (since < 0 || since > 1.5 || (since > 0.25 && a.speed < 0.3)) continue;
       if (toeDepth(a) >= COURT.nvz || Math.abs(a.pos.x) > COURT.halfW + 0.05) continue;
-      if (this.ref.live) { this.endRally(a.side, 'NVZ FAULT', 'fault', 'Momentum carried into the kitchen'); return; }
+      if (this.ref.live) { this.endRally(a.side, 'NVZ FAULT', 'fault', 'Momentum carried into the kitchen', a); return; }
       // the rally just ended on this volley: the momentum fault still stands
       const B = this.between;
       if (B && !B.momentumChecked && this.time - this.rallyEndT < 1.5 && B.winner === a.side && !B.res?.matchWon) {
         B.momentumChecked = true;
-        this.reverseLastRally(a.side);
+        this.reverseLastRally(a.side, a);
         return;
       }
     }
@@ -1288,7 +1795,7 @@ export class Game {
 
   // Eat or drink between points (offline, your player only, a few per match).
   canUseFuel(id) {
-    return !this.online && !this.autoplay && this.state === 'dead' && !this.between?.ceremony && this.between?.phase !== 'toss' &&
+    return !this.online && !this.autoplay && this.state === 'dead' && !!this.between && !this.between.ceremony && this.between.phase !== 'toss' &&
       (this.fuel[id] || 0) > 0 && this.fuelUsed < FUEL_PER_MATCH;
   }
 
@@ -1302,9 +1809,25 @@ export class Game {
     return true;
   }
 
-  endRally(loser, reason, kind, detail = null) {
+  // who: the athlete the result is down to when it is not the last hitter
+  // (hit by the ball, the wrong receiver, momentum into the kitchen).
+  // ---- test-only shortcuts (main.js exposes them only with ?test=1 in the URL) ----
+  // a strong bot plays every side a person would control, so a whole match plays itself
+  testPilot(on = true) {
+    this.testPilotOn = on;
+    for (const [ath, brain] of this.brains || []) if (on && brain instanceof Pilot) this.brains.set(ath, new BotBrain(ath, this, DIFFICULTY.hard, this.rng));
+  }
+  // end the rally in progress (or the next one) for this side: the score, the calls and the match end all run as normal
+  testPoint(winner = 'near') {
+    if (this.state === 'over' || this.between) return false; // one point at a time: the last one's reactions first
+    this.ref.live = true; // between rallies too: the point is given as if it had been played
+    this.endRally(otherSide(winner), 'WINNER', 'winner');
+    return true;
+  }
+  endRally(loser, reason, kind, detail = null, who = null) {
     if (!this.ref.live) return;
     this.preRallyMatch = cloneMatch(this.match);
+    this.preRallyT = clonePlain(this.tstate);
     this.ref.live = false;
     const winner = otherSide(loser);
     this.state = 'dead';
@@ -1337,17 +1860,71 @@ export class Game {
     this.between = {
       phase: 'react', winner, loser, kind, reason, res, shots: this.rallyShots,
       ceremony: !!res.matchWon, closeup: 0, gaveBall: false,
+      pending: null, // a timeout to take when the reactions are over
+      breakNext: false, // a game just ended: the break and the change of ends come first
     };
+    this.afterRally(this.between, res, winner, loser);
+    this.recordRally(winner, loser, reason, kind, who);
+    this.career?.rallyEnd?.({ winner, loser, reason, kind, shots: this.rallyShots, res: { ...res } });
     this.hud.call(reason, this.resultLine(res, winner, detail), winner === (this.online ? this.localSide : 'near') ? '#7dffa0' : '#ff7a6b');
     this.hud.score(this);
     this.hud.replayHint(!this.online && !!this.recorder && !res.matchWon);
     this.hud.clearFeedback?.();
     this.landing = null;
     this.audio.rallyEnd(reason, kind, winner, this.rallyShots, res);
+    if (!this.practice && !this.drill && this.preRallyMatch) {
+      const v = this.fx.voice;
+      this.audio.pointFact?.(pointFact(this.preRallyMatch, this.match, { reason, kind, winner, res, detail, shots: this.rallyShots, lastShot: v?.lastShot, special: v?.special }, { online: this.online }));
+      if (v) v.special = { near: null, far: null };
+    }
     this.world?.crowd?.react(!!res.gameWon || this.rallyShots >= 12);
     this.onRallyEnd?.({ winner, loser, reason, kind, shots: this.rallyShots });
     this.resetCharge();
-    if (this.online && !this.between.ceremony) this.jumpToRoutine();
+    // online points restart at once, unless a timeout is due (it waits out the momentum window like offline)
+    const B = this.between;
+    if (this.online && !B.ceremony && !B.pending && !B.breakNext) this.jumpToRoutine();
+  }
+
+  // After a rally: runs of points, the default timeout, a computer team's timeout, the break after a game.
+  afterRally(B, res, winner, loser) {
+    if (this.practice || res.matchWon) return;
+    const T = this.tstate;
+    if (res.point) T.run = T.run.side === winner ? { side: winner, n: T.run.n + 1 } : { side: winner, n: 1 };
+    if (res.gameWon) { B.breakNext = true; return; }
+    const cfg = this.tcfg, m = this.match;
+    if (!cfg) return;
+    if (cfg.defaultAt && !T.defaultDone && res.point && m.score[winner] === cfg.defaultAt && m.score[loser] < cfg.defaultAt) {
+      T.defaultDone = true;
+      B.pending = { kind: 'default', side: null };
+      return;
+    }
+    // a computer team stops the other side's run of points with its timeout
+    if (res.point && T.run.side === winner && T.run.n >= cfg.botRun && !this.teamHasPerson(loser) &&
+      T.used[loser] < cfg.perTeamPerGame && m.score[loser] <= m.score[winner]) {
+      B.pending = { kind: 'player', side: loser, bot: true };
+    }
+  }
+
+  // Does a person decide for this team (call timeouts, choose at the toss)?
+  teamHasPerson(side) {
+    return this.online ? this.humanKeys.some((k) => sideOfKey(k) === side) : side === 'near' && !this.autoplay;
+  }
+
+  // The stat sheet's rally entry (read-only: nothing here touches play).
+  recordRally(winner, loser, reason, kind, who) {
+    if (!this.log || this.drill) return;
+    const ref = this.ref, credit = kind === 'winner' ? winner : loser;
+    const by = who ? who.teamIndex : ref.lastHitter === credit ? ref.lastAthlete ?? 0 : 0;
+    const b = this.ball;
+    let nearest = 0, best = Infinity;
+    for (const a of this.athletesFor(winner)) {
+      const d = Math.hypot(a.pos.x - b.px, a.pos.z - b.pz);
+      if (d < best) { best = d; nearest = a.teamIndex; }
+    }
+    this.log.rallyEnd({
+      game: this.match.gameNo, server: this.preRallyMatch?.server ?? this.match.server, winner, loser, reason, kind,
+      shots: this.rallyShots, secs: this.time - this.rallyStartT, startEnd: this.ends.near, by, nearest,
+    });
   }
 
   resultLine(res, winner, detail) {
@@ -1363,10 +1940,13 @@ export class Game {
 
   // A volley won the rally, but the volleyer's momentum then carried them
   // into the kitchen: under the rules that's still their fault.
-  reverseLastRally(volleyer) {
+  reverseLastRally(volleyer, ath = null) {
     const B = this.between;
     if (!B || !this.preRallyMatch || this.practice) return;
     Object.assign(this.match, cloneMatch(this.preRallyMatch));
+    // a timeout already under way stays; otherwise what comes next is worked out again below
+    const settled = B.phase === 'timeout' || B.phase === 'change';
+    if (this.preRallyT && !settled) this.tstate = clonePlain(this.preRallyT);
     const winner = otherSide(volleyer);
     const res = this.match.rallyWon(winner);
     const s = this.stats;
@@ -1377,6 +1957,14 @@ export class Game {
     else s[B.loser].errors = Math.max(0, s[B.loser].errors - 1);
     s[volleyer].faults++;
     Object.assign(B, { winner, loser: volleyer, kind: 'fault', reason: 'NVZ FAULT', res, ceremony: !!res.matchWon });
+    // what comes next (a timeout, the end of a game) follows the corrected score
+    if (!settled) {
+      B.pending = null;
+      B.breakNext = false;
+      this.afterRally(B, res, winner, volleyer);
+    }
+    this.log?.reverse(volleyer, ath?.teamIndex ?? 0);
+    this.audio.umpire?.('', [{ ev: 'momentum', team: null, you: false }]);
     this.hud.call('NVZ FAULT', this.resultLine(res, winner, 'Momentum carried into the kitchen'), winner === (this.online ? this.localSide : 'near') ? '#7dffa0' : '#ff7a6b');
     this.hud.score(this);
   }
@@ -1425,7 +2013,17 @@ export class Game {
     if (B.phase === 'toss') {
       this.updateToss(B);
     } else if (B.phase === 'react') {
-      if (t >= (B.ceremony ? 2.2 : WALK_AT)) this.beginWalk();
+      // a timeout or the break after a game waits until a momentum fault can no longer reverse the rally
+      const due = !B.ceremony && (B.pending || B.breakNext);
+      const wait = B.ceremony ? 2.2 : due ? Math.max(BREAK.MOMENTUM, this.tv ? CLOSEUP_END : 0) : WALK_AT;
+      if (t >= wait && !(due && this.pending)) this.beginWalk();
+    } else if (B.phase === 'timeout') {
+      this.updateTimeout(B);
+    } else if (B.phase === 'change') {
+      if (this.time - B.changeT >= BREAK.TURN) this.beginWalk();
+    } else if (!B.ceremony && ((B.breakNext && !B.nextGame) || B.pending) && (B.phase === 'walk' || B.phase === 'routine')) {
+      // a late momentum call ended the game or brought a timeout due
+      this.beginWalk();
     } else if (B.phase === 'walk' || B.phase === 'routine') {
       if (B.held && (t >= CLOSEUP_END - 0.6 || B.closeup === 2)) {
         const [a, x, z] = B.targets.find(([w]) => w === B.held);
@@ -1449,12 +2047,18 @@ export class Game {
     } else if (B.phase === 'tap') this.updateTap(B);
   }
 
-  // A new game starts once the walk back begins (the score bug shows the
-  // finished game until then).
+  // A new game starts at the change of ends (the score bug shows the
+  // finished game until then): the teams swap venue ends if they change.
   nextGame(B) {
     if (!B.res?.gameWon || B.res.matchWon || B.nextGame) return;
     B.nextGame = true;
     this.match.startNextGame();
+    const T = this.tstate;
+    T.used = { near: 0, far: 0 };
+    T.defaultDone = false;
+    T.run = { side: null, n: 0 };
+    if (this.endsChange) this.ends = { near: this.ends.far, far: this.ends.near };
+    this.log?.startGame(this.ends);
     for (const athlete of this.activeAthletes()) gameBreak(athlete);
     this.hud.score(this);
     this.hud.call(`GAME ${this.match.gameNo}`, this.online ? `${this.names[this.match.server]} to serve` : this.match.server === 'near' ? 'Your serve' : `${this.names.far} to serve`, '#dcf54a');
@@ -1462,6 +2066,9 @@ export class Game {
 
   beginWalk() {
     const B = this.between;
+    // a finished game: the break and the change of ends; a timeout that is due
+    if (!B.ceremony && B.breakNext && !B.nextGame) { this.startTimeout(this.tcfg?.betweenGames ? 'between' : 'change', null); return; }
+    if (!B.ceremony && B.pending) { const p = B.pending; this.startTimeout(p.kind, p.side, p.player ?? null); return; }
     this.nextGame(B);
     B.phase = 'walk';
     B.walkT = this.time;
@@ -1473,6 +2080,233 @@ export class Game {
         a.pose = 'relax';
       } else this.walkTo(a, x, z);
     }
+    // Career: body language on the way back (a sore leg held, panting, a tired stretch)
+    if (this.career && !B.ceremony) for (const a of this.activeAthletes()) this.career.betweenPoints?.(a);
+  }
+
+  // ------------------------------------------------------------------ timeouts
+  // Each team rests by its bench at the sideline while the clock runs; a person
+  // may end it after the minimum (online only the side that called it).
+  // kind: 'default' | 'player' | 'medical' | 'between' (the break after a game)
+  // | 'change' (no break: just the walk to the post and the change of ends).
+  startTimeout(kind, side = null, player = null) {
+    const B = this.between, cfg = this.tcfg;
+    const silent = kind === 'change';
+    const secs = silent ? BREAK.CHANGE : cfg.secs[kind];
+    this.timeout = {
+      kind, side, player, game: this.match.gameNo, at: { near: this.match.score.near, far: this.match.score.far },
+      secs, t0: this.time, end: this.time + secs, min: this.time + (silent ? 0 : cfg.minSecs), silent,
+    };
+    B.phase = 'timeout';
+    B.pending = null;
+    B.held = null;
+    B.walkT = this.time;
+    if (B.closeup < 2) { B.closeup = 2; this.hud.lowerThird(null); }
+    if (kind === 'player') this.tstate.used[side]++;
+    if (kind === 'medical') this.tstate.medical[side][player]++;
+    this.hud.hideServeCall();
+    this.queuedServe = null;
+    this.giveBall();
+    B.targets = this.benchSpots();
+    for (const [a, x, z] of B.targets) {
+      a.cancelSwing();
+      Object.assign(a, { serveStance: false, readyStance: false, locked: false, input: null });
+      this.walkTo(a, x, z);
+    }
+    if (silent) { this.cut(null); return; }
+    // (the record knows three kinds: the break between games is a default timeout)
+    this.log?.timeout({ game: this.timeout.game, side, kind: kind === 'between' ? 'default' : kind, at: this.timeout.at, player: kind === 'medical' ? player : null });
+    if (kind === 'medical') this.career?.medical?.(this.athleteOf(side, player));
+    const who = side ? this.who(side) : null;
+    const said = kind === 'between' ? ['GAME', 'Change ends', 'Game. Players, change ends.']
+      : kind === 'medical' ? ['MEDICAL TIME OUT', who, `Medical time out, ${who}.`]
+        : kind === 'default' ? ['TIME OUT', `${this.match.score[this.match.server]}-${this.match.score[this.match.receiver]}`, 'Time out.']
+          : ['TIME OUT', who, `Time out, ${who}.`];
+    const cue = kind === 'between' ? ['break_game', null] : kind === 'medical' ? ['timeout_medical', side] : kind === 'default' ? ['timeout_default', null] : ['timeout_team', side];
+    this.umpireSays(said[0], said[1], said[2], [cue]);
+    this.audio.pointFact?.(breakFact(this.match, { kind, side, seconds: this.timeout.secs }));
+    this.cut({ kind: 'bench', side: this.online ? this.localSide : 'near' });
+    this.emitTimeout();
+  }
+
+  benchSpots() {
+    return this.activeAthletes().map((a) => [a, sideSign(a.side) * BREAK.BENCH_X, a.sgn * BREAK.BENCH_Z[a.teamIndex]]);
+  }
+
+  updateTimeout(B) {
+    // a timeout phase that lost its clock (seen once in a crew match, cause not found): play on instead of failing every frame
+    if (!this.timeout) { this.cut(null); this.beginWalk(); return; }
+    for (const [a, x, z] of B.targets) {
+      if (!a.moveTarget || Math.hypot(a.pos.x - x, a.pos.z - z) > 0.05) continue;
+      Object.assign(a, { moveTarget: null, gait: null, pose: 'relax' });
+    }
+    if (this.time >= this.timeout.end) this.endTimeout();
+  }
+
+  // The timeout is over (its time is up, or it was ended early): everyone has
+  // rested the full length either way, then walks back (or changes ends).
+  endTimeout() {
+    const T = this.timeout, B = this.between;
+    const left = Math.max(0, T.end - this.time);
+    if (left > 0) for (const a of this.activeAthletes()) tickStamina(a, left, false);
+    this.timeout = null;
+    // Career: the rest itself (the break after a game is career-match's 'game' kind)
+    const restKind = T.kind === 'between' || T.kind === 'change' ? 'game' : T.kind;
+    if (this.career) for (const a of this.activeAthletes()) this.career.rest?.(a, T.secs, restKind);
+    if (!T.silent) {
+      this.umpireSays('TIME IN', T.kind === 'between' ? `Game ${this.match.gameNo + 1}` : 'Play on', 'Time in.', [['time_in', null]]);
+      this.emitTimeout(T);
+    }
+    if (T.kind === 'between' || T.kind === 'change') {
+      // the change of ends: the new game starts, the venue turns behind a wipe, then everyone walks out
+      B.phase = 'change';
+      B.changeT = this.time;
+      this.nextGame(B);
+      this.cut(null);
+      return;
+    }
+    this.cut(null);
+    this.beginWalk();
+  }
+
+  // A team asks for its timeout (between points only). Returns { ok, message }.
+  callTimeout(side = this.online ? this.localSide : 'near', fromNetwork = false) {
+    const check = this.timeoutCheck(side, 'player');
+    if (!check.ok) return check;
+    if (this.online && !fromNetwork) {
+      this.sendOnlineInput?.({ type: 'timeout', side: this.localKey });
+      return { ok: true, pending: true, message: 'Timeout called.' };
+    }
+    this.startTimeoutNow('player', side, null);
+    return { ok: true, message: `Time out, ${this.teamName(side)}.` };
+  }
+
+  // Career: a player's medical timeout (one per player per match).
+  callMedical(side = 'near', player = 0) {
+    const check = this.timeoutCheck(side, 'medical', player);
+    if (!check.ok) return check;
+    this.startTimeoutNow('medical', side, player);
+    return { ok: true, message: 'Medical time out.' };
+  }
+
+  timeoutCheck(side, kind, player = 0) {
+    const cfg = this.tcfg, B = this.between;
+    if (!this.match || this.state === 'over' || this.drill || !cfg) return { ok: false, reason: 'off', message: 'There are no timeouts in this match.' };
+    if (side !== 'near' && side !== 'far') return { ok: false, reason: 'bad-side', message: 'Choose a team.' };
+    if (kind === 'medical' && (this.online || cfg.medicalPerPlayer < 1)) return { ok: false, reason: 'off', message: 'Medical timeouts are only in Career.' };
+    if (kind === 'medical' && !this.athletesFor(side)[player]) return { ok: false, reason: 'bad-player', message: 'There is no such player.' };
+    if (kind === 'player' && this.tstate.used[side] >= cfg.perTeamPerGame) return { ok: false, reason: 'used', message: 'No timeouts left in this game.' };
+    if (kind === 'medical' && this.tstate.medical[side][player] >= cfg.medicalPerPlayer) return { ok: false, reason: 'used', message: 'The medical timeout has been used.' };
+    const between = this.state === 'preServe' || (this.state === 'dead' && B && !B.ceremony && ['react', 'walk', 'routine'].includes(B.phase));
+    if (!between) return { ok: false, reason: 'not-now', message: 'A timeout can only be called between points.' };
+    if (B && (B.pending || (B.breakNext && !B.nextGame))) return { ok: false, reason: 'pending', message: 'A break is about to start.' };
+    return { ok: true };
+  }
+
+  startTimeoutNow(kind, side, player) {
+    if (this.state === 'preServe') {
+      // the score was called but the serve not struck: back to a dead ball
+      this.state = 'dead';
+      this.stateT = this.time;
+      this.between = { phase: 'walk', first: false, closeup: 2, ceremony: false, gaveBall: true, pending: null, breakNext: false };
+    }
+    this.startTimeout(kind, side, player);
+  }
+
+  // End a timeout early: offline the person after the minimum; online the side that called it.
+  resumeTimeout(side = this.online ? this.localSide : 'near', fromNetwork = false) {
+    const T = this.timeout;
+    if (!T || this.between?.phase !== 'timeout') return { ok: false, reason: 'none', message: 'There is no timeout to end.' };
+    if (!T.silent) {
+      if (this.time < T.min) return { ok: false, reason: 'too-soon', message: 'The timeout has only just started.' };
+      if (this.online ? T.kind !== 'player' || T.side !== side : !this.teamHasPerson('near')) return { ok: false, reason: 'not-yours', message: 'Only the team that called it can end it early.' };
+    }
+    if (this.online && !fromNetwork) {
+      this.sendOnlineInput?.({ type: 'resume', side: this.localKey });
+      return { ok: true, pending: true, message: 'Resuming.' };
+    }
+    this.endTimeout();
+    return { ok: true, message: 'Time in.' };
+  }
+
+  // What the timeout panel shows.
+  timeoutView() {
+    const T = this.timeout;
+    if (!T || T.silent || this.between?.phase !== 'timeout') return null;
+    const local = this.online ? this.localSide : 'near';
+    const canResume = this.time >= T.min && (this.online ? T.kind === 'player' && T.side === local : !this.autoplay);
+    return { kind: T.kind, side: T.side, player: T.player, game: T.game, at: { ...T.at }, secs: T.secs, left: Math.max(0, T.end - this.time), canResume };
+  }
+
+  // Player-called timeouts each team has left in this game.
+  timeoutsLeft() {
+    const cfg = this.tcfg;
+    if (!cfg || !this.tstate) return null;
+    return { near: Math.max(0, cfg.perTeamPerGame - this.tstate.used.near), far: Math.max(0, cfg.perTeamPerGame - this.tstate.used.far) };
+  }
+
+  emitTimeout(ended = null) {
+    const T = ended || this.timeout;
+    if (!T || T.silent) return;
+    const info = { kind: T.kind, side: T.side, game: T.game, secs: T.secs, at: { ...T.at } };
+    if (T.player !== null) info.player = T.player;
+    if (ended) info.end = true;
+    const sig = `${T.kind}|${T.side}|${T.game}|${T.t0}|${!!ended}`;
+    if (sig === this.fx.timeoutSig) return;
+    this.fx.timeoutSig = sig;
+    this.onTimeout?.(info);
+  }
+
+  // ------------------------------------------------------------------ forfeit
+  // A side retires: the match ends now, the other side wins, and the game in
+  // progress stays in the record. reason: 'forfeit' | 'disconnect'.
+  forfeit(side = this.online ? this.localSide : 'near', reason = 'forfeit') {
+    if (!this.match || this.state === 'over') return { ok: false, reason: 'no-match', message: 'There is no match to retire from.' };
+    if (side !== 'near' && side !== 'far') return { ok: false, reason: 'bad-side', message: 'Choose a team.' };
+    const winner = otherSide(side);
+    this.forfeited = side;
+    this.endReason = reason === 'disconnect' ? 'disconnect' : 'forfeit';
+    this.match.winner = winner;
+    this.ref.live = false;
+    this.timeout = null;
+    this.pending = null;
+    this.queuedServe = null;
+    if (this.state === 'replay') {
+      this.replayShot = null;
+      this.hud.replay(false);
+      this.world?.setCameraMode('broadcast');
+    }
+    for (const a of this.allAthletes()) {
+      a.cancelSwing();
+      Object.assign(a, { moveTarget: null, input: null, gait: null, locked: false, serveStance: false, readyStance: false, pose: 'relax' });
+    }
+    this.ballHidden = false;
+    this.cut(null);
+    const line = `${this.who(side)} ${this.verb(side, 'retire')} · ${this.isLocalSide(winner) ? 'You win' : `${this.teamName(winner)} ${this.verb(winner, 'win')}`}`;
+    this.umpireSays(this.endReason === 'disconnect' ? 'DISCONNECTED' : 'RETIRED', line, `${this.who(side)} ${this.verb(side, 'retire')}. Game and match.`,
+      [[this.endReason === 'disconnect' ? 'disconnect' : 'retire', side]]);
+    this.finishMatch();
+    return { ok: true, message: line };
+  }
+
+  // The games as played: finished ones, plus a game a forfeit cut short.
+  gamesPlayed() {
+    const m = this.match;
+    const games = m.history.map((g) => ({ near: g.near, far: g.far }));
+    if (this.forfeited && m.history.length < m.gameNo) games.push({ near: m.score.near, far: m.score.far });
+    return games;
+  }
+
+  // The match result (architecture §3.3): winner, games, forfeit, the record and both sides' sheets.
+  result() {
+    const m = this.match;
+    if (!m || !this.log) return null;
+    const career = this.career?.record?.() || null;
+    const record = this.log.finish({
+      games: this.gamesPlayed(), winner: m.winner, forfeit: this.forfeited, endReason: this.endReason,
+      effort: career?.effort || null, injuries: career?.injuries || null,
+    });
+    return { winner: m.winner, games: record.games, forfeit: this.forfeited, record, summary: { near: summarize(record, 'near'), far: summarize(record, 'far') } };
   }
 
   ceremonySpots() {
@@ -1519,6 +2353,9 @@ export class Game {
       this.beginTap();
       return;
     }
+    // a timeout or the change of ends is never skipped this way
+    if (B.phase === 'timeout' || B.phase === 'change') { this.cut(B.phase === 'timeout' && !this.timeout?.silent ? { kind: 'bench', side: this.online ? this.localSide : 'near' } : null); return; }
+    if ((B.breakNext && !B.nextGame) || B.pending) { this.beginWalk(); return; }
     this.nextGame(B);
     this.placeForPoint();
   }

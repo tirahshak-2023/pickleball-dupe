@@ -7,6 +7,7 @@ import { Post } from './post.js';
 import { buildTrees, buildHedges } from './foliage.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { Crowd, populate, UMPIRE_X } from './crowd.js';
+import { Athlete } from './athlete.js';
 import { LIGHTS, LOOKS, QUALITY, groundTexture, buildWater, buildSkyline, buildRoom, buildStands, buildPalms, disposeTree } from './arenas.js';
 
 const nextFrame = () => new Promise((r) => (typeof requestAnimationFrame === 'undefined' ? setTimeout(r, 0) : requestAnimationFrame(() => r())));
@@ -93,7 +94,7 @@ function chainLinkTexture() {
   }, { srgb: false, key: 'chain' });
 }
 
-function windscreenTexture(screen = { bg: '#123526', label: 'OAK HOLLOW PICKLEBALL CLUB', dot: '#d6ee3a' }) {
+function windscreenTexture(screen = { bg: '#123526', label: 'PICKLEBALL HEROES', dot: '#d6ee3a' }) {
   return canvasTex(2048, 128, (g, w, h) => {
     g.fillStyle = screen.bg;
     g.fillRect(0, 0, w, h);
@@ -323,11 +324,106 @@ function ballTexture(name = 'optic') {
   }, { key: name === 'optic' ? 'ball' : 'ball-' + name });
 }
 
+// ---------------------------------------------------------------- the umpire
+// A proper character (the players' body and kit system, an official's shirt,
+// no paddle) who stands by his chair beside the net post and walks out to the
+// net for the toss. Look only: the match tells him where to be, never the
+// other way round, and he keeps his own clock so a rollback cannot hurry him.
+const UMPIRE_KIT = {
+  name: 'UMPIRE', number: '', brand: 'OFFICIAL', skin: '#a8714f', shirt: '#1d2a44', accent: '#f4f4f4',
+  shorts: '#2b2f36', shoe: '#1b1e24', sole: '#f4f4f4', sock: '#1b1e24', hair: '#2a2420',
+  hat: '#1d2a44', headwear: 'cap', paddleA: '#1d2a44', paddleB: '#1d2a44', glasses: false, ponytail: false,
+};
+const UMPIRE = {
+  HOME_Z: 0.75, // he waits beside his chair, on the near side of it
+  WALK: [1.3, 1.8], // walking speed range (m/s), longer walks a little quicker
+  JUMP: 12, // further than this from where he should be (a new match): he is simply there
+};
+
+class Umpire {
+  constructor() {
+    this.ath = new Athlete({ side: 'near', kit: UMPIRE_KIT, maxSpeed: 2 });
+    this.group = this.ath.group;
+    this.group.name = 'umpire';
+    this.yaw = -Math.PI / 2;
+    this.ath.defaultYaw = () => this.yaw; // he faces the court, not the net
+    this.flipped = false;
+    this.out = false;
+    this.t = 0;
+    this.lookAt = new THREE.Vector3(0, 1, 0);
+    this.watching = false;
+    this.hidePaddle();
+    const [x, z, yaw] = this.home();
+    this.yaw = yaw;
+    this.ath.placeAt(x, z, yaw);
+  }
+
+  get parts() { return this.ath.parts; }
+  hidePaddle() { if (this.ath.parts.paddle) this.ath.parts.paddle.visible = false; }
+
+  // By the chair, which turns with the venue to the other side of the court.
+  home() {
+    const s = this.flipped ? -1 : 1;
+    return [s * UMPIRE_X, UMPIRE.HOME_Z, s > 0 ? -Math.PI / 2 : Math.PI / 2];
+  }
+
+  setFlipped(on) {
+    this.flipped = !!on;
+    if (this.out) return;
+    // the venue turns behind a wipe: he is already by his chair on the other side
+    const [x, z, yaw] = this.home();
+    this.yaw = yaw;
+    this.ath.placeAt(x, z, yaw);
+  }
+
+  goTo(x, z, yaw) { this.out = true; this.walk(x, z, yaw); }
+  goHome() {
+    this.out = false;
+    const [x, z, yaw] = this.home();
+    this.walk(x, z, yaw);
+  }
+
+  walk(x, z, yaw) {
+    const a = this.ath, mt = a.moveTarget;
+    this.yaw = yaw;
+    if (mt && Math.abs(mt.x - x) < 1e-6 && Math.abs(mt.z - z) < 1e-6) return;
+    const d = Math.hypot(x - a.pos.x, z - a.pos.z);
+    if (d < 0.08) return;
+    if (d > UMPIRE.JUMP) { a.placeAt(x, z, yaw); return; }
+    a.gait = 'walk';
+    a.pose = 'relax';
+    a.moveTarget = { x, z, speed: clamp(UMPIRE.WALK[0] + d * 0.08, UMPIRE.WALK[0], UMPIRE.WALK[1]), accel: 2.8, faceTravel: d > 1.2 };
+  }
+
+  // The coin spun up off his thumb (the athletes' 'flip' gesture).
+  spin() { this.ath.react('flip', this.t); }
+  ballInHand(out) { return this.ath.ballInHand(out); }
+  watch(p) {
+    this.watching = !!p;
+    if (p) this.lookAt.copy(p);
+  }
+
+  // Once per rendered frame (World.update).
+  tick(dt) {
+    const a = this.ath;
+    this.t += dt;
+    if (a.moveTarget && Math.hypot(a.pos.x - a.moveTarget.x, a.pos.z - a.moveTarget.z) < 0.05) {
+      a.moveTarget = null;
+      a.gait = null;
+    }
+    a.update(dt, this.t);
+    if (!this.watching) this.lookAt.set(0, 1.0, a.pos.z);
+    a.updatePose(dt, this.t, this.lookAt);
+    this.hidePaddle();
+  }
+}
+
 export class World {
   constructor(container, { quality = 'high' } = {}) {
     this.qualityName = QUALITY[quality] ? quality : 'high';
     this.quality = QUALITY[this.qualityName];
     const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+    renderer.debug.checkShaderErrors = typeof location !== 'undefined' && /[?&]debug/.test(location.search); // reading shader logs stalls every first draw; only when debugging
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -361,6 +457,10 @@ export class World {
 
     this.venue = null;
     this.arena = null;
+    this.venueFlipped = false; // the venue turned 180° about the court (the teams changed ends)
+    this._bpVenue = new THREE.Vector3();
+    this.umpire = new Umpire();
+    this.scene.add(this.umpire.group);
     this.buildBall();
     this.buildOverlays();
     this.post = new Post(renderer, this.scene, this.camera, this.quality);
@@ -403,6 +503,7 @@ export class World {
       await nextFrame();
     }
     this.scene.add(this.venue);
+    this.setVenueEnd(this.venueFlipped);
     this.drawScoreboard(this._score || { near: 0, far: 0 }, this._server || 'near');
     // compile the shaders now rather than on the first frames of play
     try { await this.renderer.compileAsync?.(this.scene, this.camera); } catch { /* optional */ }
@@ -415,7 +516,7 @@ export class World {
     const L = this.look;
     if (L.fences) this.buildFences();
     if (L.room) buildRoom(this.venue, { x: PAD_X + 3, zFar: FENCE_FAR - 3, zNear: FENCE_NEAR + 8, h: 11, dividers: [-FENCE_X, FENCE_X] });
-    if (L.stands) this.stands = buildStands(this.venue, { x: FENCE_X, zFar: FENCE_FAR, zNear: FENCE_NEAR }, this.standLabel || 'CENTER COURT STADIUM');
+    if (L.stands) this.stands = buildStands(this.venue, { x: FENCE_X, zFar: FENCE_FAR, zNear: FENCE_NEAR }, this.standLabel || 'PICKLEBALL HEROES');
     if (L.water !== undefined) buildWater(this.venue, L.water);
     if (L.skyline) buildSkyline(this.venue, L.skyline);
     if (L.palms) buildPalms(this.venue, Math.round(L.palms * Math.max(0.4, this.quality.trees)), (x, z) => Math.abs(x) < PAD_X + 4 && z > FENCE_FAR - 4 && z < FENCE_NEAR + 6);
@@ -468,10 +569,13 @@ export class World {
   add(obj) { this.scene.add(obj); }
   replayObjects() { return [this.ball]; }
 
-  // Spectators, the neighbouring courts in use, and an umpire at tour events.
+  // Spectators and the neighbouring courts in use. Every arena (the park too)
+  // has the umpire's chair; the umpire himself is a character (see Umpire).
   buildCrowd() {
     const L = this.look, q = this.quality;
-    const umpire = this.arena !== 'park' ? this.buildUmpireChair() : null;
+    const chair = this.buildUmpireChair();
+    // the crowd's numbers stay as they were; it no longer seats a frozen umpire
+    const umpire = this.arena !== 'park' ? { ...chair, standing: true } : null;
     const max = q.trees >= 0.9 ? 560 : q.trees >= 0.6 ? 240 : 70;
     const crowd = new Crowd(this.venue, { shadows: q.shadow >= 4096 && !L.stands, max });
     const stands = this.stands ? {
@@ -550,9 +654,32 @@ export class World {
     return { x: UMPIRE_X + 0.05, z: 0, y: H + 0.03, rot: -Math.PI / 2 };
   }
 
+  // ---------------------------------------------------------------- ends
+  // The teams change ends by turning the venue 180° about the court: the
+  // surroundings, lights, sun and sky, stands and the umpire's chair. The
+  // court itself is symmetric, so the match never moves (decision 27).
+  setVenueEnd(flipped) {
+    this.venueFlipped = !!flipped;
+    const turn = this.venueFlipped ? Math.PI : 0;
+    if (this.venue) this.venue.rotation.y = turn;
+    // image lighting and the background turn with it
+    if (this.scene.environmentRotation) this.scene.environmentRotation.y = turn;
+    if (this.scene.backgroundRotation) this.scene.backgroundRotation.y = turn;
+    this.umpire?.setFlipped(this.venueFlipped);
+  }
+
   // ---------------------------------------------------------------- coin toss
-  // Flipped from `from`; lands heads up when `heads`. Purely for show.
-  flipCoin(from, heads) {
+  // Spun up from `from` (the umpire's thumb). The result is decided before
+  // the spin and the animation is fitted to it: it lands heads up when
+  // `heads`; null = not known yet (online, the server's coin is on its way;
+  // setCoinResult fills it in). land: { x, z } where it comes down, relative
+  // to `from`. Purely for show.
+  setCoinResult(heads) {
+    const S = this.coinState;
+    if (S && S.heads === null && typeof heads === 'boolean') S.heads = heads;
+  }
+
+  flipCoin(from, heads, land = null) {
     if (!this.coin) {
       const R = 0.024, T = 0.003;
       const rim = new THREE.MeshStandardMaterial({ color: '#9c7a32', metalness: 0.7, roughness: 0.4, envMapIntensity: 0.6 });
@@ -566,9 +693,16 @@ export class World {
     const c = this.coin;
     c.visible = true;
     c.position.copy(from);
+    const v = new THREE.Vector3(rand(-0.15, 0.15), 3.0, -sideSign('near') * 0.35);
+    if (land) {
+      // time in the air from this height, so it comes down where it was sent
+      const t = (v.y + Math.sqrt(v.y * v.y + 2 * 9.81 * Math.max(0, from.y - this.coinHalf))) / 9.81;
+      v.x = (land.x || 0) / t;
+      v.z = (land.z || 0) / t;
+    }
     this.coinState = {
-      v: new THREE.Vector3(rand(-0.15, 0.15), 3.0, -sideSign('near') * 0.35),
-      spin: 0, rate: 2 * Math.PI * rand(13, 16), heads, landed: false, settleT: 0, yaw: rand(0, Math.PI * 2),
+      v, spin: 0, rate: 2 * Math.PI * rand(13, 16), heads: typeof heads === 'boolean' ? heads : null,
+      landed: false, settleT: 0, yaw: rand(0, Math.PI * 2),
     };
   }
   coinPos() { return this.coin?.visible ? this.coin.position : null; }
@@ -580,7 +714,11 @@ export class World {
       S.v.y -= 9.81 * dt;
       c.position.addScaledVector(S.v, dt);
       S.spin += S.rate * dt;
-      if (c.position.y <= this.coinHalf + 0.004 && S.v.y < 0) {
+      if (c.position.y <= this.coinHalf + 0.004 && S.v.y < 0 && S.heads === null) {
+        // the result is not here yet: it skips up off the court until it is
+        c.position.y = this.coinHalf + 0.004;
+        S.v.set(S.v.x * 0.3, Math.max(0.9, -S.v.y * 0.35), S.v.z * 0.3);
+      } else if (c.position.y <= this.coinHalf + 0.004 && S.v.y < 0) {
         S.landed = true;
         c.position.y = this.coinHalf + 0.0005;
         // settle flat, face up as decided: heads is the cylinder's top
@@ -1237,7 +1375,10 @@ export class World {
     }
     this.updateTrail(dt, dt > 0 ? d / dt : 0, bp);
     this.updateCoin(dt);
-    this.crowd?.update(dt, game?.match && this.ball.visible ? bp : null);
+    this.umpire?.tick(dt);
+    // the crowd lives in the venue: a turned venue sees the ball turned too
+    const crowdBall = this.venueFlipped ? this._bpVenue.set(-bp.x, bp.y, -bp.z) : bp;
+    this.crowd?.update(dt, game?.match && this.ball.visible ? crowdBall : null);
     this.prevBall.copy(bp);
     this.ballBlob.visible = this.ball.visible;
     this.ballBlob.position.set(bp.x, 0.004, bp.z);
@@ -1401,10 +1542,11 @@ export class World {
       if (!shot.pos) {
         const side = head.x > 0 ? -1 : 1;
         shot.pos = new THREE.Vector3(
-          clamp(head.x + a.fwd.x * 4.4 + side * 1.3, -6.9, 6.9), 1.5, clamp(head.z + a.fwd.z * 4.4, -11.2, 15));
+          clamp(head.x + a.fwd.x * 4.4 + side * 1.3, -6.9, 6.9), 2.1, clamp(head.z + a.fwd.z * 4.4, -11.2, 15));
       }
       cam.position.copy(shot.pos);
-      look.set(head.x, head.y - 0.3, head.z);
+      // a little above eye level, looking down: the court and fence behind them, not a burnt-out sky
+      look.set(head.x, head.y - 0.35, head.z);
       follow(6);
       const d = cam.position.distanceTo(this.camLook);
       this.dofFocus = d;
@@ -1423,19 +1565,32 @@ export class World {
         this.dofAperture = 0.008;
         return 16;
       }
-      const n = game.near.pos;
-      cam.position.set(2.9, 1.3, n.z + 1.6);
-      if (S && c) look.set(c.position.x * 0.5 + n.x * 0.5, Math.max(1.0, c.position.y * 0.8), c.position.z * 0.6);
-      else look.set(n.x * 0.5, 1.15, 0);
+      // from the middle of the court, looking out at both players and the umpire's chair behind them
+      // (it stood at a fixed spot just behind the near player, whose back filled the frame at the chair)
+      const n = game.near.pos, f = game.far.pos, gx = (n.x + f.x) / 2, gz = (n.z + f.z) / 2, out = gx >= 0 ? 1 : -1;
+      cam.position.set(gx - out * 3.6, 1.5, gz + 2.3);
+      if (S && c) look.set(gx * 0.6 + c.position.x * 0.4, Math.max(1.05, c.position.y * 0.7), gz * 0.6 + c.position.z * 0.4);
+      else look.set(gx, 1.1, gz);
       follow(5);
       this.dofFocus = cam.position.distanceTo(this.camLook);
       this.dofAperture = 0.01;
       return 36;
     }
+    if (shot.kind === 'bench') {
+      // a timeout: wide on your team resting by its bench at the sideline
+      const s = sideSign(shot.side || 'near');
+      cam.position.set(s * 0.8, 1.9, s * 8.6);
+      look.set(s * 5.0, 1.0, s * 3.4);
+      follow(3);
+      this.dofFocus = cam.position.distanceTo(this.camLook);
+      this.dofAperture = 0.006;
+      return 40;
+    }
     if (shot.kind === 'net') {
       // side-on at the net for the paddle tap, zooming in as they arrive
-      const n = game.near.pos, f = game.far.pos;
-      cam.position.set(5.4, 1.45, 0.5);
+      // from the sideline away from the umpire's chair (from his side the camera stood right behind him)
+      const n = game.near.pos, f = game.far.pos, away = this.umpire?.flipped ? 1 : -1;
+      cam.position.set(away * 5.4, 1.45, 0.5);
       look.set((n.x + f.x) / 2, 1.0, (n.z + f.z) / 2);
       follow(3);
       const d = cam.position.distanceTo(this.camLook);

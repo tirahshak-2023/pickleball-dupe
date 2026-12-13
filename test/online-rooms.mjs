@@ -68,15 +68,17 @@ const peers = [];
 const open = async () => { const peer = client(url); peers.push(peer); await peer.open; return peer; };
 
 try {
-  // matchmaking pairs only the same format and length; names and kits are relayed
+  // matchmaking pairs only the same format; every online match is one game to 5,
+  // so an older client asking for best of 3 is paired too; names and kits are relayed
   const a = await open(), b = await open(), c = await open();
   a.send({ type: 'join', format: 'singles', bestOf: 1, name: 'ana', kit: { shirt: '#123456' } });
-  b.send({ type: 'join', format: 'singles', bestOf: 3, name: 'ben' });
-  c.send({ type: 'join', format: 'singles', bestOf: 1, name: 'ana', kit: { shirt: '#123456' } });
+  b.send({ type: 'join', format: 'partner', bestOf: 1, name: 'ben' });
+  c.send({ type: 'join', format: 'singles', bestOf: 3, name: 'ana', kit: { shirt: '#123456' } });
   const [ma, mc] = await Promise.all([a.waitFor(type('matched')), c.waitFor(type('matched'))]);
-  assert.equal(b.messages.some(type('matched')), false, 'best of 3 is not paired with one game');
+  assert.equal(b.messages.some(type('matched')), false, 'another format is not paired');
   assert.deepEqual(ma.slots, mc.slots, 'both players see identical names and kits');
   assert.equal(ma.bestOf, 1);
+  assert.equal(mc.bestOf, 1, 'a best of 3 request is played as one game');
   assert.equal(ma.target, 5);
   assert.equal(ma.slots.near1, null);
   const names = [ma.slots.near0.name, ma.slots.far0.name].sort();
@@ -139,7 +141,7 @@ try {
   friend.send({ type: 'join', code: hosted.code.toLowerCase(), name: 'fred', format: 'singles', bestOf: 1 });
   const [mh, mf] = await Promise.all([host.waitFor(type('matched')), friend.waitFor(type('matched'))]);
   assert.equal(mh.format, 'partner');
-  assert.equal(mf.bestOf, 3, 'the host chooses the format and length');
+  assert.equal(mf.bestOf, 1, 'the host chooses the format; every online match is one game');
   assert.equal(mf.private, true);
   assert.deepEqual(mh.slots, mf.slots);
   for (const id of ['near1', 'far1']) {

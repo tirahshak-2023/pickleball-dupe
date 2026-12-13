@@ -44,7 +44,7 @@ export const LIGHTS = {
 export const LOOKS = {
   park: {
     light: 'day', court: ['#285996', '#3570b0', '#2f6a48'], wear: '45,95,158', ground: 'grass', courts: 3,
-    fences: true, poles: true, screen: { bg: '#123526', label: 'OAK HOLLOW PICKLEBALL CLUB', dot: '#d6ee3a' },
+    fences: true, poles: true, screen: { bg: '#123526', label: 'PICKLEBALL HEROES', dot: '#d6ee3a' },
     trees: 1, hedges: true, props: true,
   },
   club: {
@@ -53,17 +53,17 @@ export const LOOKS = {
   },
   harbor: {
     light: 'sunset', court: ['#2f6b4f', '#3b7d5c', '#8a4b3b'], wear: '50,110,80', ground: 'concrete', courts: 3,
-    fences: true, poles: true, screen: { bg: '#1f2c4a', label: 'HARBOR CITY OPEN', dot: '#ff9a3c' },
+    fences: true, poles: true, screen: { bg: '#1f2c4a', label: 'PICKLEBALL HEROES', dot: '#ff9a3c' },
     trees: 0.35, hedges: false, props: true, water: -26, skyline: { dist: 150, lit: 0.55, count: 70 },
   },
   beach: {
     light: 'noon', court: ['#17797d', '#1f9196', '#b98f5c'], wear: '35,140,140', ground: 'sand', courts: 2,
-    fences: true, poles: false, screen: { bg: '#0e5a66', label: 'PALM COVE CLASSIC', dot: '#ffd23f' },
+    fences: true, poles: false, screen: { bg: '#0e5a66', label: 'PICKLEBALL HEROES', dot: '#ffd23f' },
     trees: 0, hedges: false, props: true, water: -34, palms: 26,
   },
   night: {
     light: 'night', court: ['#3a3f8f', '#4a50a8', '#22262e'], wear: '60,66,145', ground: 'roof', courts: 3,
-    fences: true, poles: true, screen: { bg: '#14151c', label: 'METRO NIGHT SERIES', dot: '#d9f23a' },
+    fences: true, poles: true, screen: { bg: '#14151c', label: 'PICKLEBALL HEROES', dot: '#d9f23a' },
     trees: 0, hedges: false, props: true, skyline: { dist: 85, lit: 1.6, count: 110 },
   },
   stadium: {
@@ -229,7 +229,7 @@ export function buildRoom(venue, ext) {
     venue.add(n);
   }
   const banner = new THREE.Mesh(new THREE.PlaneGeometry(14, 1.3), new THREE.MeshStandardMaterial({
-    map: bannerTexture('RIVERSIDE RACQUET CLUB', '#1f3b5a', '#ffffff', '#d9f23a'), roughness: 0.8,
+    map: bannerTexture('PICKLEBALL HEROES', '#1f3b5a', '#ffffff', '#d9f23a'), roughness: 0.8,
   }));
   banner.position.set(0, 5.2, zFar + 0.05);
   venue.add(banner);

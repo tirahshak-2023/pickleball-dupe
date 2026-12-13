@@ -1,0 +1,171 @@
+/* ROUTE B · play (match setup): up to three glass cards, one orange Play. No characters, no photos except the arena card. */
+.fl-mp{position:absolute;inset:0}
+.fl-mh{position:absolute;left:64px;top:14px}
+.fl-mh small{display:block;font-size:20px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:var(--cy);margin-bottom:4px}
+.fl-mh h1{font-size:100px;line-height:.9}
+.fl-mh h1::after{content:"";display:block;width:160px;height:8px;margin-top:12px;background:var(--pri);transform:skewX(var(--sk))}
+.fl-mh p{margin-top:14px;font-size:26px;color:#cfdcff}
+.fl-how{position:absolute;right:64px;top:24px}
+.fl-mcs{position:absolute;left:64px;right:64px;top:262px;display:flex;gap:28px}
+.fl-mc{--ac:#35d6ff;position:relative;flex:1;display:grid;align-content:end;justify-items:start;gap:6px;height:410px;padding:0 36px 34px;transform:skewX(var(--sk));text-align:left;overflow:hidden;background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.02) 60%),linear-gradient(180deg,#13224a,#0a1330);border:1px solid var(--line);border-top:5px solid var(--ac);box-shadow:0 24px 50px rgba(0,0,0,.4);transition:transform .2s cubic-bezier(.2,1,.3,1),box-shadow .2s,border-color .2s}
+.fl-mc>*{transform:skewX(var(--usk))}
+.fl-mc.quick{--ac:#ff6a1a}.fl-mc.online{--ac:#35d6ff}.fl-mc.crew{--ac:#ffc247}
+.fl-mc:hover,.fl-mc:focus-visible{transform:skewX(var(--sk)) translateY(-12px);box-shadow:0 36px 70px rgba(0,0,0,.5),0 0 44px color-mix(in srgb,var(--ac) 30%,transparent);outline:none}
+.fl-mc .wm{position:absolute;right:-50px;top:14px;width:280px;height:280px;opacity:.09;color:var(--ac)}
+.fl-mc .wm .ic{width:100%;height:100%;stroke-width:.8}
+.fl-mc small{font:700 20px/1 'Barlow';letter-spacing:.2em;text-transform:uppercase;color:var(--ac)}
+.fl-mc b{font:800 64px/.95 'Barlow Condensed';font-style:italic;text-transform:uppercase;letter-spacing:.01em}
+.fl-mc em{font:500 25px/1.25 'Barlow';font-style:normal;color:#cfdcff;margin-bottom:14px}
+.fl-mc .chg{display:inline-flex;align-items:center;gap:10px;height:48px;padding:0 22px;background:rgba(255,255,255,.1);box-shadow:inset 0 0 0 1px var(--line);font:800 24px 'Barlow Condensed';font-style:italic;text-transform:uppercase}
+.fl-mc .chg .ic{width:20px;height:20px;stroke-width:2.8}
+.fl-mc:hover .chg,.fl-mc:focus-visible .chg{background:var(--ac);color:#06122a;box-shadow:none}
+.fl-mc.on{border-color:var(--ac);background:linear-gradient(180deg,color-mix(in srgb,var(--ac) 18%,transparent),rgba(255,255,255,.02) 60%),linear-gradient(180deg,#13224a,#0a1330)}
+.fl-mc.on .chg{background:var(--ac);color:#06122a;box-shadow:none}
+.fl-mc .rb{position:absolute;right:30px;top:34px}
+.fl-mc.arena{background:linear-gradient(180deg,rgba(7,13,31,.2),rgba(7,13,31,.92) 70%),var(--im) center/cover}
+.fl-mc.wide{flex:1 1 100%;cursor:default;height:410px;align-content:center;gap:6px;padding:16px 36px 20px}
+.fl-mc.wide:hover{transform:skewX(var(--sk));box-shadow:0 24px 50px rgba(0,0,0,.4)}
+.fl-mc.wide b{font-size:64px}
+.fl-mc.wide p{font-size:24px;color:#cfdcff;max-width:900px}
+.fl-mc.wide .vs{display:flex;align-items:center;gap:20px}
+.fl-mc.wide .vs i{font:800 34px 'Barlow Condensed';color:var(--mute);font-style:italic;text-transform:uppercase}
+.fl-mc.wide .tag{display:grid;place-items:center;width:120px;height:72px;transform:skewX(var(--sk));background:linear-gradient(120deg,var(--ca),var(--cb));font:800 42px/1 'Barlow Condensed';font-style:italic;color:#111}
+.fl-mc.wide .tag.them{background:rgba(255,255,255,.12);color:#fff;box-shadow:inset 0 0 0 1px var(--line)}
+.fl-mc.wide .act{margin-top:6px}
+.fl-mbar{position:absolute;left:64px;right:64px;top:700px;display:flex;align-items:center;gap:26px;height:76px;padding:0 34px;transform:skewX(var(--sk));background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px var(--line);text-align:left;transition:background .15s}
+.fl-mbar>*{transform:skewX(var(--usk))}
+.fl-mbar small{font:700 19px 'Barlow';letter-spacing:.18em;text-transform:uppercase;color:var(--cy)}
+.fl-mbar b{font:800 36px 'Barlow Condensed';font-style:italic;text-transform:uppercase}
+.fl-mbar span{margin-left:auto;display:inline-flex;align-items:center;gap:10px;font:800 24px 'Barlow Condensed';font-style:italic;text-transform:uppercase;color:var(--cy)}
+.fl-mbar span .ic{width:20px;height:20px;stroke-width:2.8}
+.fl-mbar:hover,.fl-mbar:focus-visible{background:rgba(53,214,255,.16)}
+.fl-mf{position:absolute;left:64px;right:64px;bottom:10px;height:100px}
+.flp-stakes{position:absolute;left:0;bottom:0;width:900px;display:grid;gap:6px}
+.flp-stakes>small{font-size:19px;letter-spacing:.18em;text-transform:uppercase;font-weight:700;color:var(--cy)}
+.flp-stakes>div{display:flex;gap:8px}
+.flp-st{flex:1;display:flex;align-items:center;gap:14px;height:68px;padding:0 20px;transform:skewX(var(--sk));background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px var(--line)}
+.flp-st>*{transform:skewX(var(--usk))}
+.flp-st .ic{width:32px;height:32px;stroke-width:1.8;color:var(--mute)}
+.flp-st span{display:grid;line-height:1.05}
+.flp-st small{font-size:17px;letter-spacing:.12em;text-transform:uppercase}
+.flp-st b{font:800 27px/1.05 'Barlow Condensed';font-style:italic;text-transform:uppercase}
+.flp-st.safe{box-shadow:inset 0 0 0 2px rgba(56,217,138,.7);background:rgba(56,217,138,.1)}.flp-st.safe .ic{color:var(--ok)}
+.flp-st.warn{box-shadow:inset 0 0 0 2px rgba(255,194,71,.8);background:rgba(255,194,71,.1)}.flp-st.warn .ic{color:var(--gold)}
+.flp-act{position:absolute;right:0;bottom:0;display:flex;gap:18px;align-items:center}
+.flp-act .btn.pri{height:92px;padding:0 88px;font-size:52px}
+/* shared chips (also used in the sheets) */
+.fl-opt.two{height:74px;padding:0 26px}
+.fl-opt.two>span{display:grid;justify-items:center;gap:2px}
+.fl-opt.two b{display:inline-flex;align-items:center;gap:8px;font:inherit}
+.fl-opt.two i{font:500 18px/1 'Barlow';font-style:normal;text-transform:none;letter-spacing:0;color:var(--mute)}
+.fl-opt.two.on i{color:#cfe9ff}
+.fl-opt.sm{height:52px;padding:0 18px;font-size:23px}
+.fl-opt.sm .ic{width:20px;height:20px}
+.fl-opt.ghostl{box-shadow:inset 0 0 0 1px rgba(53,214,255,.5);color:var(--cy);background:transparent}
+.fl-step{width:64px;height:64px;display:grid;place-items:center;transform:skewX(var(--sk));background:rgba(255,255,255,.1);box-shadow:inset 0 0 0 1px var(--line);transition:background .15s}
+.fl-step .ic{width:28px;height:28px;stroke-width:2.6;transform:skewX(var(--usk))}
+.fl-step:hover{background:rgba(53,214,255,.3)}
+/* sheets (rendered in #overlay, outside #app, so set the type here) */
+.fl-sh{font-family:'Barlow',system-ui,sans-serif;font-weight:500;font-size:24px;line-height:1.28;color:#fff;display:grid;gap:22px;padding-bottom:110px}
+.fl-shh small{font-size:19px;letter-spacing:.2em;text-transform:uppercase;font-weight:700;color:var(--cy)}
+.fl-shh h2{font-size:76px;line-height:.92;margin-top:4px}
+.fl-shh h2::after{content:"";display:block;width:120px;height:7px;margin-top:12px;background:var(--pri);transform:skewX(-10deg)}
+.fl-shh p{margin-top:12px;font-size:23px;color:#cfdcff}
+.fl-sh .fl-grp{margin:0}
+.fl-sh .fl-grp>small em{font-size:18px}
+.fl-shd{position:absolute;right:56px;bottom:36px}
+.fl-lvl{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.fl-lvl>div{display:grid;justify-items:center;min-width:150px;line-height:1}
+.fl-lvl>div b{font:800 76px/.95 'Barlow Condensed';font-style:italic}
+.fl-lvl>div span{display:flex;align-items:center;gap:8px;font:800 22px/1 'Barlow Condensed';font-style:italic;text-transform:uppercase;color:var(--mute)}
+.fl-lvl .fl-opt{margin-left:auto}
+.fl-ag{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.fl-at{position:relative;display:grid;gap:2px;text-align:left;padding:0 0 10px;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px var(--line);transform:skewX(var(--sk));overflow:hidden}
+.fl-at>*{transform:skewX(var(--usk))}
+.fl-at .im{display:grid;place-items:center;height:66px;margin:0 -20px;background-size:cover;background-position:center;transform:skewX(var(--usk))}
+.fl-at .im .ic{width:36px;height:36px;stroke-width:3;color:#fff;filter:drop-shadow(0 0 4px #000)}
+.fl-at b{font:800 26px/1 'Barlow Condensed';font-style:italic;text-transform:uppercase;padding:6px 0 0 14px}
+.fl-at small{font-size:17px;padding-left:14px}
+.fl-at.on{box-shadow:0 0 0 3px #fff,0 0 0 6px rgba(53,214,255,.7)}
+.fl-at.lock .im{filter:grayscale(.85) brightness(.4)}.fl-at.lock{opacity:.8}
+.fl-fl{display:grid;gap:10px}
+.flp-fr{display:flex;align-items:center;gap:14px;height:84px;padding:0 24px 0 8px;transform:skewX(var(--sk));background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px var(--line);text-align:left}
+.flp-fr>*{transform:skewX(var(--usk))}
+.flp-fr .avc{width:66px;height:66px}
+.flp-fr .nm{display:grid;flex:1}
+.flp-fr b{font:800 30px/1 'Barlow Condensed';font-style:italic;text-transform:uppercase}
+.flp-fr small{font-size:19px}
+.flp-fr .ck{width:28px;height:28px;stroke-width:3;color:var(--cy);opacity:0}
+.flp-fr.on{background:rgba(53,214,255,.2);box-shadow:inset 0 0 0 2px var(--cy)}.flp-fr.on .ck{opacity:1}
+.fl-hj{flex-wrap:nowrap}.fl-hj .fl-opt{flex:1}
+.fl-code{display:grid;gap:10px;justify-items:start}
+.fl-code small{font-size:19px;letter-spacing:.18em;text-transform:uppercase;font-weight:700;color:var(--cy)}
+.fl-code small em{font-style:normal;letter-spacing:.04em;text-transform:none;color:var(--mute);font-weight:500;margin-left:8px;font-size:18px}
+.fl-code b{font:800 110px/.9 'Barlow Condensed';font-style:italic;letter-spacing:.04em}
+.fl-code b.dim{color:rgba(255,255,255,.3)}
+.fl-code p{font-size:22px;color:#cfdcff}
+.fl-code .field{height:60px;font-size:30px}
+
+/* ---- match setup as steps (2026-12-11): Quick Play Format -> Arena; Online Format -> How -> Friend / Room ---- */
+.fl-mc .chg{margin-top:2px}
+.fl-mc.on .chg .ic{width:22px;height:22px}
+.fl-mcs.four{gap:22px}
+.fl-mcs.four .fl-mc{padding:0 28px 30px}
+.fl-mcs.four .fl-mc b{font-size:58px}
+.fl-mcs.four .fl-mc em{font-size:23px}
+.fl-mcs.two .fl-mc{flex:0 1 620px}
+.fl-mcs.short .fl-mc{height:290px}
+/* Quick Play step 1: length chips and the opponent line under the format cards */
+.fl-qbar{position:absolute;left:64px;right:64px;top:700px;display:flex;align-items:center;gap:26px;height:84px}
+.fl-lens{display:flex;align-items:center;gap:10px}
+.fl-lens>small{font:700 19px 'Barlow';letter-spacing:.18em;text-transform:uppercase;color:var(--cy);margin-right:8px}
+.fl-len{display:grid;align-content:center;justify-items:start;gap:2px;height:84px;min-width:200px;padding:0 24px;transform:skewX(var(--sk));background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px var(--line);text-align:left}
+.fl-len>*{transform:skewX(var(--usk))}
+.fl-len b{font:800 30px/1 'Barlow Condensed';font-style:italic;text-transform:uppercase}
+.fl-len i{font:500 18px/1.1 'Barlow';font-style:normal;color:var(--mute)}
+.fl-len:hover,.fl-len:focus-visible{background:rgba(255,106,26,.14);outline:none}
+.fl-len.on{background:linear-gradient(180deg,rgba(255,106,26,.32),rgba(255,106,26,.12));box-shadow:inset 0 0 0 2px var(--pri)}
+.fl-len.on i{color:#ffd9c2}
+.fl-oppl{margin-left:auto;display:flex;align-items:center;gap:18px;height:84px;padding:0 28px;transform:skewX(var(--sk));background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px var(--line);text-align:left}
+.fl-oppl>*{transform:skewX(var(--usk))}
+.fl-oppl small{font:700 19px 'Barlow';letter-spacing:.18em;text-transform:uppercase;color:var(--cy)}
+.fl-oppl .rb svg{width:40px;height:auto;display:block}
+.fl-oppl b{font:800 32px 'Barlow Condensed';font-style:italic;text-transform:uppercase}
+.fl-oppl em{display:inline-flex;align-items:center;gap:8px;font:800 24px 'Barlow Condensed';font-style:italic;text-transform:uppercase;color:var(--cy)}
+.fl-oppl em .ic{width:20px;height:20px;stroke-width:2.8}
+.fl-oppl:hover,.fl-oppl:focus-visible{background:rgba(53,214,255,.16);outline:none}
+/* Quick Play step 2: arenas */
+.fl-arns{position:absolute;left:64px;right:64px;top:250px;display:grid;grid-template-columns:repeat(4,1fr);gap:20px}
+.fl-arn{position:relative;display:grid;grid-template-rows:auto auto auto;gap:4px;padding:0 0 14px;text-align:left;transform:skewX(var(--sk));background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px var(--line);overflow:hidden}
+.fl-arn>*{transform:skewX(var(--usk))}
+.fl-arn .im{display:grid;place-items:center;height:132px;margin:0 -24px;background-size:cover;background-position:center}
+.fl-arn .im .ic{width:44px;height:44px;stroke-width:3;color:#fff;filter:drop-shadow(0 0 6px #000)}
+.fl-arn b{font:800 30px/1 'Barlow Condensed';font-style:italic;text-transform:uppercase;padding:10px 0 0 22px}
+.fl-arn small{font-size:19px;padding-left:22px;color:#cfdcff}
+.fl-arn:hover,.fl-arn:focus-visible{background:rgba(255,255,255,.12);outline:none}
+.fl-arn.on{box-shadow:0 0 0 3px #fff,0 0 0 7px rgba(255,106,26,.75)}
+.fl-arn.lock .im{filter:grayscale(1) brightness(.45)}
+.fl-arn.lock b,.fl-arn.lock small{color:var(--mute)}
+.fl-sumbar{position:absolute;left:64px;right:64px;top:720px;display:flex;align-items:center;gap:22px;height:64px;padding:0 30px;transform:skewX(var(--sk));background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px var(--line)}
+.fl-sumbar>*{transform:skewX(var(--usk))}
+.fl-sumbar small{font:700 19px 'Barlow';letter-spacing:.18em;text-transform:uppercase;color:var(--cy)}
+.fl-sumbar b{font:800 30px 'Barlow Condensed';font-style:italic;text-transform:uppercase}
+/* Online: who to play, and the room code */
+.fl-frows{position:absolute;left:64px;right:64px;top:250px;max-height:640px;overflow:auto;display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:6px 12px 6px 6px}
+.fl-frow{display:flex;align-items:center;gap:20px;height:104px;padding:0 28px;text-align:left;transform:skewX(var(--sk));background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px var(--line)}
+.fl-frow>*{transform:skewX(var(--usk))}
+.fl-frow .avc{width:72px;height:72px;border-radius:50%;overflow:hidden;background:#13224a;flex:none}
+.fl-frow .avc img{width:100%;height:100%;object-fit:cover}
+.fl-frow>span:not(.avc){display:grid;gap:2px}
+.fl-frow b{font:800 32px/1 'Barlow Condensed';font-style:italic;text-transform:uppercase}
+.fl-frow small{font-size:19px;color:var(--mute)}
+.fl-frow .why{margin-left:auto;font:600 19px 'Barlow';font-style:normal;color:#cfdcff}
+.fl-frow .ck{width:30px;height:30px;stroke-width:3;color:var(--pri)}
+.fl-frow:hover:not(:disabled),.fl-frow:focus-visible{background:rgba(255,255,255,.12);outline:none}
+.fl-frow.on{background:linear-gradient(180deg,rgba(255,106,26,.24),rgba(255,106,26,.08));box-shadow:inset 0 0 0 2px var(--pri)}
+.fl-frow:disabled{opacity:.5;cursor:not-allowed}
+.fl-empty{position:absolute;left:64px;top:250px;width:980px;background:rgba(255,255,255,.04);box-shadow:inset 0 0 0 1px var(--line)}
+.fl-codebox{position:absolute;left:64px;top:590px;width:820px;display:grid;gap:10px}
+.fl-codebox small{font:700 19px 'Barlow';letter-spacing:.18em;text-transform:uppercase;color:var(--cy)}
+.fl-codebox small em{font-style:normal;letter-spacing:.04em;text-transform:none;color:var(--mute);margin-left:10px}
+.fl-codebox .field{height:96px;font:800 56px 'Barlow Condensed';font-style:italic;letter-spacing:.12em;text-transform:uppercase;padding:0 28px}

@@ -90,18 +90,49 @@ export function ceiling(a) {
   return clamp(1 - (a.spent || 0) * STAMINA.wear / a.fitness, STAMINA.wearFloor, 1);
 }
 
+// a.matchFx (Career only, set by career-match.js) carries the body's match
+// modifiers and injuries; without it every factor is exactly as before.
 export function speedFactor(a) {
   const e = a.energy ?? 1;
   const f = e >= STAMINA.speedAt ? 1 : lerp(STAMINA.speedMin, 1, e / STAMINA.speedAt);
-  return f * (a.tweaked ? STAMINA.tweakSpeed : 1);
+  const s = f * (a.tweaked ? STAMINA.tweakSpeed : 1);
+  return a.matchFx ? s * a.matchFx.speed : s;
 }
 
 // Multiplies contact quality. Grip (dry hands, a fresh overgrip) softens it.
 export function qualityFactor(a) {
   const e = a.energy ?? 1;
-  if (e >= STAMINA.qualityAt) return 1;
-  const loss = (1 - lerp(STAMINA.qualityMin, 1, e / STAMINA.qualityAt)) * (a.staminaFx?.grip ?? 1);
-  return 1 - loss;
+  let q = 1;
+  if (e < STAMINA.qualityAt) {
+    const loss = (1 - lerp(STAMINA.qualityMin, 1, e / STAMINA.qualityAt)) * (a.staminaFx?.grip ?? 1);
+    q = 1 - loss;
+  }
+  return a.matchFx ? q * matchQuality(a) : q;
+}
+
+// Career: contact quality from the body (form, an arm injury) and, per stroke,
+// from coaching (matchFx.byKind, keyed like the match summary's byKind).
+function matchQuality(a) {
+  const fx = a.matchFx;
+  const k = fx.byKind && a.swing ? fx.byKind[strokeKind(a.swing)] : undefined;
+  return k === undefined ? fx.quality : fx.quality * k;
+}
+
+// Career: how much of their pace an athlete can put on the ball (1 = all of it).
+export function powerFactor(a) {
+  return a.matchFx ? a.matchFx.power : 1;
+}
+
+// The summary's stroke family for a swing: serve, return, drive, drop, dink,
+// lob, smash, volley, reset or block.
+export function strokeKind(sw) {
+  if (!sw) return 'drive';
+  if (sw.kind === 'serve') return 'serve';
+  const spec = sw.spec;
+  if (spec === 'smash' || sw.kind === 'oh') return 'smash';
+  if (spec === 'return' || spec === 'lob' || spec === 'dink' || spec === 'drop') return spec;
+  if (spec === 'reset') return sw.b === 0 ? 'block' : 'reset';
+  return sw.b === 0 ? 'volley' : 'drive';
 }
 
 // Big efforts (a deep lunge, a dive) strain a tired body; enough strain is a tweak.

@@ -1,0 +1,61 @@
+/* ROUTE B · PHONE (landscape, 1280x592 stage). Same broadcast package, tighter: legend hidden (touch has no keys), 44px+ targets. */
+html.phone #app{font-size:18px}
+html.phone small,html.phone .sub{font-size:13px}
+html.phone .top{height:64px;padding:0 20px;gap:10px}
+html.phone .brand{font-size:22px}html.phone .brand .ball{width:20px;height:20px}
+html.phone .back{height:44px;padding:0 14px}html.phone .back .ic{width:22px;height:22px}
+html.phone .crumb small{font-size:10px}html.phone .crumb b{font-size:24px}
+html.phone .topnav{margin-left:10px;gap:3px}html.phone .topnav button{height:44px;padding:0 14px;font-size:18px}
+html.phone .lvl{height:46px;padding:0 12px 0 8px;gap:6px}html.phone .lvl b{font-size:19px}html.phone .lvl small{font-size:11px}
+html.phone .rankb{width:32px;height:35px}
+html.phone .ibtn{width:44px;height:44px}html.phone .ibtn .ic{width:22px;height:22px}
+html.phone .dotbadge{min-width:19px;height:19px;font-size:12px;line-height:19px;top:-6px;right:-6px}
+html.phone .coinp{height:44px;padding:0 12px 0 8px}html.phone .coinp b{font-size:21px}html.phone .coin-i{width:22px;height:22px}
+html.phone .view{top:64px;bottom:8px}
+html.phone .legend{display:none}
+html.phone .ribbon small{font-size:12px;margin-bottom:2px}html.phone .ribbon h1{font-size:54px}html.phone .ribbon h1::after{width:90px;height:5px;margin-top:6px}
+html.phone .bar{height:9px}html.phone .bar.big{height:18px}html.phone .bar span{font-size:11px}
+html.phone .btn{height:52px;padding:0 28px;font-size:22px;box-shadow:0 6px 18px rgba(255,106,26,.3)}html.phone .btn .ic{width:22px;height:22px}html.phone .btn>span{gap:8px}
+html.phone .btn.sm{height:44px;padding:0 18px;font-size:19px}
+html.phone .btn.lg{height:60px;padding:0 40px;font-size:28px}
+html.phone .btn.xl{height:72px;padding:0 56px;font-size:38px}
+html.phone .panel{clip-path:polygon(0 0,calc(100% - 18px) 0,100% 18px,100% 100%,0 100%)}
+html.phone .panel>header{padding:8px 16px 0;min-height:38px}html.phone .panel>header h3{font-size:22px}html.phone .panel>header .aside{font-size:12px}
+html.phone .pbody{padding:10px 16px 14px}
+html.phone .tabs [role=tab]{height:44px;padding:0 18px;font-size:19px}
+html.phone .avc{width:48px;height:48px}html.phone .who b{font-size:19px}
+html.phone .gicon{width:54px;height:54px}html.phone .gicon .ic{width:28px;height:28px}
+html.phone input.field,html.phone .field{height:50px;font-size:24px}
+html.phone .sheet{width:min(520px,72%);padding:76px 28px 24px}html.phone .sheet .ibtn.x{right:20px;top:14px}
+html.phone .modal{width:min(900px,94%);max-height:94%;overflow:auto}
+html.phone .modal>h3{font-size:30px;padding:14px 26px 6px}html.phone .modal .mbody{padding:0 26px;font-size:17px}html.phone .modal .mact{padding:10px 26px 0;gap:12px}
+html.phone .toast{font-size:19px;padding:7px 22px}html.phone #toasts{top:70px}
+
+/* title */
+html.phone .mark{left:40px;top:60px}html.phone .mark small{font-size:12px;margin-bottom:6px}
+html.phone .mark h1{font-size:70px}html.phone .mark h1 b{font-size:116px}html.phone .mark .stripe{width:210px;height:8px;margin-top:16px}
+html.phone .boot{left:40px;bottom:150px;width:320px}
+html.phone .cta{left:40px;bottom:80px}html.phone .ver{left:40px;bottom:36px;font-size:11px}
+html.phone .ttlb .cast{bottom:40px}html.phone .ttlb .cast img{height:440px}html.phone .ttlb .cast.l img{height:400px}
+html.phone .ttlb .cast.l{right:300px}html.phone .ttlb .cast.r{right:70px}
+html.phone .ttlb .floor{width:560px;height:80px;bottom:30px;right:30px}
+
+/* hub */
+html.phone .hcards{top:14px;gap:14px}
+html.phone .hc{width:290px;height:350px;padding:0 24px 24px}
+html.phone .hc .wm{width:250px;height:250px;right:-40px;top:10px}
+html.phone .hc small{font-size:12px}html.phone .hc b{font-size:50px}html.phone .hc em{font-size:16px;margin-bottom:12px;max-width:210px}
+html.phone .hc .go{height:46px;padding:0 24px;font-size:22px}
+html.phone .chests{left:28px;bottom:8px}html.phone .chests small{display:none}
+html.phone .cs{width:84px;height:60px}html.phone .cs .chestsvg{width:36px;height:30px}html.phone .cs b{font-size:14px}
+html.phone .hint-claim{right:28px;bottom:14px;height:44px;padding:0 16px;font-size:17px}
+
+html.phone .menu .hi{display:none}
+html.phone .mi{height:56px}
+html.phone .menu{top:6px}
+html.phone .cs{height:62px}
+html.phone .view.full{top:0;bottom:0}
+html.phone .ttlb .boot,html.phone .ttlb.ready .boot{left:40px;bottom:200px;width:560px}
+html.phone .boot .tb-tip{font-size:17px;line-height:1.4;margin-top:12px;max-width:560px}
+html.phone .ttlb.ready .boot .bar,html.phone .ttlb.ready .boot .tb-st{display:none}
+html.phone .ttlb .cta-sub{font-size:15px}

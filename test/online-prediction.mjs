@@ -77,6 +77,10 @@ function bot(client, random) {
   if (!client.active || client.frozen || !g.match) return;
   const c = g.charges[side];
   const st = client.botState ||= { releaseAt: -1, pressedAt: -1 };
+  // the toss: the player the server picked calls, the winner (then the other team) chooses
+  const toss = g.tossView?.();
+  if (toss?.prompt === 'call' && !st.called) { st.called = true; g.tossCall(random() < 0.5 ? 'heads' : 'tails'); }
+  if (toss?.prompt === 'choose' && st.chose !== toss.picks.length) { st.chose = toss.picks.length; g.tossChoose(toss.options.find((o) => o !== 'defer')); }
   g.aims[side] = g.clampAim({ x: Math.sin(g.time * 0.7) * 2, z: -sideSign(side) * 5 }, side);
   const plan = g.ref.live && g.ref.lastHitter === (side === 'near' ? 'far' : 'near') ? g.computeIdeal(g.time, side) : null;
   if (plan) {
@@ -170,11 +174,12 @@ const address = await app.listen(0);
 const url = `ws://127.0.0.1:${address.port}/match`;
 try {
   const runs = quick
-    ? [{ oneWay: 80, jitter: 15, seconds: 15 }]
+    // (the umpire's toss takes the first eight seconds or so of every match)
+    ? [{ oneWay: 80, jitter: 15, seconds: 22 }]
     : [
       { oneWay: 80, jitter: 15, fullMatch: true, hideOne: true, dropOne: true },
-      { oneWay: 200, jitter: 40, seconds: 25 },
-      { oneWay: 80, jitter: 15, format: 'partner', seconds: 15 },
+      { oneWay: 200, jitter: 40, seconds: 32 },
+      { oneWay: 80, jitter: 15, format: 'partner', seconds: 22 },
     ];
   for (const run of runs) {
     const before = new Set(app.rooms.keys());

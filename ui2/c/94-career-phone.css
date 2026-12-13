@@ -1,0 +1,229 @@
+/* ROUTE C · Career PHONE pass (landscape stage 1280x592, view area 1104x536). Targets >= 44px, body >= 16px, minor >= 12px,
+   no vertical page scroll: only one bounded panel may scroll. */
+html.phone .cr{padding:8px 14px 10px 16px;gap:8px}
+html.phone .cr-h{gap:12px}
+html.phone .cr-h .ribbon h1{font-size:34px}
+html.phone .cr-h .ribbon small{font-size:12px;letter-spacing:.14em}
+html.phone .cr-h .ribbon h1::after{width:70px;height:3px;margin-top:4px}
+html.phone .cr-pill{padding:4px 14px 5px}
+html.phone .cr-pill small{font-size:12px;letter-spacing:.08em}
+html.phone .cr-pill b{font-size:22px}
+html.phone .cr-chips{gap:8px}
+html.phone .cr-lock{font-size:15px}
+html.phone .cr-sub{margin-top:-4px}
+html.phone .cr-sub .tabs [role=tab]{height:44px;font-size:19px;padding:0 18px}
+html.phone .cr-main{gap:8px}
+html.phone .cr-main.two{grid-template-columns:minmax(0,1fr) 300px;gap:14px}
+html.phone .cr-aside{gap:8px}
+html.phone .cr-sec{gap:6px}
+html.phone .cr-go{gap:4px}
+html.phone .cr-go small{font-size:13px;line-height:1.2}
+html.phone .cr-go .btn.lg{height:52px;font-size:21px;padding:0 16px}
+html.phone .cr .btn.lg{height:52px;font-size:21px;padding:0 26px}
+html.phone .cr-say{font-size:16px;line-height:1.3}
+html.phone .cr-warn,html.phone .cr-demoline{font-size:14px;padding:6px 10px;gap:8px}
+html.phone .cr-hint{font-size:13px;padding:1px 8px 2px 6px}
+html.phone .cr-ar{width:12px;height:12px}
+html.phone .cr-st{font-size:15px}
+html.phone .cr-st .ic{width:16px;height:16px}
+html.phone .cr-arw,html.phone .cr-rail-h{display:none}
+html.phone .cr-count{font-size:16px}
+html.phone .cr-big .mono{width:64px;height:64px;font-size:32px;border-width:2px}
+html.phone .cr-on{width:26px;height:26px}html.phone .cr-on .ic{width:15px;height:15px}
+html.phone .cr-rail{gap:10px;padding:8px 4px 6px}
+html.phone .cr-gc{padding:8px 4px 8px}
+html.phone .gname strong{font-size:17px}
+html.phone .gname small{font-size:13px}
+html.phone .gchips span{font-size:12px;padding:1px 7px}
+html.phone .gfoot{font-size:14px;padding:5px 8px 6px}
+html.phone .gin .rate{width:34px;height:34px;font-size:19px;left:6px;top:6px}
+html.phone .gin .gbadge{right:6px;top:6px}
+html.phone .cr-cards3 .gcard,html.phone .cr-cards4 .gcard,html.phone .cr-team .gcard{width:150px}
+html.phone .cr-cards3 .gcard{width:206px}
+html.phone .cr-cards3 .gin,html.phone .cr-cards4 .gin,html.phone .cr-team .gin{height:104px}
+html.phone .cr-cards3,html.phone .cr-cards4{gap:10px;padding:4px 2px}
+html.phone .cr-open-slot{width:150px;min-height:200px;margin-top:8px}
+html.phone .cr-open-slot b{font-size:19px}html.phone .cr-open-slot small{font-size:13px}
+html.phone .cr-team .cr-rail .gcard{min-height:0}
+html.phone .cr-agi .ic{width:60px;height:60px}
+html.phone .cr-crest{width:64px;height:68px}html.phone .cr-crest .ic{width:64px;height:68px}html.phone .cr-crest b{font-size:20px}
+html.phone .cr-demo{font-size:12px;padding:1px 8px}
+
+/* home */
+html.phone .cr-home{padding-bottom:0}
+html.phone .cr-cards{gap:10px}
+html.phone .cr-cards .mcard{width:150px;height:330px}
+html.phone .cr-cards .mcard.sel{width:192px;height:396px}
+html.phone .cr-cards .mcard .wm{width:90px;height:90px;margin:-45px 0 0 -45px}
+html.phone .cr-cards .mcard strong{font-size:19px;padding:8px 4px 9px}
+html.phone .cr-cards .mcard .csub{font-size:14px;margin-bottom:8px;padding:0 8px;min-height:2.6em}
+html.phone .cr-cards .mcard .tag{font-size:12px}
+html.phone .cr-dots{padding:2px 0 12px}html.phone .cr-dots i{width:9px;height:9px}
+
+/* intro */
+html.phone .cr-welcome{width:900px}
+html.phone .cr-welcome .pbody{padding:14px 26px 16px;gap:12px}
+html.phone .cr-wl .cr-nm{width:52px;height:52px;font-size:28px}
+html.phone .cr-lead{font-size:19px}
+html.phone .cr-feats{gap:12px}html.phone .cr-feats div{padding:10px 12px;gap:3px}
+html.phone .cr-feats i,html.phone .cr-feats i .ic{width:28px;height:28px}
+html.phone .cr-feats b{font-size:19px}html.phone .cr-feats small{font-size:14px}
+html.phone .cr-start{gap:16px}
+
+/* week: plan flow */
+html.phone .cr-steps [role=tab]{min-height:48px;padding:4px 12px;gap:10px}
+html.phone .cr-steps i{width:32px;height:32px;font-size:17px}html.phone .cr-steps i .ic{width:16px;height:16px}
+html.phone .cr-steps b{font-size:18px}
+html.phone .cr-steps small{font-size:13px}
+html.phone .cr-pick .pbody{padding:2px 8px 8px}
+html.phone .cr-opt{width:196px;min-height:0;padding:10px 10px 10px;gap:5px}
+html.phone .cr-opt .oi{width:36px;height:36px}html.phone .cr-opt .oi .ic{width:20px;height:20px}
+html.phone .cr-opt b{font-size:18px}
+html.phone .cr-opt small{font-size:13px;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+html.phone .cr-opt .mk{width:28px;height:28px;font-size:16px;top:8px;right:8px}html.phone .cr-opt .mk .ic{width:15px;height:15px}
+html.phone .cr-row6,html.phone .cr-row4{gap:8px}
+html.phone .cr-row6 .cr-opt,html.phone .cr-row4 .cr-opt{min-height:0;width:auto}
+html.phone .cr-row6 .cr-opt b{font-size:16px}
+html.phone .cr-row6 .cr-hint{font-size:12px}
+html.phone .cr-foot{gap:12px;padding-top:2px}
+html.phone .cr-foot>small{display:none}
+html.phone .cr-evl{font-size:15px;max-width:460px}html.phone .cr-evl .ic{width:20px;height:20px}
+html.phone .cr-foot .btn.lg{min-width:230px}
+
+/* week: locked */
+html.phone .cr-strip{gap:6px}
+html.phone .cr-day{min-height:104px;padding:7px 8px 6px;gap:1px}
+html.phone .cr-day em{font-size:12px}
+html.phone .cr-day>i,html.phone .cr-day>i .ic{width:24px;height:24px;margin:2px 0 0}
+html.phone .cr-day small{font-size:12px}
+html.phone .cr-day b{font-size:16px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+html.phone .cr-day u{width:20px;height:20px;top:6px;right:6px}html.phone .cr-day u .ic{width:12px;height:12px}
+html.phone .cr-lower{grid-template-columns:minmax(0,1fr) 270px;gap:14px}
+html.phone .cr-evp .pbody{gap:6px;padding:6px 14px 10px}
+html.phone .cr-ev{gap:6px}
+html.phone .cr-ev .eh b{font-size:26px}
+html.phone .cr-ev .eh small{font-size:14px;margin-top:2px}
+html.phone .cr-ev .vs{gap:14px}html.phone .cr-ev .vs>i{font-size:20px}
+html.phone .cr-ev .ctl{gap:12px}
+html.phone .cr-res{max-height:196px;overflow:auto}
+html.phone .cr-res .rr{grid-template-columns:30px minmax(0,1fr) auto;gap:10px;padding:4px 0}
+html.phone .cr-res .rr>i{width:30px;height:30px}html.phone .cr-res .rr>i .ic{width:17px;height:17px}
+html.phone .cr-res .rr b{font-size:16px}
+html.phone .cr-res .rr small{font-size:12px}
+html.phone .who b{font-size:17px}
+
+/* tour */
+html.phone .cr-oplist .pbody{padding:0 14px 6px}
+html.phone .cr-opens .op{grid-template-columns:40px minmax(0,1fr) 62px 210px;gap:8px;min-height:44px;padding-top:0}
+html.phone .cr-opens .wk small{font-size:12px}html.phone .cr-opens .wk b{font-size:20px}
+html.phone .cr-opens .nm b{font-size:17px}html.phone .cr-opens .nm small{font-size:12px}
+html.phone .cr-opens .pts{font-size:16px;gap:4px}html.phone .cr-opens .pts .ic{width:14px;height:14px}
+html.phone .cr-opens .end{gap:8px}
+html.phone .cr-opens .end .btn.sm{padding:0 12px;font-size:15px}
+html.phone .cr-need{width:200px;gap:2px}html.phone .cr-need b{font-size:13px}html.phone .cr-need small{font-size:12px}
+html.phone .cr-standing .pbody{gap:6px}
+html.phone .cr-divi{gap:10px}html.phone .cr-divi .sd{width:50px;height:50px}html.phone .cr-divi .sd small{font-size:12px}html.phone .cr-divi .sd b{font-size:22px}
+html.phone .cr-divi .dv b{font-size:17px}html.phone .cr-divi .dv small{font-size:12px}
+html.phone .cr-rank{gap:2px}
+html.phone .cr-rank li{grid-template-columns:28px 28px minmax(0,1fr) auto;gap:6px;padding:2px 8px;font-size:14px}
+html.phone .cr-rank li .mono{width:24px;height:24px;font-size:13px}
+html.phone .cr-rank li i{font-size:15px}html.phone .cr-rank li b{font-size:15px}html.phone .cr-rank li span{font-size:15px}
+html.phone .cr-rank li.head{display:none}
+html.phone .cr-pro b{font-size:16px}html.phone .cr-pro small{font-size:12px}html.phone .cr-pro em{font-size:16px}
+html.phone .bar.big{height:18px}html.phone .bar.big span{font-size:12px}
+
+/* body */
+html.phone .cr-way .pbody{gap:8px;padding-top:4px}
+html.phone .cr-grade{font-size:14px}
+html.phone .cr-track{padding:2px 0 0}
+html.phone .cr-track .ln{top:26px;height:3px}
+html.phone .cr-track .sg{gap:4px}
+html.phone .cr-track .sg>i{width:38px;height:38px;font-size:18px}html.phone .cr-track .sg>i .ic{width:18px;height:18px}
+html.phone .cr-track .sg.now>i{width:46px;height:46px;margin-top:-4px;font-size:22px}
+html.phone .cr-track .sg b{font-size:13px;max-width:90px}html.phone .cr-track .sg.now b{font-size:15px}
+html.phone .cr-track .pips s{width:16px;height:6px}
+html.phone .cr-sig{padding:6px 12px;gap:10px}html.phone .cr-sig>.ic{width:22px;height:22px}html.phone .cr-sig b{font-size:16px}html.phone .cr-sig small{font-size:12px}
+html.phone .cr-hs{gap:14px}html.phone .cr-hs h4{font-size:17px;margin-bottom:2px}html.phone .cr-hs small{font-size:12px;margin-bottom:3px}html.phone .cr-hs p{gap:4px}
+html.phone .cr-spd small{font-size:12px}
+html.phone .cr-sf{min-height:44px;padding:0 12px;font-size:16px}html.phone .cr-sf .ic{width:16px;height:16px}
+html.phone .cr-clear>i{width:52px;height:52px}html.phone .cr-clear>i .ic{width:28px;height:28px}html.phone .cr-clear b{font-size:22px}
+html.phone .cr-cond .pbody{gap:6px}
+html.phone .cr-g{gap:3px 8px;grid-template-columns:24px 1fr auto}
+html.phone .cr-g>i .ic{width:20px;height:20px}html.phone .cr-g>b{font-size:16px}html.phone .cr-g>em{font-size:15px}
+html.phone .cr-g .seg s{height:8px}
+html.phone .cr-nt{font-size:14px;gap:8px}html.phone .cr-nt .ic{width:18px;height:18px}
+html.phone .cr-cert{gap:4px;padding-top:6px}html.phone .cr-cert>small:first-child{font-size:12px}
+html.phone .cr-cert .cs{padding:2px 12px 3px 8px}html.phone .cr-cert .cs b{font-size:16px}html.phone .cr-cert .cs .ic{width:16px;height:16px}
+html.phone .cr-cert>small:last-child{font-size:12px;line-height:1.2}
+
+/* team */
+html.phone .cr-foot.sel{padding:6px 12px;gap:14px}
+html.phone .cr-seld b{font-size:20px}html.phone .cr-seld small{font-size:13px}
+html.phone .cr-bill b{font-size:20px}html.phone .cr-bill small{font-size:12px}
+html.phone .cr-foot .btn.cr-dng.ghost{margin-right:6px}
+html.phone .cr-clubstaff{display:none}
+html.phone .cr-opp{gap:10px}html.phone .cr-opp .mono{width:40px;height:40px;font-size:20px}html.phone .cr-opp b{font-size:20px}html.phone .cr-opp small{font-size:12px}html.phone .cr-opp .smp b{font-size:26px}
+html.phone .cr-report .pbody{gap:6px;overflow:auto;max-height:392px}
+html.phone .cr-finds .fr{grid-template-columns:30px minmax(0,1fr) minmax(0,1.1fr);gap:10px;min-height:46px}
+html.phone .cr-finds .fr>i{width:30px;height:30px}html.phone .cr-finds .fr>i .ic{width:17px;height:17px}
+html.phone .cr-finds .t small,html.phone .cr-finds .ln small{font-size:12px}
+html.phone .cr-finds .t b{font-size:16px}html.phone .cr-finds .ln b{font-size:13px}
+html.phone .cr-mirror{padding:6px 10px;gap:10px}html.phone .cr-mirror b{font-size:14px}html.phone .cr-mirror small{font-size:12px}html.phone .cr-mirror>.ic{width:20px;height:20px}
+html.phone .cr-planp .pbody{padding:2px 8px 8px}
+html.phone .cr-plans{gap:4px}
+html.phone .cr-plans .pl{grid-template-columns:34px minmax(0,1fr);padding:4px 8px;gap:0 8px;min-height:44px}
+html.phone .cr-plans .pl>i{width:34px;height:34px}html.phone .cr-plans .pl>i .ic{width:19px;height:19px}
+html.phone .cr-plans .pl b{font-size:16px}html.phone .cr-plans .pl small{font-size:12px}html.phone .cr-plans .pl em{font-size:12px}
+html.phone .cr-plans .pl u{top:6px;right:8px}html.phone .cr-plans .pl u .ic{width:16px;height:16px}
+
+/* deals */
+html.phone .cr-obl{gap:8px}html.phone .cr-obl b{font-size:15px}html.phone .cr-obl small{font-size:12px}
+html.phone .cr-oblp .pbody{gap:8px}
+html.phone .cr-squad .pbody{gap:6px}
+html.phone .cr-squad .sqr{grid-template-columns:44px repeat(4,1fr);gap:4px}
+html.phone .cr-squad .sqr h4{font-size:14px}
+html.phone .cr-squad .sqr .mono{width:32px;height:32px;font-size:16px}html.phone .cr-squad .sqr b{font-size:12px}
+html.phone .cr-mgmt{gap:8px;padding:6px 10px}html.phone .cr-mgmt .mono{width:30px;height:30px;font-size:15px}html.phone .cr-mgmt b{font-size:14px}html.phone .cr-mgmt small{font-size:12px;line-height:1.15}
+html.phone .cr-nat{gap:10px}
+html.phone .cr-nat .av{padding:8px 14px;gap:12px}html.phone .cr-nat .av>.ic{width:28px;height:28px}html.phone .cr-nat .av b{font-size:22px}
+html.phone .cr-nat .cm>small,html.phone .cr-nat .lk>small{font-size:12px}
+html.phone .cr-nat .who3{gap:16px}html.phone .cr-nat .who3 .mono{width:30px;height:30px;font-size:15px}html.phone .cr-nat .who3 b{font-size:16px}
+html.phone .cr-nat .lk{gap:6px}
+html.phone .cr-nat .dc .btn.sm{height:44px}
+html.phone .cr-nsq{gap:3px}
+html.phone .cr-nsq>div{padding:2px 8px;gap:8px}html.phone .cr-nsq .mono{width:28px;height:28px;font-size:14px}
+html.phone .cr-nsq b{font-size:15px}html.phone .cr-nsq small{font-size:12px}
+
+/* life */
+html.phone .cr-story-p .pbody{gap:6px;overflow:auto;max-height:344px}
+html.phone .cr-story-p h4{font-size:15px;margin-top:2px}
+html.phone .cr-ptop{gap:8px}
+html.phone .cr-tr{grid-template-columns:22px 1fr auto;gap:8px}html.phone .cr-tr>i .ic{width:20px;height:20px}html.phone .cr-tr b{font-size:16px}
+html.phone .cr-story{font-size:16px;line-height:1.25}
+html.phone .cr-rec{gap:2px}
+html.phone .cr-rec li{grid-template-columns:20px 44px 1fr;font-size:14px;gap:4px}html.phone .cr-rec li i{width:18px;height:18px;font-size:14px}html.phone .cr-rec li small{font-size:12px}
+html.phone .hlp{gap:4px}
+html.phone .cr-sline small{font-size:14px}
+html.phone .cr-foc{gap:6px}
+html.phone .cr-foc button{min-height:44px;padding:0 12px;font-size:16px}
+html.phone .cr-two .btn.sm{height:44px}
+html.phone .cr-pr b{font-size:34px}
+html.phone .cr-lim b{font-size:18px}
+html.phone .cr-newsh header>i .ic{width:30px;height:30px}html.phone .cr-newsh header b{font-size:24px}
+html.phone .cr-newsh ul{gap:6px;margin-bottom:8px}
+html.phone .cr-newsh li{padding:6px 10px;gap:10px}html.phone .cr-newsh li>.ic{width:20px;height:20px}html.phone .cr-newsh li b{font-size:17px}html.phone .cr-newsh li small{font-size:14px}
+html.phone .cr-newsh p{font-size:13px;margin-bottom:8px}
+html.phone .cr-facsh h3{font-size:28px}html.phone .cr-facsh .sub{font-size:16px;margin-bottom:8px}
+html.phone .cr-facsh .fc{padding:6px 0;gap:10px;grid-template-columns:30px 1fr auto}
+html.phone .cr-facsh .fc>i .ic{width:22px;height:22px}html.phone .cr-facsh .fc b{font-size:18px}html.phone .cr-facsh .fc em{font-size:14px}html.phone .cr-facsh .fc small{font-size:13px}
+
+/* fit fixes */
+html.phone .cr-pro small{display:none}
+html.phone .cr-pro{margin-top:2px}
+html.phone .cr-divi .dv small{display:none}
+html.phone .cr-plans .pl small{display:none}
+html.phone .cr-nsq span{display:flex;gap:8px;align-items:baseline}
+html.phone .cr-nsq>div{padding:1px 8px}
+html.phone .cr-rec li:nth-child(n+3){display:none}
+html.phone .cr-story-p .cr-warn,html.phone .cr-lim + .cr-sline{display:none}
+html.phone .cr-oblp .cr-warn{display:none}

@@ -1,0 +1,73 @@
+/* ROUTE B · Profile */
+.mt-pl{position:absolute;left:64px;top:14px;bottom:0;width:560px}
+.mt-pcard{position:absolute;left:0;top:136px;width:560px;height:744px;overflow:hidden;border-top:4px solid var(--pri);border-bottom:1px solid var(--line);background:#0a1330;clip-path:polygon(0 0,calc(100% - 34px) 0,100% 34px,100% 100%,0 100%)}
+.mt-pbg{position:absolute;inset:0;background-size:cover;background-position:center;filter:saturate(.9) brightness(.55)}
+.mt-pcard::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(180deg,rgba(7,13,31,.35),transparent 30%,rgba(7,13,31,.55) 70%,rgba(7,13,31,.95))}
+.mt-pcard .beam{left:50%;top:-60px;margin-left:-280px;width:560px;height:100%;position:absolute;z-index:1;background:linear-gradient(180deg,rgba(190,225,255,.2),transparent 75%);clip-path:polygon(30% 0,70% 0,100% 100%,0 100%);filter:blur(10px)}
+.mt-pcard .pool{position:absolute;z-index:1;left:50%;bottom:104px;width:480px;height:90px;margin-left:-240px;border-radius:50%;background:radial-gradient(ellipse,rgba(53,214,255,.55),rgba(53,214,255,0) 70%);filter:blur(4px)}
+.mt-pcard canvas{position:absolute;z-index:2;left:50%;bottom:90px;height:690px;aspect-ratio:640/900;width:auto;transform:translateX(-50%);filter:drop-shadow(0 30px 30px rgba(0,0,0,.55))}
+.mt-crewchip{position:absolute;z-index:3;left:22px;top:22px;display:flex;align-items:center;gap:0;transform:skewX(var(--sk));background:rgba(7,13,31,.85);border:1px solid var(--line)}
+.mt-crewchip>*{transform:skewX(var(--usk))}
+.mt-crewchip i{font:800 24px/1 'Barlow Condensed';font-style:italic;padding:9px 16px;background:var(--ca);color:#fff}
+.mt-crewchip b{font:800 24px/1 'Barlow Condensed';font-style:italic;text-transform:uppercase;padding:0 18px}
+.mt-lower{position:absolute;z-index:3;left:22px;right:22px;bottom:22px;display:flex;align-items:center;gap:0;height:92px;background:rgba(7,13,31,.9);border:1px solid var(--line);transform:skewX(var(--sk))}
+.mt-lower>*{transform:skewX(var(--usk))}
+.mt-lower .n{display:grid;place-items:center;width:84px;height:100%;background:var(--pri);font:800 58px/1 'Barlow Condensed';font-style:italic;transform:none}
+.mt-lower>span{display:grid;padding:0 16px 0 24px;flex:1}
+.mt-lower b{font:800 46px/1 'Barlow Condensed';font-style:italic;text-transform:uppercase}
+.mt-lower small{font-size:18px}
+.mt-lower .rankb{margin-right:22px}
+.mt-pr2{position:absolute;left:700px;right:64px;top:14px;bottom:0}
+.mt-life{display:flex;justify-content:flex-end;gap:54px;height:122px;align-items:center;padding-right:10px}
+.mt-life .mt-stat b{font-size:68px}
+.mt-pr2 .mt-tabrow{margin-top:0}
+.mt-pbody{margin-top:22px}
+.mt-lcs{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
+.mt-lc{display:grid;gap:10px;padding:26px 28px 24px}
+.mt-lc>small{font-size:19px;letter-spacing:.14em;text-transform:uppercase;font-weight:700;color:var(--cy)}
+.mt-lnum{font:800 120px/.88 'Barlow Condensed';font-style:italic;letter-spacing:-.01em}
+.mt-lnum i{font-style:italic}
+.mt-lr{display:flex;align-items:center;gap:16px;margin:4px 0 6px}
+.mt-lr>span{display:grid}
+.mt-lr b{font:800 36px/1 'Barlow Condensed';font-style:italic;text-transform:uppercase}
+.mt-lr small{font-size:19px}
+.mt-lrr{display:flex;justify-content:space-between;font:700 17px 'Barlow'!important;color:var(--mute);letter-spacing:.05em!important}
+.mt-rel{display:grid;grid-template-columns:auto auto 1fr;align-items:center;gap:28px;margin-top:26px;padding:20px 30px;background:rgba(255,255,255,.05);border-left:5px solid var(--ok)}
+.mt-rel small{display:block;font-size:16px;letter-spacing:.16em;text-transform:uppercase;font-weight:700;color:var(--ok)}
+.mt-rel b{font:800 50px/1 'Barlow Condensed';font-style:italic;text-transform:uppercase}
+.mt-rel p{font-size:21px;line-height:1.35;color:#d1def7}
+.mt-rel p b{font:700 21px 'Barlow';color:#fff}
+.mt-segs.rel i.f{background:var(--ok);box-shadow:0 0 14px rgba(56,217,138,.6)}
+.mt-segs.rel{margin:0}
+
+.mt-ladder{display:grid;gap:9px;justify-items:start}
+.mt-rg{position:relative;display:grid;grid-template-columns:62px 250px 1fr auto;align-items:center;gap:16px;height:70px;padding:0 24px 0 18px;isolation:isolate}
+.mt-rg::before{content:"";position:absolute;inset:0;z-index:-1;transform:skewX(var(--sk));background:linear-gradient(90deg,color-mix(in srgb,var(--rc) 22%,rgba(255,255,255,.05)),rgba(255,255,255,.04));border-left:6px solid var(--rc)}
+.mt-rg.done{opacity:.62}
+.mt-rg.here::before{background:linear-gradient(90deg,rgba(53,214,255,.3),rgba(53,214,255,.08));box-shadow:0 0 0 2px var(--cy);border-left-color:var(--cy)}
+.mt-rg .mt-hex{margin-top:-2px}
+.mt-rg b{font:800 36px/1 'Barlow Condensed';font-style:italic;text-transform:uppercase}
+.mt-band{font:700 22px 'Barlow Condensed';letter-spacing:.08em;color:var(--mute)}
+.mt-rg em{display:flex;align-items:center;gap:12px;font-style:normal}
+.mt-rg em small{font-size:18px}
+
+.mt-arenas{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
+.mt-ar{position:relative;height:248px;display:grid;align-content:end;overflow:hidden;border:1px solid var(--line);clip-path:polygon(0 0,calc(100% - 24px) 0,100% 24px,100% 100%,0 100%)}
+.mt-arimg{position:absolute;inset:0;background-size:cover;background-position:center;filter:saturate(1)}
+.mt-ar::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(180deg,transparent 25%,rgba(7,13,31,.95) 85%)}
+.mt-ar.lock .mt-arimg{filter:grayscale(.9) brightness(.45)}
+.mt-ar.cur{box-shadow:inset 0 0 0 3px var(--cy);border-color:var(--cy)}
+.mt-ar.nxt{border-color:var(--gold)}
+.mt-arn{position:absolute;z-index:2;left:0;top:0;display:grid;place-items:center;width:46px;height:46px;background:var(--pri);font:800 28px/1 'Barlow Condensed';font-style:italic}
+.mt-art{position:relative;z-index:2;padding:0 16px;display:grid;gap:2px}
+.mt-art b{font:800 30px/1 'Barlow Condensed';font-style:italic;text-transform:uppercase}
+.mt-art small{font-size:17px;line-height:1.2}
+.mt-ars{position:relative;z-index:2;display:flex;align-items:center;gap:12px;padding:10px 16px 16px}
+.mt-ars small{font-size:17px;color:var(--gold)}
+.mt-armsg{margin-top:20px;font-size:20px;color:var(--mute)}
+
+.mt-arbig{position:absolute;right:14px;top:-6px;z-index:1;font:800 130px/1 'Barlow Condensed';font-style:italic;color:rgba(255,255,255,.16)}
+.mt-ar{height:240px}
+.mt-ar.lock .mt-arimg{filter:grayscale(.85) brightness(.5)}
+.mt-lcs{max-width:1700px}
+.mt-ladder{max-width:1700px}

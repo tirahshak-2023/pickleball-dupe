@@ -1,0 +1,43 @@
+/* ROUTE B · How to play */
+.mt-hwrap{width:1000px}
+.mt-hprog{display:grid;gap:4px;width:300px;padding-bottom:12px}
+.mt-hprog small{font-size:17px;letter-spacing:.16em;text-transform:uppercase;font-weight:700;color:var(--cy)}
+.mt-hprog b{font:800 56px/.9 'Barlow Condensed';font-style:italic}.mt-hprog b em{font-size:28px;color:var(--mute)}
+.mt-dgrid{display:grid;grid-template-columns:1fr 1fr;grid-auto-flow:column;grid-template-rows:repeat(5,100px);gap:14px 26px}
+.mt-dr{display:grid;grid-template-columns:62px 1fr auto;align-items:center;gap:14px;padding:0 34px 0 28px}
+.mt-dr>span:nth-child(2){display:grid;gap:3px;min-width:0}
+.mt-dr b{font:800 32px/1 'Barlow Condensed';font-style:italic;text-transform:uppercase}
+.mt-dr .mt-drn{font-size:56px;color:var(--cy);line-height:.9}
+.mt-dr small{font-size:19px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mt-dr.done{--rc:var(--ok)}
+.mt-dr.done .mt-drn{color:var(--ok)}
+.mt-kcs{display:grid;grid-template-columns:repeat(4,1fr);gap:20px}
+.mt-kc{display:grid;justify-items:center;gap:8px;padding:30px 12px 24px;text-align:center;--rc:var(--cy)}
+.mt-kc .mt-key{min-width:0;width:130px}.mt-kc .mt-key b{height:120px;font-size:84px}
+.mt-kc h3{font-size:44px}.mt-kc small{font-size:21px}
+.mt-kcs3{display:grid;gap:14px;margin-top:20px}
+.mt-kc3{display:grid;grid-template-columns:220px 1fr;align-items:center;gap:26px;height:104px;padding:0 40px 0 28px}
+.mt-kc3 .mt-key{min-width:0;width:100%}.mt-kc3 .mt-key b{height:64px;font-size:30px}
+.mt-kc3 h3{font-size:34px;line-height:1}.mt-kc3 small{font-size:20px}
+.mt-tm{display:grid;grid-template-columns:380px 1fr;gap:34px;align-items:center}
+.mt-demo{display:grid;justify-items:center;gap:14px;padding:20px 10px;background:rgba(7,13,31,.6);border-top:3px solid var(--pri)}
+.mt-demo small{font-size:20px;text-align:center;max-width:320px}
+.mt-rg2 .ball{fill:#d9f23a;filter:drop-shadow(0 0 8px #d9f23a)}
+.mt-rg2 .tg{fill:none;stroke:rgba(255,255,255,.5);stroke-width:3;stroke-dasharray:4 5}
+.mt-rg2 .rn{fill:none;stroke:var(--cy);stroke-width:5;transform-origin:60px 60px}
+.mt-rg2.go .rn{animation:mtRing 1.8s cubic-bezier(.5,0,.6,1) infinite}
+@keyframes mtRing{from{transform:scale(1);opacity:.9}85%{transform:scale(.54);opacity:1;stroke:#38d98a}to{transform:scale(.5);opacity:0}}
+.mt-rg2.pf .rn{transform:scale(.54);stroke:var(--ok)}.mt-rg2.gd .rn{transform:scale(.7)}.mt-rg2.er .rn{transform:scale(1);stroke:var(--gold)}.mt-rg2.lt .rn{transform:scale(.3);stroke:var(--bad)}
+.mt-grades{display:grid;gap:12px}
+.mt-gr{display:grid;grid-template-columns:96px 1fr auto;align-items:center;gap:20px;height:112px;padding:0 36px 0 26px}
+.mt-gr b{display:block;font:800 36px/1 'Barlow Condensed';font-style:italic}.mt-gr small{font-size:19px}
+.mt-gr em{font-style:normal;font-size:19px;color:#d1def7;max-width:180px;text-align:right;line-height:1.2}
+.mt-coachstage canvas{transform:translateX(-12%)}
+.mt-rails.mt-info .mt-bubble{padding:22px 28px 24px 32px}
+.mt-say{font-size:25px!important;line-height:1.3!important;color:#fff!important}
+.mt-bubble .mt-pg{justify-self:start;margin-top:6px}
+
+.mt-coachw{width:640px}
+.mt-bubble{padding:40px 44px 44px;min-height:400px;align-content:start}
+.mt-coachav{position:relative;display:grid;place-items:center;width:120px;height:132px;font:800 70px/1 'Barlow Condensed';font-style:italic;color:#fff;background:linear-gradient(135deg,#25427f,#142550);box-shadow:inset 0 0 0 3px var(--cy);clip-path:polygon(50% 0,100% 18%,100% 70%,50% 100%,0 70%,0 18%)}
+.mt-bubble .mt-say{font-size:34px!important;line-height:1.3!important}

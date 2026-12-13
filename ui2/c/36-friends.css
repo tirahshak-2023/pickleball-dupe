@@ -1,0 +1,30 @@
+/* ROUTE C · Friends (and the compact player card shared with Crew) */
+.mt-pick .gcard.mt-sm .gin{height:128px}
+.mt-pick .gcard.mt-sm .gname strong{font-size:23px}
+.mt-sm .gart .mono{width:84px;height:84px;font-size:42px;border-width:3px}
+.mt-sm .gfoot{font-size:18px}.mt-sm .gfoot .mt-st{font-size:16px}
+.mt-fol{display:flex;align-items:center;gap:14px}
+.mt-fol .field{width:420px;height:56px;font-size:24px;margin-bottom:2px}
+.frd .mt-main.tp{padding-top:30px}
+.mt-fr{display:flex;gap:40px;align-items:flex-start;width:100%}
+.mt-fg{flex:none;display:grid;grid-template-columns:repeat(3,236px);gap:26px 18px}
+.mt-fgp{grid-column:1/-1;justify-self:center}
+.mt-fd{flex:1;min-width:0;display:grid;gap:16px;align-self:stretch;padding:26px 30px 28px;background:linear-gradient(160deg,rgba(18,40,76,.82),rgba(7,15,32,.9));border:1px solid var(--line);box-shadow:0 20px 50px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.14);clip-path:polygon(0 0,calc(100% - var(--cut)) 0,100% var(--cut),100% 100%,var(--cut) 100%,0 calc(100% - var(--cut)))}
+.mt-fd .hd{display:flex;align-items:center;gap:22px}
+.mt-fd .hd .mono{width:92px;height:92px;font-size:46px}
+.mt-fd .hd div{display:grid;gap:2px}
+.mt-fd .hd b{font:600 42px/1 'Oswald';letter-spacing:.04em;text-transform:uppercase}
+.mt-fd .hd span:not(.mt-st){font-size:21px;color:var(--mute)}
+.mt-fd dl{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.mt-fd dl div{padding:10px 14px;background:rgba(255,255,255,.06);border-left:3px solid var(--rc)}
+.mt-fd dt{font:600 15px 'Oswald';letter-spacing:.16em;text-transform:uppercase;color:var(--mute)}
+.mt-fd dd{font:600 26px/1.15 'Oswald';letter-spacing:.04em;text-transform:uppercase}
+.mt-fd .nt{font-size:22px;color:#c6d4e6}
+.mt-fd .ac{display:flex;align-items:center;gap:14px;margin-top:auto;justify-content:flex-end;flex-wrap:wrap}
+.mt-reqs{display:grid;gap:18px;width:100%}
+.mt-req{display:flex;align-items:center;gap:26px;padding:22px 30px;background:linear-gradient(160deg,rgba(18,40,76,.82),rgba(7,15,32,.9));border:1px solid var(--line);box-shadow:0 14px 34px rgba(0,0,0,.45)}
+.mt-req .mt-bt{flex:1}
+.mt-req .mt-bt b{font-size:38px}.mt-req .mt-bt span{font-size:21px}
+.mt-mono-lg .mono{width:92px;height:92px;font-size:46px}
+.mt-gests{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:10px 0 6px}
+.frd .empty{margin:60px auto 0}

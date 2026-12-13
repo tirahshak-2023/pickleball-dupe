@@ -1,71 +1,54 @@
-// The browser side of crews and follow. One interface, two homes for the data:
+// The browser side of crews, follow and match invites. One interface, two
+// homes for the data:
 //   remote: the game server holds shared crews (POST /api/crew)
 //   local:  the same crew service runs in this browser, saved on the device,
-//           with a handful of computer-run crews to join. Used when the page
-//           is opened from a file or the server has no crew endpoint.
-// Same rules in both (src/crew-service.js, src/crew-ops.js).
-import { CrewService, emptyState } from './crew-service.js';
+//           with computer-run crews and players around the player's Level.
+//           Used when the page is opened from a file or the server has no
+//           crew endpoint.
+// Same rules in both (src/crew-service.js, src/crew-ops.js). Rewards for a
+// player's own matches go through the Progression API (src/social/progression.js).
+import { CrewService, emptyState, STATE_VERSION } from './crew-service.js';
 import { dispatch } from './crew-ops.js';
+import { seedWorld } from './social/world.js';
+import { createProgression, rewardSummary } from './social/progression.js';
+import { LADDERS, rngFor } from './social/util.js';
+import { cleanLook, topLevel } from './social/cards.js';
 import { BY_ID } from './gear.js';
+import { levelOf } from './meta/ladder.js';
+import { rankOf } from './meta/rating.js';
+import { applyMatch } from './meta/rewards.js';
+import { dropChest, ensureChests } from './meta/chests.js';
+import { buyCrewSlot } from './meta/store.js';
 
-const LOCAL_KEY = 'pickleball3d.crews.local';
-const rnd = (n) => { const a = new Uint8Array(n); globalThis.crypto.getRandomValues(a); return [...a].map((b) => b.toString(36).padStart(2, '0')).join(''); };
-
-// Computer-run crews so a lone player in local mode has somewhere to go.
-const NPC_CREWS = [
-  { name: 'Oak Hollow Regulars', tag: 'OHR', policy: 'open', emblem: 'oak', primary: '#3b8f5a', secondary: '#20262e', minLevel: 1, captain: 'Max K', members: ['Dana R', 'Lio T', 'Pia N'] },
-  { name: 'Riverside Racquet Set', tag: 'RRS', policy: 'request', emblem: 'wave', primary: '#1e66f5', secondary: '#f2f2f2', minLevel: 3, captain: 'Tomi O', members: ['Una V', 'Rex H', 'Sol A', 'Ida M'] },
-  { name: 'Harbor Dinkers', tag: 'HBD', policy: 'invite', emblem: 'anchor', primary: '#ff6b35', secondary: '#2b2d42', minLevel: 1, captain: 'Noor H', members: ['Ben W', 'Mae S'] },
-  { name: 'Palm Cove Crew', tag: 'PCC', policy: 'open', emblem: 'star', primary: '#ffd23f', secondary: '#1c2433', minLevel: 8, captain: 'Kai L', members: ['Jun A', 'Zed B', 'Ola P', 'Tess W', 'Ari C'] },
-];
-
-function seedLocal(svc) {
-  const st = svc.state;
-  if (st.seeded) return;
-  st.seeded = true;
-  NPC_CREWS.forEach((c, ci) => {
-    const cap = `pnpc${ci}cap${rnd(3)}`;
-    svc.upsertPlayer(cap, { name: c.captain, level: 6 + ci * 3, rating: 1050 + ci * 120, look: { skin: ci % 5, top: c.primary, shorts: c.secondary }, titles: ci });
-    const made = svc.create(cap, c);
-    c.members.forEach((m, mi) => {
-      const id = `pnpc${ci}m${mi}${rnd(3)}`;
-      svc.upsertPlayer(id, { name: m, level: 2 + ((ci + mi) % 9), rating: 950 + mi * 60, look: { skin: (ci + mi) % 6, top: c.primary, shorts: c.secondary } });
-      const crew = made.crew, was = crew.policy;
-      crew.policy = 'open'; svc.join(id, crew.id); crew.policy = was;
-      if (mi === 0) svc.setRole(cap, crew.id, id, 'vice', true);
-      if (mi === 1) svc.setRole(cap, crew.id, id, 'analyst', true);
-    });
-    svc.deposit(cap, made.crew.id, 400 + ci * 350);
-  });
-}
+export const LOCAL_KEY = 'pbheroes.crews.local';
+// The Progression API (architecture section 4) the client uses unless told otherwise.
+export const META_PROGRESSION = { levelOf, rankOf, applyMatch, dropChest, ensureChests, buyCrewSlot };
+const rnd = (n) => { const a = new Uint8Array(n); globalThis.crypto.getRandomValues(a); return [...a].map((b) => (b % 36).toString(36)).join(''); };
 
 class LocalTransport {
   kind = 'local';
-  constructor(adapter) {
+  constructor(adapter, now, ids) {
     this.adapter = adapter;
+    this.now = now;
     let state = null;
     try { state = JSON.parse(adapter.read(LOCAL_KEY) || 'null'); } catch { state = null; }
-    this.svc = new CrewService(state || emptyState());
-    seedLocal(this.svc);
-    this.pending = {}; // crewId:playerId -> when the request was made (a computer-run Captain answers after a while)
+    this.svc = new CrewService(state && state.v === STATE_VERSION ? state : emptyState(), { now: () => this.now(), ids });
+    this.saved = '';
   }
-
-  _npcAnswers(me) {
-    const t = Date.now();
-    for (const crew of Object.values(this.svc.state.crews)) {
-      if (!crew.requests.includes(me)) continue;
-      const key = `${crew.id}:${me}`;
-      this.pending[key] ||= t;
-      if (t - this.pending[key] > 20_000) {
-        const cap = crew.members.find((m) => m.roles.includes('captain'))?.id;
-        if (cap?.startsWith('pnpc')) { this.svc.decideRequest(cap, crew.id, me, true); delete this.pending[key]; }
-      }
-    }
+  // the computer-run world is built once, around this player's Level
+  seed(me, card) {
+    if (this.svc.state.world) return;
+    this.svc.upsertPlayer(me, card);
+    seedWorld(this.svc, { seed: me, around: topLevel(card.levels).level, now: this.now(), mode: 'local', human: me });
+    this.save();
+  }
+  save() {
+    const raw = JSON.stringify(this.svc.state);
+    if (raw !== this.saved) { this.adapter.write(LOCAL_KEY, raw); this.saved = raw; }
   }
   async call(me, _key, op, args) {
-    this._npcAnswers(me);
     const r = dispatch(this.svc, me, op, args);
-    if (r.ok) this.adapter.write(LOCAL_KEY, JSON.stringify(this.svc.state));
+    this.save(); // the world may have moved even when the op itself failed
     return r;
   }
 }
@@ -83,26 +66,38 @@ class RemoteTransport {
   }
 }
 
+// Only what the crew service needs from a game.result().
+const cleanResult = (r) => ({ winner: r?.winner || null, games: (r?.games || []).map((g) => ({ near: Number(g.near) || 0, far: Number(g.far) || 0 })), forfeit: r?.forfeit || null });
+
 export class CrewClient {
-  // getProfile: () => profile (live), save: () => void, adapter: storage for local mode
-  constructor({ getProfile, save, adapter, fetchImpl = typeof fetch === 'undefined' ? null : fetch.bind(globalThis), base = '' }) {
+  // getProfile: () => profile (live); save: () => void; adapter: storage for local mode;
+  // progression: the src/meta functions (see src/social/progression.js); now: () => ms;
+  // ids: (prefix) => id for local mode (tests make it deterministic)
+  constructor({ getProfile, save, adapter, fetchImpl = typeof fetch === 'undefined' ? null : fetch.bind(globalThis), base = '', progression = META_PROGRESSION, now = () => Date.now(), ids = null }) {
     this.getProfile = getProfile; this.save = save; this.adapter = adapter; this.fetchImpl = fetchImpl; this.base = base;
+    this.now = now;
+    this.ids = ids;
+    this.prog = createProgression(progression || {});
     this.transport = null;
     this.last = null; // the last 'mine' answer
   }
+  // Swap in the real Progression functions once they exist (Integrator).
+  useProgression(api) { this.prog = createProgression(api || {}); }
 
   identity() {
     const c = this.getProfile().crew;
-    if (!c.id) { c.id = `p${rnd(6)}`; c.key = rnd(18); this.save(); }
+    if (!c.id) { c.id = `p${rnd(12)}`; c.key = rnd(24); this.save(); }
     return c;
   }
   get mode() { return this.transport?.kind || 'unknown'; }
+  rankName(level) { return this.prog.rankName(level); }
 
+  // The public card others see: name, look, Level per ladder, chests.
   card() {
     const p = this.getProfile();
     return {
-      name: p.name, level: p.level, rating: p.rating, titles: p.stats.titles, gear: new Set(p.inventory.map((i) => i.id)).size, chests: p.stats.boxes || 0,
-      look: { skin: typeof p.look.skin === 'number' ? p.look.skin : 2, hair: p.look.hair, hairColor: p.look.hairColor, top: p.look.top, shorts: p.look.shorts },
+      name: p.name, look: cleanLook(p.look || {}), style: p.style || 'allround',
+      levels: Object.fromEntries(LADDERS.map((k) => [k, this.prog.levelOf(p, k)])), chests: this.prog.chestCount(p),
     };
   }
 
@@ -119,8 +114,10 @@ export class CrewClient {
         if (r && typeof r.ok === 'boolean') { this.transport = remote; return 'remote'; }
       } catch { /* fall through to local */ }
     }
-    this.transport = new LocalTransport(this.adapter);
-    await this.transport.call(id, key, 'hello', { card: this.card() });
+    const local = new LocalTransport(this.adapter, this.now, this.ids);
+    local.seed(id, this.card());
+    this.transport = local;
+    await local.call(id, key, 'hello', { card: this.card() });
     return 'local';
   }
 
@@ -132,26 +129,88 @@ export class CrewClient {
     }
   }
 
-  // Refresh my crew, invites, follows and payout; apply what changes the
-  // profile: allotment payouts become coins, the crew kit and loans are cached.
+  // Refresh everything; apply what belongs on the profile: crew money becomes
+  // Coins, battle chests drop (when there is room), the crew kit and loans are cached.
   async refresh() {
     await this.connect();
     await this.call('hello', { card: this.card() });
     const r = await this.call('mine');
     if (!r.ok) return r;
     const p = this.getProfile();
-    const out = { claimed: 0 };
+    const out = { claimed: 0, chests: [], chestsWaiting: 0 };
     if (r.payout > 0) {
       const c = await this.call('claim');
-      if (c.ok && c.coins > 0) { p.coins += c.coins; out.claimed = c.coins; }
+      if (c.ok && c.coins > 0) { this.prog.grantCoins(p, c.coins, 'crew'); out.claimed = c.coins; }
     }
-    p.crew.kit = r.crew ? { primary: r.crew.primary, secondary: r.crew.secondary, tag: r.crew.tag, name: r.crew.name } : null;
-    p.crew.loans = (r.loans || []).filter((id) => BY_ID[id]);
-    p.crew.loanUntil = Date.now() + 5 * 60_000;
-    p.crew.xpUntil = r.crew?.training?.until || 0;
-    p.crew.court = r.crew?.court || 0;
-    this.last = r;
+    const awards = (r.awards || []).filter((a) => a.kind === 'chest');
+    if (awards.length && this.prog.real.dropChest) {
+      const done = [];
+      for (const a of awards) {
+        const d = this.prog.dropChest(p, { mode: 'crew-battle', source: a.source, eventId: a.eventId, won: true }, rngFor('crew-chest', a.id), this.now());
+        if (!d.ok) break; // no free slot: the rest wait until there is room
+        done.push(a.id);
+        out.chests.push({ ...a, chest: d.chest || null });
+      }
+      if (done.length) await this.call('claimAwards', { ids: done });
+    }
+    out.chestsWaiting = awards.length - out.chests.length;
+    p.crew.kit = r.crew ? { primary: r.crew.primary, secondary: r.crew.secondary, tag: r.crew.tag, name: r.crew.name, emblem: r.crew.emblem } : null;
+    const loans = (r.loans || []).filter((l) => BY_ID[l.id]);
+    p.crew.loans = loans.map((l) => l.id);
+    p.crew.loanUntil = loans.length ? Math.min(...loans.map((l) => l.until)) : 0;
+    this.last = { ...r, ...out };
     this.save();
-    return { ...r, ...out };
+    return this.last;
+  }
+
+  // ---------------------------------------------------------------- matches
+  // The spec for my next line in a crew event (or a practice match):
+  // { ok, spec } with spec.format, spec.ladder, spec.levels, spec.flags
+  // { scheduled, allCrew, ranked, friendly, live }, spec.bots, spec.rewardCtx.
+  async matchSpec(eventId, opts = {}) { return this.call('matchSpec', { eventId, ...opts }); }
+  // A friendly with a followed player who is not online: { ok, spec } or { ok: false, reason: 'live' }.
+  async friendSpec(playerId, kind = 'friendly') { return this.call('friendSpec', { playerId, kind }); }
+
+  // After the match: report the line to the crew, then the player's own
+  // rewards (Level, Coins, chest, quests) through Progression's applyMatch.
+  // opts.rewards: pass the report if the caller already ran applyMatch.
+  async finishMatch(spec, result, { rewards } = {}) {
+    const now = this.now();
+    const p = this.getProfile();
+    const out = { ok: true, key: spec.key, title: spec.title, won: result?.winner === (spec.humanSide || 'near'), crew: null, counted: true, rewards: null };
+    if (spec.crew?.eventId) {
+      const r = await this.call('reportLine', { eventId: spec.crew.eventId, fixtureId: spec.crew.fixtureId, line: spec.crew.line, result: cleanResult(result), humanSide: spec.humanSide || 'near', opponents: spec.rewardCtx?.oppIds || [] });
+      out.crew = r;
+      // too late (window closed) or already settled: it still counts, as practice
+      if (!r.ok) out.counted = false;
+    }
+    const ctx = out.counted ? spec.rewardCtx : { ...spec.rewardCtx, mode: 'crew-practice', friendly: true, scheduled: false, weight: 0 };
+    out.rewards = rewards !== undefined ? rewards : this.prog.applyMatch(p, ctx, result, now, rngFor('crew-reward', spec.key, now));
+    this.save();
+    const ref = await this.refresh();
+    out.claimed = ref.claimed || 0;
+    out.chests = ref.chests || [];
+    out.summary = [rewardSummary(out.rewards), out.claimed ? `+${out.claimed} Coins from the crew` : '', out.chests.length ? `${out.chests.length} crew chest${out.chests.length > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
+    out.followable = (spec.sides?.far || []).concat((spec.sides?.near || []).slice(1)).map((x) => ({ id: x.id, name: x.name }));
+    return out;
+  }
+
+  // An extra crew slot paid from my own Coins (Progression store), then given to the crew.
+  async buySlot() {
+    const c = this.last?.crew;
+    if (!c?.id) return { ok: false, reason: 'no-crew', message: 'You are not in a crew.' };
+    const p = this.getProfile();
+    const price = c.slotPrice;
+    const paid = this.prog.buyCrewSlot(p, { price, extraSlots: c.extraSlots, crewId: c.id, capacity: c.capacity }, this.now());
+    if (!paid.ok) return paid;
+    const r = await this.call('addPaidSlot', { crewId: c.id });
+    if (!r.ok) this.prog.grantCoins(p, paid.price ?? price, 'crew-slot-refund');
+    this.save();
+    return r.ok ? { ...r, price: paid.price ?? price } : r;
+  }
+
+  // A room code from the online client's host(), sent to a followed friend's inbox.
+  async sendRoomInvite(playerId, { kind = 'friendly', code, format, bestOf = 1, eventId } = {}) {
+    return this.call('sendInvite', { playerId, kind, code, format, bestOf, eventId });
   }
 }

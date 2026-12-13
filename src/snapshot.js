@@ -11,7 +11,8 @@
 import { Path } from './physics.js';
 
 // Fields of the Game that are presentation or wiring, not simulation.
-const GAME_SKIP = new Set(['world', 'hud', 'audio', 'recorder', 'sendOnlineInput', 'onMatchOver', 'onShot', 'onRallyEnd', 'onFuel', 'onContact', 'drill', 'farBrain', 'paused']);
+const GAME_SKIP = new Set(['world', 'hud', 'audio', 'recorder', 'sendOnlineInput', 'onMatchOver', 'onShot', 'onRallyEnd', 'onFuel', 'onContact', 'drill', 'farBrain', 'paused',
+  'onToss', 'onTimeout', 'onGesture', 'fx']);
 // Fields of an athlete that belong to its 3D model.
 const MODEL_SKIP = new Set(['group', 'parts', 'partList', 'mats', 'openMesh', 'fistMesh', 'kit']);
 

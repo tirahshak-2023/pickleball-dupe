@@ -1,0 +1,43 @@
+/* ROUTE C · Season */
+.mt-chip{display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 16px;border:1px dashed rgba(255,255,255,.35);font-size:19px;color:var(--mute)}
+.mt-chip .ic{width:20px;height:20px}
+.mt-prog{flex:none;display:flex;align-items:center;gap:30px;margin-top:2px;padding:16px 30px;background:var(--glass);border:1px solid rgba(39,211,220,.4)}
+.mt-prog .tn{display:grid;justify-items:center;line-height:1;min-width:90px}
+.mt-prog .tn small{font:600 15px 'Oswald';letter-spacing:.18em;text-transform:uppercase;color:var(--teal)}
+.mt-prog .tn b{font:600 62px/1 'Oswald'}
+.mt-prog .pb{flex:1;display:grid;gap:8px}
+.mt-prog .pb span{font-size:20px;color:#c6d4e6}.mt-prog .pb span b{color:var(--gold);font-weight:500}
+.mt-prog .bar.big{height:28px}.mt-prog .bar.big span{font-size:17px;color:#fff;text-shadow:0 1px 3px #000}
+.sea .mt-main.tr{gap:10px;align-items:center;padding:4px 0}
+.mt-tn{flex:none;display:grid;place-items:center;width:54px;height:150px;background:linear-gradient(160deg,#10284c,#091428);border:1px solid var(--line)}
+.mt-tn:hover{filter:brightness(1.4)}.mt-tn .ic{width:28px;height:28px}
+.mt-track{flex:1;min-width:0;display:flex;align-items:stretch;overflow-x:auto;overflow-y:hidden;padding:24px 0 20px;scroll-behavior:auto}
+.mt-tt{position:relative;flex:none;display:grid;grid-template-rows:56px 1fr auto;justify-items:center;width:172px;height:340px;padding:0;text-align:center;--tc:#f2b84b}
+.mt-tt .ln{position:absolute;left:0;right:0;top:27px;height:6px;background:rgba(255,255,255,.14)}
+.mt-tt .ln::after{content:"";position:absolute;left:0;top:0;bottom:0;width:var(--pg,0%);max-width:100%;background:linear-gradient(90deg,var(--teal2),var(--teal));box-shadow:0 0 12px var(--teal)}
+.mt-tt.next .ln::after{width:calc(var(--pg) / 2 + 0%);}
+.mt-tt.cur .ln::after{width:100%}
+.mt-tt .nd{position:relative;display:grid;place-items:center;width:56px;height:56px;border-radius:50%;background:#071225;border:3px solid rgba(255,255,255,.25);transition:transform .2s}
+.mt-tt .nd b{font:600 26px 'Oswald'}
+.mt-tt:not(.locked) .nd{border-color:var(--teal);box-shadow:0 0 18px rgba(39,211,220,.5)}
+.mt-tt.cur .nd{background:var(--teal);color:#04121f;transform:scale(1.15)}
+.mt-tt .rw{position:relative;margin-top:14px;width:148px;display:grid;justify-items:center;align-content:center;gap:4px;padding:12px 8px;background:linear-gradient(170deg,color-mix(in srgb,var(--tc) 26%,#10223f),#070e20);border:1.5px solid color-mix(in srgb,var(--tc) 70%,#000);border-radius:10px;box-shadow:0 12px 26px rgba(0,0,0,.5);transition:transform .2s,box-shadow .2s}
+.mt-tt .rw{height:196px}
+.mt-tt.big .rw{border-width:2.5px;box-shadow:0 12px 26px rgba(0,0,0,.5),0 0 22px color-mix(in srgb,var(--tc) 40%,transparent)}
+.mt-tt .rw .art{display:grid;place-items:center;height:86px}
+.mt-tt .rw .chestsvg{width:92px;height:76px}
+.mt-tt .rw strong{font:600 21px/1.1 'Oswald';letter-spacing:.04em;text-transform:uppercase}
+.mt-tt .rw small{font-size:15px;color:var(--tc);line-height:1.15}
+.mt-coinbig{display:grid;place-items:center}.mt-coinbig .coin-i{width:66px;height:66px}
+.mt-tt .ts{position:relative;display:inline-flex;align-items:center;gap:6px;align-self:end;margin-top:10px;height:36px;font:600 20px 'Oswald';letter-spacing:.1em;text-transform:uppercase;color:var(--mute)}
+.mt-tt .ts .ic{width:19px;height:19px}
+.mt-tt.claimed .rw{opacity:.5}.mt-tt.claimed .ts{color:#7ff0c0}
+.mt-tt.locked .rw{filter:saturate(.35) brightness(.8)}
+.mt-tt.next .ts{color:var(--gold)}
+.mt-tt.can .rw{border-color:#9ff5fa;animation:mtPulse 1.6s ease-in-out infinite}
+.mt-tt.can .ts{padding:0 18px;background:linear-gradient(180deg,#e0338a,#7d1472);color:#fff}
+.mt-tt:hover .rw{transform:translateY(-6px)}
+.mt-tt.on .rw{outline:3px solid #fff;outline-offset:4px;transform:translateY(-8px)}
+.mt-tt:focus-visible{outline:none}.mt-tt:focus-visible .rw{outline:3px solid #fff;outline-offset:4px}
+.mt-bsw{display:grid;place-items:center;flex:none;width:76px;height:76px;background:radial-gradient(circle at 35% 25%,color-mix(in srgb,var(--tc) 45%,#0a1428),#08111f);border:1px solid color-mix(in srgb,var(--tc) 70%,transparent)}
+.mt-bsw .chestsvg{width:56px;height:46px}.mt-bsw .coin-i{width:42px;height:42px}

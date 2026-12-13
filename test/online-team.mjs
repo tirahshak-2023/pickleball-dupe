@@ -62,6 +62,10 @@ function bot(c, random) {
   const g = c.game, key = c.key, side = c.side;
   if (!c.active || c.frozen || !g.match) return;
   const st = c.st ||= { last: null };
+  // the toss: the caller the server picked calls; the team choosing takes its first option
+  const toss = g.tossView?.();
+  if (toss?.prompt === 'call' && !st.called) { st.called = true; g.tossCall(random() < 0.5 ? 'heads' : 'tails', key); }
+  if (toss?.prompt === 'choose' && st.chose !== toss.picks.length) { st.chose = toss.picks.length; g.tossChoose(toss.options.find((o) => o !== 'defer'), key); }
   const aim = g.clampAim({ x: (random() - 0.5) * 3.5, z: -sideSign(side) * (random() < 0.5 ? 1.6 : 5.2) }, side);
   if (g.state === 'preServe' && g.servesFor(key) && g.time - g.stateT > 0.5 && st.last !== `s${g.stateT}`) {
     st.last = `s${g.stateT}`;
@@ -110,7 +114,7 @@ try {
     ['full', ['ANNA', 'BEN', 'CARA', 'DEV'], ['near', 'near1', 'far', 'far1']],
   ]) {
     const before = new Set(app.rooms.keys());
-    const cs = await play(url, format, names, 24);
+    const cs = await play(url, format, names, 44); // the umpire's toss takes the first eight seconds or so; leave room for a dozen shots
     const room = [...app.rooms.entries()].find(([id]) => !before.has(id))?.[1];
     assert.ok(room, `${format}: a room was created`);
     assert.deepEqual(cs.map((c) => c.key), keys, `${format}: join order gives the control keys`);

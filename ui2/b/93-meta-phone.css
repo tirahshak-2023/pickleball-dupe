@@ -1,0 +1,358 @@
+/* ROUTE B · META · PHONE (1280x592 stage; ~1280x520 under the top bar). Shop, Locker, Quests, Season, Profile, Friends, Crew, Settings, How to play.
+   Same broadcast package, tighter: title block + tabs share the top row, art shrinks, 44px+ targets, body >= 16px, tertiary >= 12px. */
+html.phone .wash.mt-right,html.phone .wash.mt-mid{background:linear-gradient(90deg,rgba(7,13,31,.97) 0,rgba(7,13,31,.88) 52%,rgba(7,13,31,.3) 80%,rgba(7,13,31,.45)),linear-gradient(180deg,rgba(7,13,31,.55),transparent 22%,transparent 68%,rgba(7,13,31,.92))}
+
+/* ---- shared pieces ---- */
+html.phone .mt-wrap{padding:4px 20px 0}
+html.phone .mt-wrap .ribbon small,html.phone .mt-l .ribbon small,html.phone .mt-pl .ribbon small{font-size:12px;margin-bottom:1px;letter-spacing:.14em}
+html.phone .mt-wrap .ribbon h1,html.phone .mt-l .ribbon h1,html.phone .mt-pl .ribbon h1{font-size:40px}
+html.phone .mt-wrap .ribbon h1::after,html.phone .mt-l .ribbon h1::after,html.phone .mt-pl .ribbon h1::after{width:70px;height:4px;margin-top:4px}
+html.phone .mt-head,html.phone .mt-l .mt-head{height:60px;gap:16px}
+html.phone .mt-l{left:20px;top:4px;width:680px}
+html.phone .mt-tabrow{margin-top:8px;gap:12px}
+html.phone .mt-tabrow .tabs{gap:4px}
+html.phone .mt-tabrow .tabs [role=tab]{height:44px;padding:0 14px;font-size:17px}
+html.phone .mt-wrap>.mt-tabrow{position:absolute;left:300px;top:18px;margin:0}
+html.phone .mt-wrap .mt-cbody{margin-top:8px}
+html.phone .mt-foot{right:20px;bottom:4px;gap:10px}
+html.phone .mt-foot .btn.lg{height:56px;padding:0 26px;font-size:25px}
+html.phone .mt-foot .btn.lg .ic{width:22px;height:22px}
+html.phone .mt-pills{gap:8px}
+html.phone .mt-pills button{height:44px;padding:0 14px;font-size:17px}
+html.phone .mt-tag{font-size:13px;padding:1px 9px 2px}
+html.phone .mt-tag .ic{width:14px;height:14px}
+html.phone .mt-note{font-size:15px;padding:6px 14px 6px 12px;gap:10px}
+html.phone .mt-note i{width:26px;height:26px}html.phone .mt-note i .ic{width:24px;height:24px}
+html.phone .mt-tier{font-size:14px}html.phone .mt-tier em{font-size:14px}
+html.phone .mt-c{font-size:22px}html.phone .mt-c .coin-i{width:18px;height:18px}
+html.phone .mt-st{font-size:13px;gap:6px}html.phone .mt-st i{width:10px;height:10px}
+html.phone .mt-stat b{font-size:40px}html.phone .mt-stat small{font-size:12px;letter-spacing:.1em}
+html.phone .mt-hex{width:44px;height:48px}
+html.phone .mt-pg{height:44px;min-width:44px;padding:0 14px;font-size:17px}html.phone .mt-pg .ic{width:22px;height:22px}
+html.phone .mt-segs i{width:36px;height:12px}html.phone .mt-segs em{font-size:14px}
+html.phone .mt-stage{width:580px}
+html.phone .mt-stage canvas{height:440px;bottom:66px}
+html.phone .mt-stage .pool{width:340px;height:60px;margin-left:-110px;bottom:58px}
+html.phone .mt-stage .beam{width:380px;margin-left:-230px}
+html.phone .mt-rails{left:24px;top:8px;width:156px;gap:6px}
+html.phone .mt-rails.mt-info{width:250px;left:12px;top:8px}
+html.phone .mt-ic{padding:10px 14px 12px 18px;gap:4px}
+html.phone .mt-ic>small{font-size:12px}
+html.phone .mt-ic h2{font-size:30px}
+html.phone .mt-ic p{font-size:15px;line-height:1.25}
+html.phone .mt-icp{margin-top:4px;padding-top:6px}
+html.phone .mt-pr{gap:8px}html.phone .mt-pr .mt-c{font-size:34px}html.phone .mt-pr .mt-c .coin-i{width:24px;height:24px}html.phone .mt-pr s{font-size:18px}
+html.phone .mt-wal small{font-size:13px;margin-bottom:3px}
+html.phone .mt-capn{font-size:13px!important}
+html.phone .mt-reduce .mt-sk,html.phone .mt-sk{transition:none}
+
+/* ---- gear cards (Locker and Shop) ---- */
+html.phone .mt-grid,html.phone .mt-grid.r3{grid-template-columns:1fr 1fr;grid-auto-rows:70px;gap:8px 14px;height:auto;margin-top:8px;align-content:start}
+html.phone .mt-gcb{grid-template-columns:auto 1fr;gap:12px;padding:0 18px 0 16px}
+html.phone .mt-gcb .gicon,html.phone .mt-grid:not(.r3) .gicon{width:52px;height:52px}
+html.phone .mt-gcb .gicon .ic,html.phone .mt-grid:not(.r3) .gicon .ic{width:28px;height:28px}
+html.phone .mt-gt{gap:2px}
+html.phone .mt-gt b{font-size:21px}
+html.phone .mt-gt small{font-size:14px}
+html.phone .mt-gm{gap:8px}
+html.phone .mt-gm .rtag{font-size:12px;padding:0 8px 1px}
+html.phone .mt-gm .mt-tier{font-size:14px}html.phone .mt-gm .mt-tier em{font-size:14px}
+html.phone .mt-gf{gap:6px}
+html.phone .mt-wearcue{font-size:15px;padding:2px 10px}
+html.phone .mt-lockcue .mt-c{font-size:18px}html.phone .mt-lockcue .mt-c .coin-i{width:15px;height:15px}
+html.phone .mt-eqtag{font-size:12px;right:50px;top:-11px;padding:1px 10px 2px}
+html.phone .mt-gci{width:44px;height:44px;right:-6px;top:-10px}html.phone .mt-gci .ic{width:22px;height:22px}
+html.phone .mt-tip{display:none}
+html.phone .mt-sk.pk::before{box-shadow:0 0 0 3px #fff;border-color:#fff}
+
+/* ---- Locker ---- */
+html.phone .mt-l.mt-lk{width:700px}
+html.phone .mt-fxs{margin-top:8px;padding:8px 14px;gap:6px 8px}
+html.phone .mt-fxl{font-size:12px;margin-right:2px}
+html.phone .mt-fxc{padding:2px 10px;font-size:15px;gap:6px}html.phone .mt-fxc .ic{width:16px;height:16px}html.phone .mt-fxc em{font-size:20px}
+html.phone .mt-fxcap{font-size:13px;margin-top:0;gap:8px}html.phone .mt-fxcap .ic{width:18px;height:18px}
+html.phone .mt-lockstage canvas{height:440px;bottom:66px}
+html.phone .mt-lockstage .pool{margin-left:-170px;bottom:58px}
+html.phone .mt-prev{left:20px;top:10px;padding:4px 14px 6px 18px}
+html.phone .mt-prev small{font-size:12px}html.phone .mt-prev b{font-size:20px}
+html.phone .mt-slotl{font-size:12px}
+html.phone .mt-foot .btn.sm{height:44px}
+
+/* ---- Shop ---- */
+html.phone .mt-shl{width:700px}
+html.phone .mt-reset{padding:4px 12px;margin-bottom:6px;gap:8px}
+html.phone .mt-reset .ic{width:20px;height:20px}html.phone .mt-reset small{font-size:13px}html.phone .mt-reset b{font-size:22px;min-width:64px}
+html.phone .mt-shopbody{margin-top:8px;height:auto;gap:8px}
+html.phone .mt-deals{height:300px;gap:12px}
+html.phone .mt-dc{padding:38px 8px 10px;gap:3px}
+html.phone .mt-dc .gicon{width:92px;height:92px;margin:2px 0 4px}html.phone .mt-dc .gicon .ic{width:48px;height:48px}
+html.phone .mt-dc b{font-size:25px}html.phone .mt-dc small{font-size:14px}
+html.phone .mt-flag{font-size:14px;padding:7px 6px 6px}
+html.phone .mt-dp s{font-size:18px}html.phone .mt-dp .mt-c{font-size:32px}html.phone .mt-dp .mt-c .coin-i{width:22px;height:22px}
+html.phone .mt-chests{height:300px;gap:10px}
+html.phone .mt-cc{padding:8px 6px 10px}
+html.phone .mt-cc .chestsvg{width:128px;height:107px}
+html.phone .mt-cc b{font-size:26px}html.phone .mt-cc small{font-size:13px}
+html.phone .mt-halo{width:150px;height:150px;margin:-75px 0 0 -75px}
+html.phone .mt-sg{margin-top:2px;grid-auto-rows:76px}
+html.phone .mt-step{gap:10px;margin-bottom:8px}
+html.phone .mt-step b{font-size:30px;min-width:150px}html.phone .mt-step em{font-size:14px;min-width:60px}
+html.phone .mt-step button{width:56px;height:44px}html.phone .mt-step button .ic{width:22px;height:22px}
+html.phone .mt-crewc{height:112px;gap:18px;padding:0 24px 0 20px}
+html.phone .mt-crest{width:78px;height:86px;font-size:30px}
+html.phone .mt-crewc b{font-size:34px;margin-bottom:2px}html.phone .mt-crewc small{font-size:15px;max-width:380px}
+html.phone .mt-crewc .mt-c{font-size:36px}html.phone .mt-crewc .mt-c .coin-i{width:26px;height:26px}
+html.phone .mt-fair{bottom:40px}
+html.phone .mt-ipw{right:20px;top:4px;width:520px}
+html.phone .mt-ip{gap:10px;padding:18px 22px 16px;clip-path:polygon(0 0,calc(100% - 22px) 0,100% 22px,100% 100%,0 100%);border-top-width:4px}
+html.phone .mt-ipic .gicon{width:96px;height:96px}html.phone .mt-ipic .gicon .ic{width:52px;height:52px}
+html.phone .mt-ipic.chest .chestsvg{width:130px;height:108px}
+html.phone .mt-ipic .mt-crest{width:90px;height:100px;font-size:38px}
+html.phone .mt-glow{width:300px;height:300px;right:-80px;top:-80px}
+html.phone .mt-ipt{gap:4px}
+html.phone .mt-ipt>small{font-size:13px}
+html.phone .mt-ipt h2{font-size:40px}
+html.phone .mt-ipt p{font-size:17px}
+html.phone .mt-capn{font-size:14px!important}
+html.phone .mt-icp{margin-top:2px;padding-top:6px}
+html.phone .mt-pr .mt-c{font-size:44px}html.phone .mt-pr .mt-c .coin-i{width:30px;height:30px}html.phone .mt-pr s{font-size:20px}
+html.phone .mt-wal small{font-size:14px;margin-bottom:3px}
+html.phone .mt-wal .bar{height:8px}
+
+/* ---- Quests ---- */
+html.phone .mt-qcols{gap:16px;margin-top:2px}
+html.phone .mt-qp>header{min-height:40px;padding:6px 16px 0}
+html.phone .mt-qp>header .aside{font-size:14px}html.phone .mt-qp>header .aside .ic{width:18px;height:18px}html.phone .mt-qp>header .aside b{font-size:20px}
+html.phone .mt-qp .pbody{padding:0 14px 6px;gap:0}
+html.phone .mt-q{grid-template-columns:62px 1fr auto;gap:12px;padding:8px 6px 8px 0}
+html.phone .mt-qn b{font-size:46px}html.phone .mt-qn b .ic{width:38px;height:38px}html.phone .mt-qn small{font-size:12px}
+html.phone .mt-qm{gap:5px}
+html.phone .mt-qm p{font-size:19px}
+html.phone .mt-qm .bar.big{height:16px}html.phone .mt-qm .bar span{font-size:12px}
+html.phone .mt-qr{gap:14px}html.phone .mt-qr .mt-c{font-size:20px}html.phone .mt-qr .mt-c .coin-i{width:16px;height:16px}
+html.phone .mt-pts{font-size:13px}
+html.phone .mt-qa{min-width:112px}
+html.phone .mt-swap{height:44px;padding:0 12px;font-size:17px;gap:6px}html.phone .mt-swap .ic{width:18px;height:18px}
+html.phone .mt-bonus{margin-top:10px;height:52px;gap:12px;padding:0 14px 0 12px;max-width:none}
+html.phone .mt-bonus>i .ic{width:28px;height:28px}
+html.phone .mt-bonus b{font-size:21px}html.phone .mt-bonus small{font-size:13px}
+html.phone .mt-segs em{min-width:100px;margin-left:6px;font-size:14px}
+
+/* ---- Season ---- */
+html.phone .mt-tierbig{gap:12px;padding:0}
+html.phone .mt-tierbig .mt-hex{width:56px;height:62px}
+html.phone .mt-tierbig>div{width:300px;gap:1px}
+html.phone .mt-tierbig small{font-size:12px}
+html.phone .mt-tierbig b{font-size:36px}html.phone .mt-tierbig b em{font-size:20px}
+html.phone .mt-tierbig .bar.big{height:18px}html.phone .mt-tierbig .bar span{font-size:12px}
+html.phone .mt-strip{margin-top:6px;height:52px;gap:8px}
+html.phone .mt-callout{padding:4px 14px 4px 10px;gap:12px}
+html.phone .mt-callout>i .ic{width:28px;height:28px}
+html.phone .mt-callout small{font-size:12px}html.phone .mt-callout b{font-size:22px}
+html.phone .mt-track{top:130px;height:312px;padding:8px 20px 8px;gap:10px}
+html.phone .mt-tr{width:150px;padding:24px 8px 10px;gap:4px;clip-path:polygon(0 0,calc(100% - 18px) 0,100% 18px,100% 100%,0 100%)}
+html.phone .mt-here{font-size:12px;padding:2px 0}
+html.phone .mt-trn small{font-size:12px}html.phone .mt-trn b{font-size:42px}
+html.phone .mt-trart.coin .coin-i{width:46px;height:46px}
+html.phone .mt-trart.chest .chestsvg{width:104px;height:87px}
+html.phone .mt-trart .gicon{width:70px;height:70px}
+html.phone .mt-trart .mt-halo{width:120px;height:120px;margin:-60px 0 0 -60px}
+html.phone .mt-trt b{font-size:19px}html.phone .mt-trt small{font-size:12px}
+html.phone .mt-tra{min-height:44px}
+
+/* ---- Profile ---- */
+html.phone .mt-life{position:static;gap:22px;height:60px;padding:0}
+html.phone .mt-life .mt-stat b{font-size:34px}
+html.phone .mt-pbody{position:static;margin-top:8px}
+html.phone .mt-lcs{gap:12px}
+html.phone .mt-lc{padding:12px 16px 10px;gap:3px}
+html.phone .mt-lc>small{font-size:13px}
+html.phone .mt-lnum{font-size:72px}
+html.phone .mt-lr{gap:10px;margin:2px 0 2px}html.phone .mt-lr .rankb{width:40px;height:44px}
+html.phone .mt-lr b{font-size:24px}html.phone .mt-lr small{font-size:14px}
+html.phone .mt-lrr{font-size:13px!important}
+html.phone .mt-rel{margin-top:12px;padding:10px 18px;gap:16px}
+html.phone .mt-rel small{font-size:12px}html.phone .mt-rel b{font-size:32px}
+html.phone .mt-rel p{font-size:15px;line-height:1.3}html.phone .mt-rel p b{font-size:15px}
+html.phone .mt-ladder{gap:4px}
+html.phone .mt-rg{grid-template-columns:40px 190px 1fr auto;gap:10px;height:44px;padding:0 14px 0 12px}
+html.phone .mt-rg .mt-hex{width:34px;height:38px;margin-top:0}
+html.phone .mt-rg b{font-size:25px}html.phone .mt-band{font-size:17px}html.phone .mt-rg em small{font-size:13px}
+html.phone .mt-arenas{gap:10px}
+html.phone .mt-ar{height:178px;clip-path:polygon(0 0,calc(100% - 16px) 0,100% 16px,100% 100%,0 100%)}
+html.phone .mt-arn{width:32px;height:32px;font-size:20px}
+html.phone .mt-arbig{font-size:70px;right:8px}
+html.phone .mt-art{padding:0 10px}html.phone .mt-art b{font-size:21px}html.phone .mt-art small{font-size:12px}
+html.phone .mt-ars{padding:4px 10px 8px;gap:8px}html.phone .mt-ars small{font-size:12px}
+html.phone .mt-armsg{display:none}
+
+/* ---- Friends ---- */
+html.phone .mt-frwrap{width:640px}
+html.phone .mt-pbody2{margin-top:8px}
+html.phone .mt-frl6{gap:5px}
+html.phone .mt-fr{grid-template-columns:44px 1fr auto 96px;gap:12px;height:54px;padding:0 18px 0 18px}
+html.phone .mt-fr .avc{width:44px;height:44px}
+html.phone .mt-frn b{font-size:22px}html.phone .mt-frn small{font-size:14px}
+html.phone .mt-frs{min-width:104px}
+html.phone .mt-frl{gap:6px}html.phone .mt-frl b{font-size:22px}html.phone .mt-frl .rankb{width:30px;height:33px}
+html.phone .mt-frmsg{font-size:14px;margin-top:10px;gap:8px}html.phone .mt-frmsg .ic{width:20px;height:20px}
+html.phone .mt-frw{width:560px}
+html.phone .mt-fd{gap:8px;padding:14px 20px 16px;min-height:0;clip-path:polygon(0 0,calc(100% - 22px) 0,100% 22px,100% 100%,0 100%)}
+html.phone .mt-fdav{width:84px;height:84px;border-width:3px}
+html.phone .mt-fd h2{font-size:42px}
+html.phone .mt-fd .mt-fl b{font-size:48px}
+html.phone .mt-fl{gap:10px}html.phone .mt-fl .rankb{width:44px;height:48px}
+html.phone .mt-fl small{font-size:14px}
+html.phone .mt-fa{gap:8px}
+html.phone .mt-add{gap:8px;max-width:560px}
+html.phone .mt-add>small{font-size:13px}
+html.phone .mt-add .field{height:56px;font-size:30px}
+html.phone .mt-add p{font-size:15px}
+html.phone .mt-mycode{margin-top:10px;padding:8px 16px;gap:14px}html.phone .mt-mycode b{font-size:34px}html.phone .mt-mycode small{font-size:12px}
+html.phone .empty{padding:14px}
+
+/* ---- Crew home: banner + four cards ---- */
+html.phone .mt-cban{height:104px;gap:18px;padding:0 24px 0 20px;clip-path:polygon(0 0,calc(100% - 20px) 0,100% 20px,100% 100%,0 100%)}
+html.phone .mt-cban::after{right:130px;width:30px}
+html.phone .mt-cstripe{height:6px}
+html.phone .mt-ccrest{width:66px;height:74px;font-size:28px}
+html.phone .mt-cban small{font-size:12px}
+html.phone .mt-cban h2{font-size:38px;margin:0 0 6px}
+html.phone .mt-cups b{font-size:54px}html.phone .mt-cups small{font-size:12px}
+html.phone .mt-mcs{gap:16px;margin-top:14px;padding-right:16px}
+html.phone .mt-mc{height:246px;padding:0 18px 18px;border-top-width:4px}
+html.phone .mt-mwm{width:150px;height:150px;right:-20px;top:10px}
+html.phone .mt-mc small{font-size:12px}
+html.phone .mt-mc b{font-size:38px}
+html.phone .mt-mst{font-size:15px;margin-bottom:8px;max-width:210px}
+html.phone .mt-mgo{height:44px;padding:0 18px;font-size:20px}
+html.phone .mt-mbadge{right:18px;top:16px;min-width:32px;height:32px;font-size:22px}
+
+html.phone .mt-foot.up{top:4px;bottom:auto}
+html.phone .mt-mp>header{min-height:36px;padding:4px 16px 0}html.phone .mt-mp>header h3{font-size:22px}
+html.phone .mt-mp .pbody{padding:2px 12px 8px}
+html.phone .mt-mgrid{gap:2px 16px}
+html.phone .mt-mb{grid-template-columns:36px 1fr auto 96px;height:43px;gap:10px;padding:0 14px 0 12px}
+html.phone .mt-mb .avc{width:34px;height:34px}
+html.phone .mt-mbn{gap:0}html.phone .mt-mbn b{font-size:19px}html.phone .mt-mbn b em{font-size:12px}
+html.phone .mt-roles .mt-tag{font-size:12px;padding:0 6px}html.phone .mt-roles .mt-tag .ic{width:12px;height:12px}html.phone .mt-roles small{font-size:12px}
+html.phone .mt-mbl{gap:4px}html.phone .mt-mbl b{font-size:19px}html.phone .mt-mbl .rankb{width:24px;height:26px}
+html.phone .mt-mbs .mt-st{font-size:12px}
+html.phone .mt-bts{gap:8px;margin-bottom:8px}
+html.phone .mt-bt{grid-template-columns:1fr 100px 1fr 290px;height:92px;gap:6px;padding:0 20px}
+html.phone .mt-bt .mt-crestb{width:54px!important;height:54px!important;font-size:21px!important}
+html.phone .mt-bts1,html.phone .mt-bts2{gap:12px}
+html.phone .mt-bts1 b,html.phone .mt-bts2 b{font-size:26px}
+html.phone .mt-vs em{min-width:80px;height:42px;font-size:28px}
+html.phone .mt-bti{gap:3px}html.phone .mt-bti b{font-size:20px}html.phone .mt-bti b .ic{width:18px;height:18px}html.phone .mt-bti small{font-size:14px}
+html.phone .mt-trl2{grid-template-columns:330px 1fr;gap:20px}
+html.phone .mt-tcol{gap:8px}
+html.phone .mt-bal{padding:10px 20px 10px;gap:2px}
+html.phone .mt-bal small{font-size:12px}html.phone .mt-bal>b{font-size:62px}html.phone .mt-bal>b em{font-size:24px}
+html.phone .mt-bal p{font-size:15px}
+html.phone .mt-after{margin-top:4px;padding-top:4px}html.phone .mt-after small{font-size:13px}html.phone .mt-after b{font-size:26px}
+html.phone .mt-up>header{min-height:32px;padding:4px 16px 0}html.phone .mt-up>header h3{font-size:20px}
+html.phone .mt-up .pbody{padding:0 16px 6px}
+html.phone .mt-uses{gap:0}html.phone .mt-uses span{height:26px;font-size:15px;gap:10px}html.phone .mt-uses .ic{width:18px;height:18px}
+html.phone .mt-rqs{gap:8px}
+html.phone .mt-rqt h3{font-size:24px;margin-bottom:4px}
+html.phone .mt-rqt .mt-note{padding:3px 12px;font-size:14px}
+html.phone .mt-rq{padding:8px 14px 10px}
+html.phone .mt-rqh{gap:12px;margin-bottom:6px}html.phone .mt-rqh b{font-size:23px}html.phone .mt-rqh small{font-size:13px}
+html.phone .mt-rqh .mt-c{font-size:28px}html.phone .mt-rqh .mt-c .coin-i{width:20px;height:20px}
+html.phone .mt-sigs{gap:8px}html.phone .mt-sigs>i .ic{width:20px;height:20px}
+html.phone .mt-sig{min-height:76px;padding:6px 12px;gap:2px 8px}
+html.phone .mt-sig>small{font-size:12px}html.phone .mt-sig b{font-size:21px}html.phone .mt-sig b .ic{width:20px;height:20px}
+html.phone .mt-ink{font-size:24px}
+html.phone .mt-cset{gap:14px;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr)}
+html.phone .mt-cs>header{min-height:34px;padding:4px 16px 0}html.phone .mt-cs>header h3{font-size:22px}
+html.phone .mt-cs .pbody{padding:0 16px 6px;gap:0}
+html.phone .mt-srow{min-height:66px;gap:14px}
+html.phone .mt-srow b{font-size:22px}html.phone .mt-srow small{font-size:14px}
+html.phone .mt-srow>span{min-width:200px}
+html.phone .mt-sw i{width:44px;height:30px}
+html.phone .mt-away{margin-top:30px;gap:8px}html.phone .mt-away h2{font-size:46px}html.phone .mt-away p{font-size:18px}
+
+/* ---- Settings ---- */
+html.phone .mt-sgrid{grid-template-columns:1fr 460px;gap:16px}
+html.phone .mt-sgrid .mt-srow{min-height:58px}
+html.phone .mt-sgrid .mt-srow>span{max-width:250px;min-width:0}
+html.phone .mt-cs.tight .mt-srow{min-height:54px}
+html.phone .mt-pills.big button{height:44px;padding:0 14px}
+html.phone .mt-tg{height:44px;min-width:136px;font-size:18px;gap:10px;padding:0 14px 0 10px}
+html.phone .mt-tg i{width:42px;height:20px}html.phone .mt-tg i::after{width:14px;height:14px}html.phone .mt-tg.on i::after{left:25px}
+html.phone .mt-meter{gap:8px}
+html.phone .mt-meter button{width:22px;height:44px}
+html.phone .mt-meter button.z{width:44px;font-size:17px;margin-right:4px}
+html.phone .mt-meter em{font-size:26px;min-width:38px;margin-left:6px}
+html.phone .mt-sp>header{min-height:34px;padding:4px 16px 0}html.phone .mt-sp>header h3{font-size:22px}
+html.phone .mt-sp .pbody{gap:8px;padding:2px 16px 10px}
+html.phone .mt-keys{gap:8px}
+html.phone .mt-key{min-width:64px;gap:2px}
+html.phone .mt-key b{min-width:62px;height:44px;font-size:26px;padding:0 8px;border-bottom-width:4px}
+html.phone .mt-key.wide{flex:1 1 120px}html.phone .mt-key.wide b{font-size:20px}
+html.phone .mt-key small{font-size:13px}
+html.phone .mt-tw small{font-size:12px;margin-bottom:4px}
+html.phone .mt-twb{height:20px}
+html.phone .mt-twl{font-size:13px;margin-top:3px}
+html.phone .mt-mvn{font-size:15px;gap:8px}html.phone .mt-mvn .ic{width:20px;height:20px}
+html.phone .mt-pv{height:96px}
+html.phone .mt-mix{gap:14px}html.phone .mt-mix>div{width:64px}html.phone .mt-mix>div span{width:18px;max-height:50px}html.phone .mt-mix small{font-size:12px}
+html.phone .mt-sample{padding:6px 12px;max-width:none}
+html.phone .mt-mpv{height:232px}
+html.phone .mt-sbx{font-size:18px}
+html.phone .mt-cap2{font-size:16px;padding:3px 12px}
+html.phone .mt-code{gap:8px}html.phone .mt-code>b{font-size:21px}
+html.phone .mt-nm{width:190px;height:48px;font-size:22px}html.phone .mt-rs{width:190px;height:48px;font-size:17px}
+html.phone .mt-acol{gap:10px}
+
+/* ---- How to play ---- */
+html.phone .mt-hwrap{width:660px}
+html.phone .mt-hprog{width:200px;padding-bottom:4px;gap:2px}
+html.phone .mt-hprog small{font-size:12px}html.phone .mt-hprog b{font-size:34px}html.phone .mt-hprog b em{font-size:20px}
+html.phone .mt-dgrid{grid-template-rows:repeat(5,56px);gap:8px 14px}
+html.phone .mt-dr{grid-template-columns:36px 1fr auto;padding:0 16px 0 14px;gap:8px}
+html.phone .mt-dr b{font-size:20px}html.phone .mt-dr .mt-drn{font-size:32px}html.phone .mt-dr small{font-size:14px}
+html.phone .mt-kcs{gap:10px}
+html.phone .mt-kc{padding:12px 6px;gap:2px}
+html.phone .mt-kc .mt-key{width:74px;min-width:0}html.phone .mt-kc .mt-key b{height:58px;font-size:42px;min-width:0}
+html.phone .mt-kc h3{font-size:25px}html.phone .mt-kc small{font-size:14px}
+html.phone .mt-kcs3{gap:8px;margin-top:10px}
+html.phone .mt-kc3{grid-template-columns:150px 1fr;height:60px;gap:14px;padding:0 18px 0 14px}
+html.phone .mt-kc3 .mt-key b{height:40px;font-size:20px}html.phone .mt-kc3 h3{font-size:22px}html.phone .mt-kc3 small{font-size:14px}
+html.phone .mt-tm{grid-template-columns:230px 1fr;gap:16px}
+html.phone .mt-demo{padding:10px 8px;gap:6px}
+html.phone .mt-demo .mt-rg2{width:170px;height:170px}
+html.phone .mt-demo small{font-size:14px}
+html.phone .mt-grades{gap:6px}
+html.phone .mt-gr{grid-template-columns:52px 1fr auto;height:64px;padding:0 16px 0 10px;gap:12px}
+html.phone .mt-gr .mt-rg2{width:52px;height:52px}
+html.phone .mt-gr b{font-size:23px}html.phone .mt-gr small{font-size:14px}html.phone .mt-gr em{font-size:14px;max-width:170px}
+
+html.phone .mt-coachw{width:520px}
+html.phone .mt-bubble{padding:16px 20px 18px;min-height:0}
+html.phone .mt-coachav{width:64px;height:72px;font-size:38px}
+html.phone .mt-bubble .mt-say{font-size:19px!important}
+html.phone .mt-bubble .mt-pg{justify-self:start;margin-top:6px}
+
+/* ---- side sheets ---- */
+html.phone .mt-sh{gap:12px;font-size:17px}
+html.phone .mt-shh{gap:14px}html.phone .mt-shh .gicon{width:80px;height:80px}html.phone .mt-shh .gicon .ic{width:42px;height:42px}
+html.phone .mt-shh small{font-size:13px}html.phone .mt-shh h2{font-size:36px;margin:0 0 6px}
+html.phone .mt-fxr{padding:8px 14px;gap:12px}html.phone .mt-fxr b{font-size:21px;min-width:100px}html.phone .mt-fxr span{font-size:28px}html.phone .mt-fxr em{font-size:14px}
+html.phone .mt-fch{grid-template-columns:130px 1fr;gap:12px}
+html.phone .mt-fdav.big{width:110px;height:110px}
+html.phone .mt-fch h2{font-size:38px;margin:2px 0}html.phone .mt-fch p{font-size:15px;margin-bottom:6px}
+html.phone .mt-fcs{padding:8px 14px;gap:8px}html.phone .mt-fcs .mt-stat b{font-size:24px}
+html.phone .mt-fcg small{font-size:12px;margin-bottom:6px}
+html.phone .mt-sha2{gap:8px}
+html.phone .mt-sha2 .btn{height:48px;font-size:21px}html.phone .mt-sha2 .btn.lg{height:56px;font-size:24px}
+html.phone .sheet:has(.mt-sh){padding-top:60px}
+
+/* round 2: quests tabs, settings mock */
+html.phone .mt-qone{margin-top:8px;max-width:none}
+html.phone .mt-qone .mt-q{padding:8px 6px 8px 0}
+html.phone .mt-qone .mt-qm p{font-size:21px}
+html.phone .mt-mock{height:220px}
+html.phone .mt-sgrid.one{grid-template-columns:minmax(0,1100px)}
+html.phone .mt-sgrid.one .mt-srow{min-height:56px}

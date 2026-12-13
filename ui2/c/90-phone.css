@@ -1,0 +1,47 @@
+/* ROUTE C · PHONE (landscape, 1280x592). Same Real Cricket layout, tighter: narrower menu, smaller cards, 44px+ targets. */
+html.phone #app,html.phone #overlay{font-size:17px}
+html.phone small{font-size:13px}
+html.phone .top{height:56px;gap:12px;padding-right:14px}
+html.phone .plate{width:270px;padding:0 40px 0 8px;gap:10px}html.phone .plate b{font-size:20px}html.phone .mono{width:34px;height:34px;font-size:18px}html.phone .mono.sq{width:38px;height:38px}
+html.phone .lv b{font-size:16px}html.phone .lv small{font-size:13px}
+html.phone .coinp b{font-size:21px}html.phone .coin-i{width:22px;height:22px}
+html.phone .chip{height:40px;padding:0 10px;font-size:15px}
+html.phone .ibtn{width:44px;height:44px}html.phone .ibtn .ic{width:22px;height:22px}
+html.phone .dotbadge{min-width:19px;height:19px;font-size:12px;line-height:19px;top:-6px;right:-6px}
+html.phone .vr{height:26px}
+html.phone .rail{top:56px;width:176px;padding:14px 0;gap:0}html.phone .rail button{height:50px;font-size:22px;padding-left:34px}
+html.phone .view{left:176px;top:56px}
+html.phone .ribbon small{font-size:12px}html.phone .ribbon h1{font-size:42px}html.phone .ribbon h1::after{width:90px;height:3px;margin-top:6px}
+html.phone .btn{height:48px;padding:0 26px;font-size:20px}html.phone .btn .ic{width:22px;height:22px}
+html.phone .btn.sm{height:44px;padding:0 20px;font-size:18px}
+html.phone .btn.lg{height:58px;padding:0 38px;font-size:26px}
+html.phone .btn.xl{height:68px;padding:0 54px;font-size:34px}
+html.phone .panel>header{padding:8px 16px 0;min-height:40px}html.phone .panel>header h3{font-size:22px}html.phone .panel>header .aside{font-size:12px}
+html.phone .pbody{padding:10px 16px 14px}
+html.phone .tabs [role=tab]{height:44px;padding:0 16px;font-size:19px}
+html.phone input.field,html.phone .field{height:50px;font-size:22px}
+html.phone .who b{font-size:19px}
+html.phone .gicon{width:54px;height:54px}html.phone .gicon .ic{width:30px;height:30px}
+html.phone .modal{width:min(880px,94%);max-height:94%;overflow:auto}
+html.phone .modal>h3{font-size:30px;padding:16px 26px 8px}html.phone .modal .mbody{padding:0 26px;font-size:17px}html.phone .modal .mact{padding:10px 26px 0}
+html.phone .sheet{width:min(520px,72%);padding:76px 24px 24px}html.phone .sheet .ibtn.x{right:16px;top:12px}
+html.phone .toast{font-size:19px;padding:7px 22px}html.phone #toasts{top:66px}
+html.phone .view.full{left:0;top:0}
+
+/* hub */
+html.phone .mrow{left:8px;right:84px;top:6px;height:350px;gap:12px}
+html.phone .mcard{width:140px;height:240px}html.phone .mcard.sel{width:190px;height:310px}
+html.phone .mcard .wm{width:100px;height:100px;margin:-50px 0 0 -50px}
+html.phone .mcard strong{font-size:18px;padding:10px 6px 11px}html.phone .mcard .csub{font-size:12px;margin-bottom:6px;padding:0 8px}
+html.phone .mcard .tag{font-size:11px;padding:3px 10px 3px 8px}
+html.phone .dots{left:8px;right:84px;top:364px;gap:10px}html.phone .dots i{width:9px;height:9px}
+html.phone .rcol{right:10px;top:8px;gap:7px}html.phone .rc{width:62px;height:62px}html.phone .rc .chestsvg{width:34px;height:28px}html.phone .rc small{font-size:11px}
+html.phone .promos{left:12px;right:84px;bottom:10px;gap:12px}
+html.phone .promo{height:84px;padding:0 16px;gap:10px}html.phone .promo .pt b{font-size:21px}html.phone .promo .pt small{font-size:13px}
+html.phone .promo .btn.sm{height:44px;padding:0 14px;font-size:16px}
+/* title */
+html.phone .ttlc h1{font-size:76px}html.phone .ttlc h1 b{font-size:118px}html.phone .ttlc .mk small{font-size:14px;margin-bottom:8px}
+html.phone .ttlc .ln{width:240px;margin-top:14px}html.phone .ttlc .ld{bottom:130px;width:320px}html.phone .ttlc .go{bottom:60px}html.phone .ttlc .ver{font-size:11px;bottom:12px}
+html.phone .chip{height:44px}
+html.phone .ttlc .cast{bottom:30px}html.phone .ttlc .cast img{height:430px}html.phone .ttlc .cast.l{left:10px}html.phone .ttlc .cast.r{right:10px}
+html.phone .ttlc .go{bottom:96px}html.phone .ttlc .tb-tip{bottom:22px;width:640px;font-size:15px;line-height:1.35}

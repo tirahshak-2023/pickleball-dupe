@@ -1,0 +1,33 @@
+/* ROUTE C · create */
+.flc{position:absolute;inset:0}
+.flc-head{position:absolute;left:110px;top:54px;right:110px;display:flex;align-items:flex-start;justify-content:space-between}
+.flc-stage{position:absolute;left:110px;top:226px;width:600px;height:700px;border:1px solid var(--line);background:radial-gradient(ellipse at 50% 38%,rgba(39,211,220,.16),transparent 60%),linear-gradient(180deg,#0b1932,#050a16);box-shadow:0 30px 70px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.14);clip-path:polygon(0 0,calc(100% - 28px) 0,100% 28px,100% 100%,28px 100%,0 calc(100% - 28px));overflow:hidden}
+.flc-pool{position:absolute;left:50%;bottom:78px;width:460px;height:110px;margin-left:-230px;border-radius:50%;background:radial-gradient(ellipse at center,rgba(39,211,220,.55),rgba(39,211,220,.12) 55%,transparent 72%);filter:blur(2px)}
+.flc-beamc{position:absolute;inset:0;background:linear-gradient(115deg,transparent 30%,rgba(150,80,255,.12) 44%,transparent 58%)}
+.flc-stage canvas{position:absolute;left:0;top:0;width:100%;height:calc(100% - 70px);object-fit:contain}
+.flc-plate{position:absolute;left:0;right:0;bottom:0;height:70px;display:flex;align-items:baseline;justify-content:center;gap:18px;padding-top:12px;background:linear-gradient(180deg,rgba(2,6,14,.4),rgba(2,6,14,.92));border-top:1px solid rgba(39,211,220,.4)}
+.flc-plate b{font:600 40px/1 'Oswald';letter-spacing:.08em;text-transform:uppercase}
+.flc-plate small{font-size:21px}
+.flc-drag{position:absolute;right:20px;top:16px;display:inline-flex;align-items:center;gap:8px;font-size:18px;color:var(--mute)}
+.flc-drag .ic{width:20px;height:20px}
+.flc-side{position:absolute;left:780px;top:226px;width:1030px;display:grid;gap:0;align-content:start}
+.flc-body{display:grid;gap:30px;margin-top:22px;padding:34px 40px 38px;min-height:560px;align-content:start;background:linear-gradient(160deg,rgba(18,40,76,.7),rgba(7,15,32,.85));border:1px solid var(--line);box-shadow:0 20px 50px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.12);clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px));animation:viewIn .25s both}
+.flc-act{position:absolute;left:780px;right:110px;bottom:62px;display:flex;align-items:center;gap:22px}
+.fl-grp{display:grid;gap:12px}
+.fl-grp>small{display:flex;align-items:baseline;gap:14px;font:600 19px 'Oswald';letter-spacing:.2em;text-transform:uppercase;color:var(--teal)}
+.fl-grp>small em{font:400 18px 'Rubik';letter-spacing:0;text-transform:none;color:var(--mute)}
+.fl-row{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.fl-gap{width:22px;flex:none}
+.fl-chip{height:60px;padding:0 30px;font:600 26px 'Oswald';letter-spacing:.05em;text-transform:uppercase;color:#cfdced;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.2);transition:background .15s,border-color .15s,color .15s}
+.fl-chip:hover{background:rgba(39,211,220,.16);border-color:var(--line);color:#fff}
+.fl-chip.on{color:#04121f;background:linear-gradient(180deg,#5cf0f6,#14a9b8);border-color:#9ff5fa;box-shadow:0 0 18px rgba(39,211,220,.4)}
+.fl-sw{position:relative;display:grid;place-items:center;width:62px;height:62px;border-radius:12px;background:var(--c);border:3px solid rgba(255,255,255,.18);box-shadow:inset 0 -10px 16px rgba(0,0,0,.25),inset 0 6px 10px rgba(255,255,255,.16);transition:transform .12s}
+.fl-sw:hover{transform:translateY(-3px)}
+.fl-sw .ic{width:30px;height:30px;color:#fff;stroke-width:3;opacity:0;filter:drop-shadow(0 1px 3px rgba(0,0,0,.8))}
+.fl-sw.on{border-color:#fff;box-shadow:0 0 0 3px var(--teal),0 0 22px rgba(39,211,220,.6),inset 0 -10px 16px rgba(0,0,0,.25)}
+.fl-sw.on .ic{opacity:1}
+.fl-note{display:flex;align-items:flex-start;gap:12px;color:var(--mute);font-size:21px;line-height:1.35}
+.fl-note .ic{width:26px;height:26px;color:var(--teal);margin-top:2px}
+.fl-sw.light .ic{color:#0a1020;filter:none}
+.flc-act .btn{white-space:nowrap;flex:none}
+.flc-stage{top:200px;height:748px}
